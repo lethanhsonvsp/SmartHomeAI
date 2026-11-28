@@ -13,7 +13,9 @@ static class TestOpts { public static readonly AutomationOptions NoWait = new() 
 class FakeBus : IMqttPublisher
 {
     public List<(string Topic, string Payload)> Sent = [];
+    public List<string> Retained = [];
     public void Publish(string topic, string payload) => Sent.Add((topic, payload));
+    public void Publish(string topic, string payload, bool retain) { Sent.Add((topic, payload)); if (retain) Retained.Add(topic); }
 }
 
 class RecLog : IEventLog

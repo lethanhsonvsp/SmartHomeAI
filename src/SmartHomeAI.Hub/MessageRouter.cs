@@ -3,7 +3,10 @@ using SmartHomeAI.Core.Alerts;
 namespace SmartHomeAI.Hub;
 
 /// <summary>Device ids the user allows to be switched off automatically by an alert (config Alerts:AutoOffAllowed).</summary>
-public record AlertWiring(IReadOnlyCollection<string> AutoOffAllowed);
+public class AlertWiring(IReadOnlyCollection<string> autoOffAllowed)
+{
+    public IReadOnlyCollection<string> AutoOffAllowed { get; set; } = autoOffAllowed; // trang Cài đặt đổi được
+}
 
 /// <summary>Broker-free core of the Hub: topic+payload in, state and log out.</summary>
 public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILogger<MessageRouter> logger, IMqttPublisher bus, AlertWiring? alertCfg = null)
@@ -11,10 +14,10 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     readonly object _flow = new(); // Handle (MQTT), Tick (timer loop) and the HTTP entry points all run here, one at a time
     readonly HashSet<string> _sent = []; // payloads we published and already logged; their bus echo must not be logged twice
 
-    readonly CommandGate _gate = new(time, state.AutomationOptions);
+    readonly CommandGate _gate = new(time, () => state.AutomationOptions);
     readonly Dictionary<string, DateTimeOffset> _lastNote = [];
 
-    readonly IReadOnlyCollection<string> _autoOffAllowed = alertCfg?.AutoOffAllowed ?? [];
+    readonly AlertWiring _wiring = alertCfg ?? new([]);
 
     public void Handle(string topic, string payload) { lock (_flow) HandleCore(topic, payload); }
 
@@ -67,7 +70,11 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
             }
         }
         foreach (var c in state.Automate())
+        {
+            if (!c.On) // lệnh tắt tự động duy nhất: đèn khi phòng đủ sáng
+                state.Decisions.Add("auto", $"Tắt {DecisionText.DeviceName(c.DeviceId)}: phòng đủ sáng (từ {state.AutomationOptions.BrightLux:0} lux suốt {state.AutomationOptions.BrightFor.TotalMinutes:0} phút)", c.DeviceId, false);
             SendCommand(c.DeviceId, c.On, "auto");
+        }
     }
 
     string o3() => $"{state.AutomationOptions.MinCommandInterval.TotalSeconds:0.#}";
@@ -107,7 +114,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     // home/alert/{id} {ts,id,level,devices_on}; home/alert/{id}/cancel {ts,id,reason}; home/sensor/esp1/buzzer/set {ts,on}
     void RunAlerts()
     {
-        foreach (var a in state.EvaluateAlerts(_autoOffAllowed))
+        foreach (var a in state.EvaluateAlerts(_wiring.AutoOffAllowed))
         {
             var now = time.GetUtcNow();
             var ts = $"{now:yyyy-MM-ddTHH:mm:ssZ}";

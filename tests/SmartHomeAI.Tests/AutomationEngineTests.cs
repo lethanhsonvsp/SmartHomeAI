@@ -151,4 +151,54 @@ public class DiagnoseTests
         Assert.Equal(DiagnosisCode.Cooldown, d.Code);
         Assert.Equal(40.0, d.Params["seconds"]);
     }
+
+    // Tắt đèn khi phòng đủ sáng (BrightLux 400, BrightFor 10 phút)
+    AutomationEngine AutoOnLight()
+    {
+        var e = E();
+        Assert.Equal([new DeviceCommand("light", true)], e.Evaluate(In(lux: 10)));
+        e.OnDeviceState("light", true);
+        return e;
+    }
+
+    [Fact] public void Bright_AutoOnLight_TurnsOffAfterBrightFor()
+    {
+        var e = AutoOnLight();
+        Assert.Empty(e.Evaluate(In(lux: 500, light: true)));
+        _t.Advance(TimeSpan.FromMinutes(9));
+        Assert.Empty(e.Evaluate(In(lux: 500, light: true)));
+        _t.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal([new DeviceCommand("light", false)], e.Evaluate(In(lux: 500, light: true)));
+        Assert.Empty(e.Evaluate(In(lux: 500, light: true))); // một lần cho mỗi lần tự bật
+    }
+
+    [Fact] public void Bright_DipBelowThreshold_RestartsCount()
+    {
+        var e = AutoOnLight();
+        e.Evaluate(In(lux: 500, light: true));
+        _t.Advance(TimeSpan.FromMinutes(8));
+        e.Evaluate(In(lux: 300, light: true)); // mây che
+        _t.Advance(TimeSpan.FromMinutes(1));
+        e.Evaluate(In(lux: 500, light: true));
+        _t.Advance(TimeSpan.FromMinutes(9));
+        Assert.Empty(e.Evaluate(In(lux: 500, light: true)));
+    }
+
+    [Fact] public void Bright_ManualLight_NeverTurnedOff()
+    {
+        var e = AutoOnLight();
+        e.OnManualCommand("light", true); // người bật lại bằng tay (vd đọc sách)
+        e.Evaluate(In(lux: 900, light: true));
+        _t.Advance(TimeSpan.FromMinutes(30));
+        Assert.Empty(e.Evaluate(In(lux: 900, light: true)));
+    }
+
+    [Fact] public void Bright_ZeroDisables()
+    {
+        var e = AutoOnLight();
+        e.Options = e.Options with { BrightLux = 0 };
+        e.Evaluate(In(lux: 900, light: true));
+        _t.Advance(TimeSpan.FromMinutes(30));
+        Assert.Empty(e.Evaluate(In(lux: 900, light: true)));
+    }
 }

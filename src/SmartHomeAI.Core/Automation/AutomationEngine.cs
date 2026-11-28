@@ -9,6 +9,9 @@ public record DeviceCommand(string DeviceId, bool On, CommandSource Source = Com
 public record AutomationOptions
 {
     public double DarkLux { get; init; } = 50;
+    /// <summary>Light the system turned on goes off when lux stays at or above this for BrightFor (daylight). 0 = never. Must sit well above what the lamp alone gives the sensor.</summary>
+    public double BrightLux { get; init; } = 400;
+    public TimeSpan BrightFor { get; init; } = TimeSpan.FromMinutes(10);
     public double HotTempC { get; init; } = 28;
     public TimeSpan ManualBlock { get; init; } = TimeSpan.FromMinutes(30);
     public TimeSpan MinInterval { get; init; } = TimeSpan.FromSeconds(60);
@@ -48,10 +51,10 @@ public interface IHabitAdvisor { bool ShouldTurnOnFan(AutomationInput context); 
 
 public class NoHabitAdvisor : IHabitAdvisor { public bool ShouldTurnOnFan(AutomationInput context) => false; }
 
-/// <summary>Pure rules SC01-SC05, SC09. Only turns devices on; turning off is not its job.</summary>
+/// <summary>Pure rules SC01-SC05, SC09. Turns devices on; the only auto off is a light it turned on itself once the room is bright (BrightLux).</summary>
 public class AutomationEngine(TimeProvider time, AutomationOptions? options = null, IHabitAdvisor? advisor = null)
 {
-    readonly AutomationOptions _o = options ?? new();
+    AutomationOptions _o = options ?? new();
     readonly IHabitAdvisor _advisor = advisor ?? new NoHabitAdvisor();
     readonly Dictionary<string, DateTimeOffset> _manual = new(), _auto = new(), _lock = new();
     readonly Dictionary<string, bool> _reported = new();
@@ -60,8 +63,10 @@ public class AutomationEngine(TimeProvider time, AutomationOptions? options = nu
     readonly Dictionary<string, List<DateTimeOffset>> _changes = new();
     readonly DateTimeOffset _start = time.GetUtcNow();
     DateTimeOffset _syncUntil = DateTimeOffset.MinValue;
+    DateTimeOffset? _brightSince; // lux >= BrightLux continuously since, while an auto-on light is on
 
-    public AutomationOptions Options => _o;
+    /// <summary>Đổi được khi đang chạy (trang Cài đặt); lần đánh giá sau dùng giá trị mới.</summary>
+    public AutomationOptions Options { get => _o; set => _o = value; }
     public IReadOnlyDictionary<string, DateTimeOffset> ManualTimes => _manual;
 
     public void OnManualCommand(string deviceId, bool on)
@@ -124,7 +129,23 @@ public class AutomationEngine(TimeProvider time, AutomationOptions? options = nu
                 _lock[d.DeviceId] = time.GetUtcNow() + _o.AutoLockFor;
                 _changes.Remove(d.DeviceId);
             }
+        if (BrightOff(i)) cmds.Add(new("light", false));
         return cmds;
+    }
+
+    /// <summary>Đèn do hệ thống bật mà phòng vẫn sáng ≥ BrightLux suốt BrightFor (có nắng): tắt. Đèn bật tay thì không đụng.</summary>
+    bool BrightOff(AutomationInput i)
+    {
+        var now = time.GetUtcNow();
+        var autoOn = i.LightOn && _auto.TryGetValue("light", out var a) && !(_manual.TryGetValue("light", out var m) && m >= a);
+        if (_o.BrightLux <= 0 || !autoOn || i.Lux is not double lux || lux < _o.BrightLux) { _brightSince = null; return false; }
+        _brightSince ??= now;
+        if (now - _brightSince < _o.BrightFor || now - _start < _o.StartupGrace || RecentChanges("light") >= _o.MaxAutoChangesPerHour) return false;
+        _brightSince = null;
+        _auto.Remove("light"); // một lần cho mỗi lần tự bật
+        _lastCmd["light"] = (false, now);
+        (_changes.TryGetValue("light", out var l) ? l : _changes["light"] = []).Add(now);
+        return true;
     }
 
     /// <summary>Why each device (light, fan) would or would not be switched on now. No side effects.</summary>

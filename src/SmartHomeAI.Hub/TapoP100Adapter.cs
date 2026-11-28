@@ -172,7 +172,7 @@ public sealed class TapoP100Adapter(IConfiguration cfg, IMqttPublisher bus, Mess
         {
             var error = obj.TryGetProperty("error", out var e) ? e.GetString() : null;
             // Only known codes may reach logs or the UI.
-            var code = error is "auth_locked" or "auth_credentials" or "auth_device_proof" or "timeout" or "session_expired" or "device_error" ? error : "bridge_error";
+            var code = error is "auth_locked" or "auth_credentials" or "auth_hash" or "auth_device_proof" or "timeout" or "session_expired" or "device_error" ? error : "bridge_error";
             this.error = code; state = "error";
             log.LogError("Tapo failed: {Code}", code);
             return false;

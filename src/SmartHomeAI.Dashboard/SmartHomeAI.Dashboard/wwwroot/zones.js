@@ -4,7 +4,7 @@
     const VI = { livingroom: 'Phòng khách', sofa: 'Sofa', door: 'Cửa', other_exit: 'Lối sang khu khác' };
     const COL = { livingroom: '#3b82f6', sofa: '#f59e0b', door: '#ef4444', other_exit: '#a855f7' };
     const NS = 'http://www.w3.org/2000/svg';
-    let root, wrap, zones, sel, drawing, selV, msg, svg, stage, ar = 4 / 3, drag, sides = 4;
+    let root, wrap, zones, sel, drawing, selV, msg, svg, stage, ar = 4 / 3, drag, sides = 4, opener;
 
     const el = (t, a, ...k) => { const e = document.createElement(t); Object.assign(e, a || {}); e.append(...k); return e; };
     const sv = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -64,7 +64,7 @@
             if (pts.length > 1) g.append(sv('polyline', { points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: c, 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }));
             pts.forEach((p, i) => g.append(sv('path', { d: `M${p[0]} ${p[1]}L${p[0]} ${p[1]}`, stroke: i === 0 ? '#fff' : c, 'stroke-width': 18, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' })));
         }
-        const side = root.querySelector('.zside'); side.replaceChildren();
+        const side = root.querySelector('.zside'), had = side.contains(document.activeElement) && document.activeElement.textContent; side.replaceChildren();
         for (const n of NAMES) {
             const b = el('button', { className: 'btn zitem' + (n === sel ? ' on' : ''), onclick: () => { if (drawing) return; sel = n; selV = null; render(); } },
                 el('span', { className: 'zsw' }), VI[n] + (zones[n] ? '' : ' (chưa có)'));
@@ -75,17 +75,20 @@
             act('Xong', finish, drawing.length < 3); act('Hủy vẽ', () => { drawing = null; render(); });
         } else {
             act('Vẽ mới', () => { drawing = []; selV = null; say('Bấm lần lượt từng đỉnh; bấm đỉnh đầu hoặc nút Xong để khép.'); render(); });
-            // Đa giác đều theo số cạnh nhập vào, đặt tại chỗ vùng đang chọn; sau đó kéo từng đỉnh cho khớp
-            const num = el('input', { type: 'number', min: 3, max: 20, value: sides, title: 'Số cạnh (3 đến 20)', oninput: e => { sides = e.target.value; } });
+            // Đổi số cạnh là dựng lại ngay đa giác đều tại chỗ vùng đang chọn; sau đó kéo từng đỉnh cho khớp
+            const num = el('input', { type: 'number', min: 3, max: 20, value: sides, title: 'Số cạnh (3 đến 20)', onchange: e => { sides = e.target.value; polygon(); } });
             num.setAttribute('aria-label', 'Số cạnh của đa giác');
             side.append(num); act('Tạo đa giác', polygon);
+            act('Chọn đỉnh tiếp', () => { selV = ((selV ?? -1) + 1) % zones[sel].length; say('Đỉnh ' + (selV + 1) + '/' + zones[sel].length + ': dùng phím mũi tên để dời (Shift: bước lớn).'); render(); }, !zones[sel]);
             act('Xóa đỉnh', () => delV(selV), selV === null);
             act('Xóa vùng', () => { delete zones[sel]; render(); }, sel === 'livingroom' || !zones[sel]);
             act('Khôi phục mặc định', restore);
         }
         act('Chụp lại', loadFrame);
         act('Lưu', save, !!drawing); act('Hủy', close, false);
-        side.append(el('div', { className: 'zmsg' + (msg?.bad ? ' err' : ''), textContent: msg?.m || '' }));
+        side.append(el('div', { className: 'zmsg' + (msg?.bad ? ' err' : ''), textContent: msg?.m || '', role: 'status' }));
+        // render dựng lại nút: trả focus về nút vừa bấm để dùng bàn phím liên tục
+        if (had) [...side.querySelectorAll('button')].find(b => b.textContent === had)?.focus();
     }
 
     function finish() {
@@ -105,6 +108,7 @@
             return [clamp(cx + r / ar * Math.cos(a)), clamp(cy + r * Math.sin(a))];
         });
         selV = null; say('Đã tạo ' + n + ' cạnh cho vùng ' + VI[sel] + '. Kéo từng đỉnh cho khớp rồi bấm Lưu.'); render();
+        root.querySelector('.zside input[type=number]')?.focus(); // render tạo lại ô số: giữ focus để bấm mũi tên tiếp
     }
     function delV(i) {
         if (i === null || !zones[sel]) return;
@@ -120,7 +124,16 @@
         if (!r.ok) return say('AI từ chối: ' + r.err, true);
         say('Đã lưu và áp dụng.'); const g = await api('GET', 'zones'); if (g.ok) { zones = g.j.zones; render(); }
     }
-    function close() { root.hidden = true; root.replaceChildren(); drag = null; drawing = null; }
+    // Phím: Esc đóng; mũi tên dời đỉnh đang chọn (thay cho kéo chuột)
+    function key(e) {
+        if (e.key === 'Escape') return close();
+        const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (!d || drawing || selV === null || !zones[sel] || e.target.matches('input')) return;
+        e.preventDefault();
+        const st = e.shiftKey ? .05 : .01, p = zones[sel][selV];
+        zones[sel][selV] = [clamp(p[0] + d[0] * st), clamp(p[1] + d[1] * st)]; render();
+    }
+    function close() { root.hidden = true; root.replaceChildren(); drag = null; drawing = null; document.removeEventListener('keydown', key); opener?.focus(); }
 
     window.zoneEditor = {
         async open() {
@@ -143,6 +156,7 @@
             root.hidden = false;
             new ResizeObserver(fit).observe(stage);
             loadFrame(); render(); fit();
+            opener = document.activeElement; document.addEventListener('keydown', key); root.querySelector('.zside button')?.focus();
         }
     };
 })();

@@ -3,7 +3,9 @@ namespace SmartHomeAI.Core.Occupancy;
 /// <summary>Pure state machine. Time comes from TimeProvider; State is recomputed on every read.</summary>
 public class OccupancyEngine(TimeProvider time, OccupancyOptions? options = null)
 {
-    readonly OccupancyOptions _o = options ?? new();
+    OccupancyOptions _o = options ?? new();
+    /// <summary>Đổi được khi đang chạy (trang Cài đặt).</summary>
+    public OccupancyOptions Options { get => _o; set => _o = value; }
     bool _aiOnline = true, _cameraOk;
     DateTimeOffset? _lastState, _emptySince, _evidenceAt;
     bool _exitSeenGone; // the leaver has been seen out of the room zones since the evidence

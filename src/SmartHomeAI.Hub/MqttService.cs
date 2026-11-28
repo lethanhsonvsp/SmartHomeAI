@@ -2,7 +2,7 @@ using MQTTnet;
 
 namespace SmartHomeAI.Hub;
 
-public class MqttService(MessageRouter router, MqttBus bus, IConfiguration cfg, ILogger<MqttService> logger, TapoP100Adapter tapo) : BackgroundService
+public class MqttService(MessageRouter router, MqttBus bus, IConfiguration cfg, ILogger<MqttService> logger, TapoP100Adapter tapo, SettingsService settings) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -34,6 +34,7 @@ public class MqttService(MessageRouter router, MqttBus bus, IConfiguration cfg, 
                 {
                     await client.ConnectAsync(opts, ct);
                     await client.SubscribeAsync(sub, ct);
+                    settings.PublishSensor(); // broker mới (mất dữ liệu) vẫn có cấu hình cho ESP32
                     logger.LogInformation("MQTT connected to {Host}:{Port}", host, port);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

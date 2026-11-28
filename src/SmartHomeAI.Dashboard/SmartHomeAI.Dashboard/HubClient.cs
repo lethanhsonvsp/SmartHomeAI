@@ -23,6 +23,15 @@ public record EspState(double TempC, double Humidity, double Lux, bool DoorOpen,
 // Hub /api/events (camelCase): kind auto|wait|manual|device|alert|occupancy; Message đã định dạng tiếng Việt.
 public record EventItem(DateTimeOffset Ts, string Kind, string? Device, bool? On, string Message);
 public record TapoStatus(string State, string? Error, string? Host = null);
+/// <summary>Thông số tự động hóa/cảnh báo của Hub (GET/PUT /api/settings); có setter để form bind thẳng.</summary>
+public class HubSettings
+{
+    public double DarkLux { get; set; } public double BrightLux { get; set; } public int BrightOffMin { get; set; } public double HotTempC { get; set; } public int SofaLyingSec { get; set; } public int ManualBlockMin { get; set; }
+    public int MinHoldOnSec { get; set; } public int MinHoldOffSec { get; set; } public int MaxAutoChangesPerHour { get; set; } public int AutoLockMin { get; set; }
+    public int VerifyAwaySec { get; set; } public int AlertFirstMin { get; set; } public int AlertRemindMin { get; set; }
+    public bool AutoOffEnabled { get; set; } public string[] AutoOffAllowed { get; set; } = []; public int AutoOffMin { get; set; }
+    public int SensorEnvSec { get; set; } public double TempOffset { get; set; } public double HumOffset { get; set; } public double LuxScale { get; set; }
+}
 public record History(List<EnvPt> Env, List<OccPt> Occupancy, List<PersonPt> Persons);
 
 /// <summary>Server-side client for the Hub REST API; null/false results mean Hub unreachable or failed.</summary>
@@ -56,6 +65,19 @@ public class HubClient(HttpClient http)
     }
     public Task<bool> SetMode(bool auto) => Post("/api/mode", new { auto });
     public Task<bool> SetDevice(string id, bool on) => Post($"/api/device/{id}", new { on });
+    public Task<HubSettings?> Settings() => Get<HubSettings>("/api/settings");
+    /// <summary>null khi đã lưu; ngược lại là câu lỗi để hiện cạnh form.</summary>
+    public async Task<string?> SaveSettings(HubSettings s)
+    {
+        try
+        {
+            var r = await http.PutAsJsonAsync("/api/settings", s, J);
+            if (r.IsSuccessStatusCode) return null;
+            var e = await r.Content.ReadFromJsonAsync<Dictionary<string, string>>(J);
+            return e?.GetValueOrDefault("error") ?? $"Hub từ chối (mã {(int)r.StatusCode})";
+        }
+        catch (Exception) { return "Không nối được Hub"; }
+    }
     public Task<TapoStatus?> Tapo() => Get<TapoStatus>("/api/tapo");
     public Task<bool> TapoLogin(string user, string password, string host) => Post("/api/tapo/login", new { user, password, host });
     public Task<bool> TapoLogout() => Post("/api/tapo/logout", new { });

@@ -3,6 +3,7 @@
 //   home/sensor/esp1/door        {ts,open}                 retained, khi cửa đổi trạng thái
 //   home/sensor/esp1/status      {ts,online}               retained, LWT báo offline
 //   home/sensor/esp1/buzzer/set  {ts,on}                   Hub gửi xuống
+//   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale}  Hub gửi, retained (trang Cài đặt)
 //
 // Nối dây (ESP32 DevKit V1 30 chân):
 //   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22 (chung một bus I2C)
@@ -24,9 +25,13 @@ const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì m�
 const int BUZZER_ON = HIGH;
 const uint8_t SHT30_ADDR = 0x44, BH1750_ADDR = 0x23;  // SHT30 0x45 hoặc BH1750 0x5C nếu chân ADDR nối VCC
 const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000;
+// Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
+uint32_t envMs = ENV_MS;
+float tempOffset = 0, humOffset = 0, luxScale = 1;
 
 const char *T_ENV = "home/sensor/" NODE "/env", *T_DOOR = "home/sensor/" NODE "/door",
-           *T_STATUS = "home/sensor/" NODE "/status", *T_BUZZER = "home/sensor/" NODE "/buzzer/set";
+           *T_STATUS = "home/sensor/" NODE "/status", *T_BUZZER = "home/sensor/" NODE "/buzzer/set",
+           *T_CONFIG = "home/sensor/config";
 
 WiFiClient net;
 PubSubClient mqtt(net);
@@ -70,7 +75,7 @@ bool readBh1750(float &lux) {  // đang ở chế độ đo liên tục độ ph
   if (Wire.requestFrom(BH1750_ADDR, (uint8_t)2) != 2) return false;
   uint16_t raw = Wire.read() << 8;
   raw |= Wire.read();
-  lux = raw / 1.2f;
+  lux = raw / 1.2f * luxScale;
   return true;
 }
 
@@ -89,17 +94,43 @@ void pubEnv() {
   if (!readSht30(t, h)) { Serial.println("SHT30 không trả lời (kiểm tra dây, địa chỉ 0x44)"); return; }
   if (!readBh1750(lux)) { Serial.println("BH1750 không trả lời (kiểm tra dây, địa chỉ 0x23)"); return; }
   if (!isoNow(ts, sizeof ts)) return;
-  snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"temp_c\":%.1f,\"humidity\":%.1f,\"lux\":%.0f}", ts, t, constrain(h, 0.0f, 100.0f), lux);
+  snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"temp_c\":%.1f,\"humidity\":%.1f,\"lux\":%.0f}", ts, t + tempOffset, constrain(h + humOffset, 0.0f, 100.0f), lux);
   mqtt.publish(T_ENV, msg);
   Serial.printf("env %s\n", msg);
 }
 
+// Đọc số sau "key": trong chuỗi JSON phẳng; false nếu không có.
+bool jsonNum(const char *buf, const char *key, float &v) {
+  char k[24];
+  snprintf(k, sizeof k, "\"%s\"", key);
+  const char *p = strstr(buf, k);
+  if (!p) return false;
+  p += strlen(k);
+  while (*p == ' ' || *p == ':') p++;
+  char *end;
+  float x = strtof(p, &end);
+  if (end == p) return false;
+  v = x;
+  return true;
+}
+
+// Giá trị ngoài khoảng (Hub đã kiểm tra, đây là lớp chặn cuối) thì bỏ qua, giữ giá trị cũ.
+void applyConfig(const char *buf) {
+  float v;
+  if (jsonNum(buf, "env_sec", v) && v >= 2 && v <= 3600) envMs = (uint32_t)(v * 1000);
+  if (jsonNum(buf, "temp_offset", v) && fabsf(v) <= 10) tempOffset = v;
+  if (jsonNum(buf, "hum_offset", v) && fabsf(v) <= 20) humOffset = v;
+  if (jsonNum(buf, "lux_scale", v) && v >= 0.1f && v <= 10) luxScale = v;
+  Serial.printf("config: chu kỳ %u ms, nhiệt %+.1f, ẩm %+.1f, lux x%.2f\n", envMs, tempOffset, humOffset, luxScale);
+}
+
 void onMessage(char *topic, byte *payload, unsigned int len) {
-  // shortcut: chỉ tìm "on":true/false trong chuỗi, không phân tích JSON đầy đủ; thêm ArduinoJson khi có lệnh nhiều trường hơn
-  char buf[96];
+  // shortcut: tìm từng khóa trong chuỗi, không phân tích JSON đầy đủ; thêm ArduinoJson khi tin có cấu trúc lồng nhau
+  char buf[192];
   len = min(len, (unsigned int)sizeof buf - 1);
   memcpy(buf, payload, len);
   buf[len] = 0;
+  if (strcmp(topic, T_CONFIG) == 0) { applyConfig(buf); return; }
   const char *p = strstr(buf, "\"on\"");
   if (!p) return;
   p += 4;
@@ -122,6 +153,7 @@ bool connectMqtt() {
   snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"online\":true}", ts);
   mqtt.publish(T_STATUS, msg, true);
   mqtt.subscribe(T_BUZZER, 1);
+  mqtt.subscribe(T_CONFIG, 1);  // retained: nhận ngay cấu hình đang lưu ở broker
   Serial.println("MQTT đã nối");
   return true;
 }
@@ -166,7 +198,7 @@ void loop() {
     pubDoor(doorSent == DOOR_OPEN);
   }
 
-  if (now - lastEnv >= ENV_MS) {
+  if (now - lastEnv >= envMs) {
     lastEnv = now;
     pubEnv();
   }

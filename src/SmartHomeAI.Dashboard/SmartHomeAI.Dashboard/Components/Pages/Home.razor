@@ -14,8 +14,8 @@
 
 <div class="app" data-tab="@_tab">
     <header class="status p-ov">
-        <div class="brand"><span class="brand-mark" aria-hidden="true">⌂</span><span><strong>SmartHome<span>AI</span></strong><small>Không gian thông minh của bạn</small></span></div>
-        <span class="chip"><span class="dot @(HubUp ? "up" : "down")"></span>Hub <small>@HubText</small></span>
+        <div class="brand"><span><h1>SmartHome<span>AI</span></h1><small>Không gian thông minh của bạn</small></span></div>
+        <span class="chip"><span class="dot @(HubUp ? "up" : "down")" aria-hidden="true"></span>Hub <small>@HubText</small></span>
         @if (_s is null) { <span class="chip err">Không kết nối được Hub</span> }
         @if (_msg is not null) { <span class="chip err">@_msg</span> }
         <a class="btn" href="/setup">Cài đặt</a>
@@ -24,14 +24,14 @@
 
     <section class="pane cam p-cam">
         <div class="head">
-            <div class="section-title"><span class="eyebrow">GIÁM SÁT TRỰC QUAN</span><h3>Camera</h3></div>
+            <div class="section-title"><span class="eyebrow">GIÁM SÁT TRỰC QUAN</span><h2>Camera</h2></div>
             <label class="switch" title="Bật/tắt bộ AI">
                 <input type="checkbox" aria-label="Bật hoặc tắt AI camera" checked="@(Ai.State is SmartHomeAI.Dashboard.Services.AiState.Running or SmartHomeAI.Dashboard.Services.AiState.Starting)"
                        disabled="@Ai.Busy" @onchange="ToggleAi" />
                 <span class="slider"></span>
             </label>
             <span>AI: @AiText</span>
-            <small class="muted">@Ai.Model</small>
+            <small class="muted">@SmartHomeAI.Dashboard.Services.AiRunner.Models.First(m => m.Name == Ai.Model).Label</small>
         </div>
         @if (Ai.State == SmartHomeAI.Dashboard.Services.AiState.Error)
         {
@@ -67,7 +67,7 @@
 
     <section class="pane people p-ov">
         <div class="head">
-            <div class="section-title"><span class="eyebrow">CAMERA NHẬN DIỆN</span><h3>Hiện diện</h3></div>
+            <div class="section-title"><span class="eyebrow">CAMERA NHẬN DIỆN</span><h2>Hiện diện</h2></div>
             @if (_s is not null)
             {
                 <span class="chip occ @_s.Occupancy" title="@Note(_s.Occupancy)">@OccVi(_s.Occupancy)</span>
@@ -92,19 +92,19 @@
 
     <section class="pane devs p-ov">
         <div class="head">
-            <div class="section-title"><span class="eyebrow">PHẦN CỨNG</span><h3>Thiết bị</h3></div>
+            <div class="section-title"><span class="eyebrow">PHẦN CỨNG</span><h2>Thiết bị</h2></div>
             <span class="seg" role="group" aria-label="Chế độ điều khiển">
                 <button class="btn @(_s?.Mode == "auto" ? "on" : "")" disabled="@(_s is null)" @onclick="() => Mode(true)">Auto</button><button class="btn @(_s?.Mode == "manual" ? "on" : "")" disabled="@(_s is null)" @onclick="() => Mode(false)">Manual</button>
             </span>
         </div>
-        @if (_tp is { State: "connecting" }) { <div class="warn">Đang đăng nhập ổ cắm P100...</div> }
+        @if (_tp is { State: "connecting" }) { <div class="warn">Đang đăng nhập ổ cắm...</div> }
         else if (_tp is not null and not { State: "connected" })
         {
-            <div class="warn">Ổ cắm P100 chưa đăng nhập. <a href="/setup">Mở Cài đặt</a></div>
+            <div class="warn">Ổ cắm thông minh chưa đăng nhập. <a href="/setup">Mở Cài đặt</a></div>
         }
         else if (_s is not null && !PlugUp)
         {
-            <div class="err warn">Ổ cắm chưa kết nối: lệnh sẽ không có tác dụng. Kiểm tra P100 trong <a href="/setup">Cài đặt</a> hoặc bật mô phỏng ổ cắm.
+            <div class="err warn">Ổ cắm chưa kết nối: lệnh sẽ không có tác dụng. Kiểm tra ổ cắm trong <a href="/setup">Cài đặt</a> hoặc bật mô phỏng ổ cắm.
                 @if (!Sim.Plug.On) { <button class="btn" @onclick="() => Sim.Plug.Set(true)">Bật mô phỏng ổ cắm</button> }
             </div>
         }
@@ -112,8 +112,8 @@
         {
             var on = _s is not null && _s.Devices.TryGetValue(id, out var dv) && dv.On;
             <div class="dev">
-                <span class="dot @(PlugUp ? "up" : "down")" title="@(PlugUp ? "Đang kết nối" : "Mất kết nối")"></span>
-                <span class="dev-name"><b>@name</b><small>Tapo P100</small></span>
+                <span class="dot @(PlugUp ? "up" : "down")" title="@(RealPlug ? "Ổ cắm thật đang kết nối" : PlugUp ? "Ổ cắm mô phỏng đang chạy, ổ cắm thật chưa kết nối" : "Mất kết nối")" role="img" aria-label="@(RealPlug ? "Ổ cắm thật đang kết nối" : PlugUp ? "Ổ cắm mô phỏng đang chạy, ổ cắm thật chưa kết nối" : "Mất kết nối")"></span>
+                <span class="dev-name"><b>@name</b><small>@(RealPlug || !PlugUp ? "Ổ cắm thông minh" : "Ổ cắm mô phỏng")</small></span>
                 <b>@(on ? "Bật" : "Tắt")</b>
                 <button class="btn @(on ? "on" : "")" disabled="@(_s is null || _s.Mode != "manual")" @onclick="() => Dev(id, !on)">@(on ? "Tắt" : "Bật")</button>
             </div>
@@ -126,18 +126,18 @@
             var esp = _s?.Online.Any(x => x.Key.StartsWith("sensor/") && x.Value) == true;
         }
         <div class="dev">
-            <span class="dot @(Up("ai") ? "up" : "down")" title="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")"></span>
-            <span class="dev-name"><b>Camera</b><small>Tapo C222 4MP</small></span>
+            <span class="dot @(Up("ai") ? "up" : "down")" title="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")" role="img" aria-label="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")"></span>
+            <span class="dev-name"><b>Camera</b><small>Camera IP</small></span>
             <b>@(Up("ai") ? "Đang nhận diện" : "Không có dữ liệu")</b>
         </div>
-        @foreach (var (n, m, v) in new[] {
-            ("Nhiệt độ, độ ẩm", "SHT30", env is null ? "–" : $"{env.TempC:0.#} °C · {env.Humidity:0.#} %"),
-            ("Ánh sáng", "BH1750", env is null ? "–" : $"{env.Lux:0} lux"),
-            ("Cửa", "MC-38", door is null ? "–" : door.Open ? "Mở" : "Đóng") })
+        @foreach (var (n, v) in new[] {
+            ("Nhiệt độ, độ ẩm", env is null ? "–" : $"{env.TempC:0.#} °C · {env.Humidity:0.#} %"),
+            ("Ánh sáng", env is null ? "–" : $"{env.Lux:0} lux"),
+            ("Cửa", door is null ? "–" : door.Open ? "Mở" : "Đóng") })
         {
             <div class="dev">
-                <span class="dot @(esp ? "up" : "down")" title="@(esp ? "ESP32 đang kết nối" : "ESP32 mất kết nối")"></span>
-                <span class="dev-name"><b>@n</b><small>@m · ESP32</small></span>
+                <span class="dot @(esp ? "up" : "down")" title="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
+                <span class="dev-name"><b>@n</b><small>Bộ cảm biến</small></span>
                 <b>@v</b>
             </div>
         }
@@ -145,7 +145,7 @@
 
     <section class="pane log-pane p-lg">
         <div class="head">
-            <div class="section-title"><span class="eyebrow">DÒNG THỜI GIAN</span><h3>Nhật ký hoạt động</h3></div>
+            <div class="section-title"><span class="eyebrow">DÒNG THỜI GIAN</span><h2>Nhật ký hoạt động</h2></div>
             <span class="seg">
                 @foreach (var (k, n) in Filters)
                 {
@@ -162,7 +162,6 @@
             {
                 <div class="ev k-@x.Kind" @key="key">
                     <small>@x.Ts.ToLocalTime().ToString("HH:mm:ss")</small>
-                    <span class="ic" aria-hidden="true">@Icon(x.Kind)</span>
                     <span>@x.Message</span>
                 </div>
             }
@@ -170,7 +169,7 @@
     </section>
 
     <section class="pane alerts p-al">
-        <span class="eyebrow">AN TOÀN</span><h3>Cảnh báo</h3>
+        <span class="eyebrow">AN TOÀN</span><h2>Cảnh báo</h2>
         <div class="scroll">
             @if (_a is null) { <p class="err">Không kết nối được Hub</p> }
             else if (_a.Count == 0) { <p class="muted">Chưa có cảnh báo</p> }
@@ -190,10 +189,10 @@
     </section>
 
     <aside class="pane simpane p-sim @(_simOpen ? "open" : "")">
-        <div class="head"><h3>Mô phỏng</h3><button class="btn simclose" @onclick="() => _simOpen = false">Đóng</button></div>
+        <div class="head"><h2>Mô phỏng</h2><button class="btn simclose" @onclick="() => _simOpen = false">Đóng</button></div>
         <div class="scroll">
             <div class="devrow">
-                <span>Mô phỏng cảm biến (ESP32): <b>@(Sim.Esp.On ? "đang chạy" : "tắt")</b></span>
+                <span>Mô phỏng bộ cảm biến: <b>@(Sim.Esp.On ? "đang chạy" : "tắt")</b></span>
                 <label class="switch"><input type="checkbox" checked="@Sim.Esp.On" @onchange="e => ToggleSim(Sim.Esp, e.Value is true)" /><span class="slider"></span></label>
             </div>
             @if (Sim.Esp.Error is { } ee) { <p class="err">@ee</p> }
@@ -203,7 +202,7 @@
             </div>
             @if (Sim.Plug.Error is { } pe) { <p class="err">@pe</p> }
             <div class="scn">
-                <h3>Kịch bản</h3>
+                <h3 class="sub">Kịch bản</h3>
                 @if (Scn.ListError is { } le) { <p class="err">@le</p><button class="btn" @onclick="() => Scn.Reload()">Tải lại danh sách</button> }
                 else if (Scn.List.Count == 0) { <p class="muted">Chưa có kịch bản</p> }
                 else
@@ -242,18 +241,18 @@
                         <p><b class="@(Scn.State == SmartHomeAI.Dashboard.Services.ScenarioState.Error ? "err" : "")">@Scn.Code: @(Scn.State switch { SmartHomeAI.Dashboard.Services.ScenarioState.Running => "Đang chạy", SmartHomeAI.Dashboard.Services.ScenarioState.Done => "Xong", SmartHomeAI.Dashboard.Services.ScenarioState.Error => "Lỗi", _ => "Đã dừng" })</b>
                             <small>(ước tính @Scn.EstSec.ToString("0") giây)</small></p>
                         @if (Scn.Note is { } sn) { <small>@sn</small> }
-                        @if (!Scn.Running && !Sim.Esp.On) { <small class="muted">ESP32 giả đã tắt</small> }
+                        @if (!Scn.Running && !Sim.Esp.On) { <small class="muted">Bộ cảm biến giả đã tắt</small> }
                         <progress class="scn-bar" max="1" value="@Scn.Progress.ToString("0.00", Inv)"></progress>
                         @if (Scn.Error is { } se) { <p class="err">@se</p> }
                         @if (Scn.LogTail.Length > 0) { <pre class="logtail">@string.Join("\n", Scn.LogTail)</pre> }
                         <small>Phản ứng của Hub:</small>
-                        @foreach (var x in (_ev ?? []).Take(5)) { <div class="ev k-@x.Kind"><small>@x.Ts.ToLocalTime().ToString("HH:mm:ss")</small><span class="ic" aria-hidden="true">@Icon(x.Kind)</span><span>@x.Message</span></div> }
+                        @foreach (var x in (_ev ?? []).Take(5)) { <div class="ev k-@x.Kind"><small>@x.Ts.ToLocalTime().ToString("HH:mm:ss")</small><span>@x.Message</span></div> }
                     }
                 }
             </div>
             @if (Sim.Esp.On)
             {
-                @if (_esp is null) { <p class="muted">Đang chờ cổng điều khiển ESP32 giả...</p> }
+                @if (_esp is null) { <p class="muted">Đang chờ cổng điều khiển bộ cảm biến giả...</p> }
                 else
                 {
                     <div class="slide"><label for="s-t">Nhiệt độ: <b>@_esp.TempC.ToString("0.#") °C</b></label>
@@ -295,7 +294,6 @@
         }
     }
 
-    static string Icon(string k) => k switch { "auto" => "⚡", "wait" => "⏳", "manual" => "👆", "alert" => "⚠", "occupancy" => "👤", _ => "•" };
 
     // Sự kiện auto/wait mới nhất của thiết bị (danh sách mới nhất trước).
     string? Reason(string id)
@@ -308,7 +306,8 @@
     static readonly (string, string)[] Tabs = [("ov", "Tổng quan"), ("cam", "Camera"), ("lg", "Nhật ký"), ("al", "Cảnh báo"), ("sim", "Mô phỏng")];
     static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
     HubSnapshot? _s;
-    bool PlugUp => _tp is { State: "connected" } || Up("device");
+    bool RealPlug => _tp is { State: "connected" };
+    bool PlugUp => RealPlug || Up("device"); // "device" online có thể là ổ cắm mô phỏng
     bool Up(string k) => _s is not null && _s.Online.TryGetValue(k, out var o) && o;
     List<AlertItem>? _a;
     List<EventItem>? _ev;
@@ -386,10 +385,10 @@
     async Task Act(Task<bool> call) { _msg = await call ? null : "Gửi lệnh thất bại"; await Refresh(); }
     async Task Send(string id, bool correct) { await Hub.Feedback(id, correct); _a = await Hub.Alerts(); }
     async Task ToggleAi(ChangeEventArgs e) { await Ai.SetEnabled(e.Value is true); }
-    async Task ToggleSim(SmartHomeAI.Dashboard.Services.SimProc p, bool on) { if (on && p == Sim.Plug && _tp?.State is "connected" or "connecting") { _msg = "Đang dùng P100 thật, đăng xuất trước khi bật ổ cắm giả"; return; } await Task.Run(() => p.Set(on)); if (!on) _esp = null; }
+    async Task ToggleSim(SmartHomeAI.Dashboard.Services.SimProc p, bool on) { if (on && p == Sim.Plug && _tp?.State is "connected" or "connecting") { _msg = "Đang dùng ổ cắm thật, đăng xuất trước khi bật ổ cắm giả"; return; } await Task.Run(() => p.Set(on)); if (!on) _esp = null; }
     async Task Put(string key, object v)
     {
-        _msg = await Sim.EspSet(new Dictionary<string, object> { [key] = v }) ? null : "ESP32 giả từ chối giá trị";
+        _msg = await Sim.EspSet(new Dictionary<string, object> { [key] = v }) ? null : "Bộ cảm biến giả từ chối giá trị";
         _esp = await Sim.EspState();
     }
 

@@ -5,7 +5,9 @@ namespace SmartHomeAI.Core.Alerts;
 /// <summary>NV06, SC07, SC11. Pure rules: one alertId per away episode, timers run from AwayConfirmed.</summary>
 public class AlertManager(TimeProvider time, AlertOptions? options = null)
 {
-    readonly AlertOptions _o = options ?? new();
+    AlertOptions _o = options ?? new();
+    /// <summary>Đổi được khi đang chạy (trang Cài đặt).</summary>
+    public AlertOptions Options { get => _o; set => _o = value; }
     readonly List<AlertRecord> _history = [];
     int _seq;
     DateTimeOffset? _awaySince, _lastRaised, _unknownSince;

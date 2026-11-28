@@ -8,6 +8,7 @@ topic write home/ai/#
 user sensor
 topic write home/sensor/#
 topic read home/sensor/+/buzzer/set
+topic read home/sensor/config
 
 user device
 topic write home/device/#

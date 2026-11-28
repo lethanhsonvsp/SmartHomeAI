@@ -1,0 +1,142 @@
+@* Tab "Tự động hóa" và "Cảm biến" của trang Cài đặt: thông số Hub, lưu là áp dụng ngay (Hub ghi data/settings.json). *@
+@inject HubClient Hub
+
+@if (_s is null)
+{
+    <section class="pane"><p class="err" role="alert">@(_loaded ? "Không đọc được thông số từ Hub (Hub chưa chạy hoặc bản Hub cũ)." : "Đang tải thông số...")</p>
+        @if (_loaded) { <button class="btn" @onclick="Load">Thử lại</button> }</section>
+}
+else
+{
+    <form class="auto-form" @onsubmit="Save">
+        @if (Sensor)
+        {
+        <fieldset class="pane">
+            <legend>Gửi số đo</legend>
+            <label class="field">Gửi nhiệt độ, độ ẩm, ánh sáng mỗi (giây)
+                <input type="number" min="2" max="3600" @bind="_s.SensorEnvSec" />
+            </label>
+            <small>Ngắn thì phản ứng nhanh hơn nhưng nhiều dữ liệu hơn. Mặc định 10. Trạng thái cửa luôn gửi ngay khi đổi.</small>
+        </fieldset>
+
+        <fieldset class="pane">
+            <legend>Hiệu chỉnh</legend>
+            <label class="field">Cộng thêm vào nhiệt độ (°C)
+                <input type="number" min="-10" max="10" step="0.1" @bind="_s.TempOffset" />
+            </label>
+            <label class="field">Cộng thêm vào độ ẩm (%)
+                <input type="number" min="-20" max="20" step="0.5" @bind="_s.HumOffset" />
+            </label>
+            <label class="field">Nhân độ sáng với
+                <input type="number" min="0.1" max="10" step="0.05" @bind="_s.LuxScale" />
+            </label>
+            <small>So với nhiệt kế, máy đo ánh sáng chuẩn rồi bù chênh lệch. Cảm biến nằm sau nắp che làm tối đi một nửa thì nhân 2. Bộ cảm biến áp dụng ngay khi nhận, không cần nạp lại.</small>
+        </fieldset>
+
+        }
+        else
+        {
+        <fieldset class="pane">
+            <legend>Đèn</legend>
+            <label class="field">Phòng coi là tối khi dưới (lux)
+                <input type="number" min="0" max="2000" step="1" @bind="_s.DarkLux" />
+            </label>
+            <small>Có người và độ sáng dưới mức này thì bật đèn. Mặc định 50.</small>
+            <label class="field">Tắt đèn khi phòng sáng từ (lux)
+                <input type="number" min="0" max="100000" step="1" @bind="_s.BrightLux" />
+            </label>
+            <label class="field">Sáng liên tục bao lâu thì tắt (phút)
+                <input type="number" min="1" max="240" @bind="_s.BrightOffMin" />
+            </label>
+            <small>Chỉ tắt đèn do hệ thống bật, đèn bấm tay giữ nguyên. Ngưỡng phải cao hơn hẳn độ sáng khi chỉ có đèn (bật đèn buổi tối rồi xem số lux ở Dashboard). Đặt 0 để tắt luật này.</small>
+        </fieldset>
+
+        <fieldset class="pane">
+            <legend>Bật quạt</legend>
+            <label class="field">Nóng khi từ (°C)
+                <input type="number" min="15" max="40" step="0.5" @bind="_s.HotTempC" />
+            </label>
+            <label class="field">Nằm sofa bao lâu thì bật (giây)
+                <input type="number" min="0" max="600" @bind="_s.SofaLyingSec" />
+            </label>
+            <small>Người nằm ở sofa đủ lâu và phòng nóng thì bật quạt.</small>
+        </fieldset>
+
+        <fieldset class="pane">
+            <legend>Khi không còn ai</legend>
+            <label class="field">Xác nhận đã rời phòng sau (giây)
+                <input type="number" min="5" max="600" @bind="_s.VerifyAwaySec" />
+            </label>
+            <label class="field">Cảnh báo quên tắt sau (phút)
+                <input type="number" min="0" max="120" @bind="_s.AlertFirstMin" />
+            </label>
+            <label class="field">Nhắc lại mỗi (phút)
+                <input type="number" min="1" max="120" @bind="_s.AlertRemindMin" />
+            </label>
+            <label class="showpw"><input type="checkbox" @bind="_s.AutoOffEnabled" /> Tự tắt thiết bị khi vắng người</label>
+            @if (_s.AutoOffEnabled)
+            {
+                <div class="devrow">
+                    @foreach (var (id, n) in Devs)
+                    {
+                        var d = id;
+                        <label class="showpw"><input type="checkbox" checked="@_s.AutoOffAllowed.Contains(d)" @onchange="e => Allow(d, e.Value is true)" /> @n</label>
+                    }
+                </div>
+                <label class="field">Tự tắt sau (phút)
+                    <input type="number" min="1" max="240" @bind="_s.AutoOffMin" />
+                </label>
+            }
+            <small>Thời gian tính từ lúc xác nhận đã rời phòng. Đề xuất: tắt sau 5 phút.</small>
+        </fieldset>
+
+        <fieldset class="pane">
+            <legend>Chống bật tắt liên tục</legend>
+            <label class="field">Sau khi bấm tay, tự động nhường (phút)
+                <input type="number" min="0" max="720" @bind="_s.ManualBlockMin" />
+            </label>
+            <label class="field">Giữ bật ít nhất (giây)
+                <input type="number" min="0" max="3600" @bind="_s.MinHoldOnSec" />
+            </label>
+            <label class="field">Giữ tắt ít nhất (giây)
+                <input type="number" min="0" max="3600" @bind="_s.MinHoldOffSec" />
+            </label>
+            <label class="field">Tự đổi tối đa mỗi giờ (lần)
+                <input type="number" min="1" max="60" @bind="_s.MaxAutoChangesPerHour" />
+            </label>
+            <label class="field">Vượt số lần thì khóa tự động (phút)
+                <input type="number" min="1" max="1440" @bind="_s.AutoLockMin" />
+            </label>
+        </fieldset>
+
+        }
+        <div class="auto-save">
+            <button class="btn on" type="submit" disabled="@_busy">@(_busy ? "Đang lưu..." : "Lưu thông số")</button>
+            <button class="btn" type="button" disabled="@_busy" @onclick="Load">Bỏ thay đổi</button>
+            @if (_msg is { } m) { <small class="@(m.Bad ? "err" : "ok")" role="@(m.Bad ? "alert" : "status")">@m.Text</small> }
+        </div>
+    </form>
+}
+
+@code {
+    /// <summary>true: tab Cảm biến (thông số gửi xuống ESP32); false: tab Tự động hóa. Cùng một form, cùng lưu một lần.</summary>
+    [Parameter] public bool Sensor { get; set; }
+    HubSettings? _s;
+    bool _loaded, _busy;
+    (string Text, bool Bad)? _msg;
+    static readonly (string, string)[] Devs = [("light", "Đèn"), ("fan", "Quạt trần")];
+
+    protected override Task OnInitializedAsync() => Load();
+
+    async Task Load() { _msg = null; _s = await Hub.Settings(); _loaded = true; }
+
+    void Allow(string id, bool on) => _s!.AutoOffAllowed = on ? [.. _s.AutoOffAllowed.Append(id).Distinct()] : [.. _s.AutoOffAllowed.Where(x => x != id)];
+
+    async Task Save()
+    {
+        _busy = true;
+        var err = await Hub.SaveSettings(_s!);
+        _msg = err is null ? ("Đã lưu, áp dụng ngay.", false) : (err + ". Sửa rồi bấm Lưu lại.", true);
+        _busy = false;
+    }
+}

@@ -5,8 +5,11 @@ namespace SmartHomeAI.Hub;
 public enum GateOutcome { Send, Coalesced, Duplicate }
 
 /// <summary>Short-term debounce of every command the Hub publishes to one device (relay protection). Not thread-safe: MessageRouter calls it only inside its _flow lock.</summary>
-public class CommandGate(TimeProvider time, AutomationOptions o)
+public class CommandGate(TimeProvider time, Func<AutomationOptions> opts)
 {
+    public CommandGate(TimeProvider time, AutomationOptions o) : this(time, () => o) { }
+    AutomationOptions o => opts(); // đọc mỗi lần: đổi ở trang Cài đặt có tác dụng ngay
+
     class Dev
     {
         public DateTimeOffset? LastSent, LastAutoChange, Earliest;

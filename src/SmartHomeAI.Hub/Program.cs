@@ -5,6 +5,8 @@ using SmartHomeAI.Core.Occupancy;
 using SmartHomeAI.Hub;
 
 var builder = WebApplication.CreateBuilder(args);
+// Thông số sửa trên trang Cài đặt (SettingsService ghi), đè lên appsettings
+builder.Configuration.AddJsonFile(SettingsService.PathOf(builder.Configuration), optional: true, reloadOnChange: false);
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton(sp => new OccupancyEngine(sp.GetRequiredService<TimeProvider>(), HubConfig.Occupancy(builder.Configuration)));
@@ -22,6 +24,7 @@ builder.Services.AddSingleton(sp => new HubState(sp.GetRequiredService<Occupancy
 builder.Services.AddSingleton<MqttBus>();
 builder.Services.AddSingleton<IMqttPublisher>(sp => sp.GetRequiredService<MqttBus>());
 builder.Services.AddSingleton<MessageRouter>();
+builder.Services.AddSingleton<SettingsService>();
 
 var cs = builder.Configuration.GetConnectionString("Postgres");
 if (string.IsNullOrWhiteSpace(cs)) builder.Services.AddSingleton<IEventLog, NullEventLog>();
@@ -55,6 +58,8 @@ var write = app.MapGroup("/api").AddEndpointFilterFactory(ApiKey.Filter);
 write.MapPost("/mode", (ModeRequest r, HubState s) => { s.Auto = r.Auto; return Results.Json(new { auto = r.Auto }); });
 write.MapPost("/device/{id}", (string id, DeviceRequest r, MessageRouter router, HubState s) =>
     s.Auto ? Results.Json(new { error = "manual control needs Manual mode" }, statusCode: 409) : router.TryPublishManual(id, r.On, out var held) ? Results.Json(held ? new Dictionary<string, object> { ["id"] = id, ["on"] = r.On, ["coalesced"] = true } : new Dictionary<string, object> { ["id"] = id, ["on"] = r.On }) : Results.BadRequest(new { error = "id must be light or fan" }));
+app.MapGet("/api/settings", (SettingsService s) => Results.Json(s.Current));
+write.MapPut("/settings", (HubSettings r, SettingsService s) => s.Update(r) is { } err ? Results.BadRequest(new { error = err }) : Results.Json(s.Current));
 app.MapGet("/api/tapo", (TapoP100Adapter t) => Results.Json(new { state = t.Status.State, error = t.Status.Error, host = t.Host }));
 write.MapPost("/tapo/login", (TapoLoginRequest r, TapoP100Adapter t) =>
     t.Login(r.User, r.Password, r.Host) ? Results.Accepted() : Results.BadRequest(new { error = "need user, password, IPv4/IPv6 host and no active session" }));

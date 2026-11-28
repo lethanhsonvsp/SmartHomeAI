@@ -1,6 +1,7 @@
 """One session per service instance; no implicit retries or credential logging."""
 import asyncio
 import ipaddress
+import sys
 from dataclasses import dataclass
 
 from tapo import ApiClient
@@ -26,6 +27,7 @@ class TapoP100Service:
             raise ValueError("Thiếu thông tin đăng nhập hoặc timeout không hợp lệ.")
         self.host, self.timeout = str(ip), timeout
         self._client = ApiClient(username, password)
+        self._secrets = (username, password)
         self._device = None
         self._failed = False
         self._lock = asyncio.Lock()
@@ -43,9 +45,15 @@ class TapoP100Service:
                 code, detail = "auth_credentials", "Thiết bị từ chối thông tin xác thực; kiểm tra TP-Link ID và mật khẩu."
             elif "TPAP_HASH_MISMATCH" in message:
                 code, detail = "auth_device_proof", "Không xác minh được thiết bị; kiểm tra IP và thông tin xác thực."
+            elif "HASH_MISMATCH" in message:  # KLAP: băm email+mật khẩu không khớp, email phân biệt hoa/thường
+                code, detail = "auth_hash", "Email hoặc mật khẩu không khớp với ổ cắm (phân biệt chữ hoa/thường)."
             elif "SESSION_TIMEOUT" in message:
                 code, detail = "session_expired", "Phiên đã hết hạn; tạo phiên mới khi phù hợp."
             else:
+                # Lỗi lạ: in lỗi gốc ra stderr để chẩn đoán (Hub không ghi log stderr), đã che tài khoản
+                for s in self._secrets:
+                    message = message.replace(s, "***")
+                print(f"tapo_p100: {type(exc).__name__}: {message[:300]}", file=sys.stderr, flush=True)
                 code, detail = "device_error", "Không giao tiếp được với thiết bị; kiểm tra mạng, IP và giao thức."
             raise TapoError(code, detail) from None
 

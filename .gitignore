@@ -19,3 +19,7 @@ firmware/esp32/include/secrets.h
 ai/config/posture-samples*
 appsettings.Local.json
 data/tapo.json
+ai/config/camera-source.txt
+ai/config/camera-ip.txt
+ai/config/ai-enabled.txt
+data/settings.json
