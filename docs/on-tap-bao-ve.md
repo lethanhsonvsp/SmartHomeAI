@@ -305,7 +305,7 @@ Nguyên tắc: **không suy ra "vắng" từ dữ liệu thiếu**. Lớp trạn
 1. Định nghĩa kiểu: `OccupancyState`, `Person`, `AiState`, `AiTransition`, `DoorEvent`, `OccupancyOptions` (`OccupancyTypes.cs`).
 2. Viết `OccupancyEngine` với các hàm đầu vào: `OnAiStatus`, `OnAiState`, `OnTransition`, `OnDoor`; trạng thái được **tính lại mỗi lần đọc** (`State => Evaluate()`).
 3. Viết test cho từng kịch bản SC05, SC06, SC07, SC08, SC10, SC11 và các nhiễu N03, N04 (`tests/SmartHomeAI.Tests`).
-4. Cấu hình thời gian ở mục `Occupancy` của `appsettings.json`.
+4. Cấu hình thời gian: mặc định ở mục `Occupancy` của `appsettings.json`; thời gian xác nhận vắng sửa được ở tab Tự động hóa của trang Cài đặt (Hub lưu `data/settings.json`, áp dụng ngay).
 5. Chạy kịch bản mô phỏng đầu-cuối với Hub thật (`tests/e2e`).
 
 ### 4.3 Câu hỏi hội đồng
@@ -375,8 +375,9 @@ Mỗi nguồn tin một hàm, dễ test từng nguồn và dễ thay nguồn (ca
 ## Phần 5. Tự động hóa và bảo vệ rơ-le
 
 ### 5.1 Kiến thức nền
-**Automation Engine** quyết định khi nào bật đèn, quạt. Quy tắc (chỉ **bật**, không tắt; tắt không phải việc của nó):
+**Automation Engine** quyết định khi nào bật đèn, quạt. Quy tắc chủ yếu là **bật**; chỉ có một luật tắt, áp cho đèn do chính hệ thống bật:
 - **Đèn**: `Occupied` và lux dưới `DarkLux` (50) thì bật.
+- **Tắt đèn khi đủ sáng**: đèn do hệ thống tự bật mà lux giữ từ `BrightLux` (400) trở lên liên tục `BrightFor` (10 phút) thì tắt, mỗi lần tự bật chỉ tắt một lần. Đèn bấm tay không bao giờ bị tắt theo luật này. Vùng 50–400 lux là vùng đệm (hysteresis) để đèn không bật tắt qua lại; ngưỡng 400 phải cao hơn hẳn số lux khi chỉ có ánh đèn, vì cảm biến đo cả ánh sáng của chính bóng đèn.
 - **Quạt**: `Occupied`, có người trên **sofa**, tư thế **nằm** liên tục tối thiểu 5 giây, và nhiệt độ từ 28 °C trở lên thì bật. Nếu nhiệt độ thấp hơn nhưng luật thói quen đã duyệt cho phép thì vẫn bật (Phần 7).
 - **Lệnh thủ công thắng lệnh tự động** (SC09): sau lệnh tay, thiết bị đó bị chặn tự động trong 30 phút (`ManualBlock`).
 
@@ -390,6 +391,8 @@ Mỗi nguồn tin một hàm, dễ test từng nguồn và dễ thay nguồn (ca
 
 Lệnh có ba nguồn: `auto`, `manual`, `alert`. Lệnh `manual` và `alert` không bị MinHold.
 
+Mọi ngưỡng và thời gian ở trên (trừ các thông số nội bộ như lịch gửi lại) sửa được ở tab **Tự động hóa** của trang Cài đặt. Hub kiểm tra giới hạn, áp dụng ngay cho các engine đang chạy (không khởi động lại) và lưu `data/settings.json` đè lên `appsettings.json`.
+
 ### 5.2 Từng bước làm
 1. Viết `AutomationEngine` thuần: `Evaluate(input)` trả danh sách lệnh; `Diagnose` giải thích **vì sao** thiết bị bật hay không (mã `DiagnosisCode`, dùng cho Dashboard).
 2. Nối vào Hub: `MessageRouter` gọi engine rồi gửi qua `CommandGate`, sau đó publish `home/device/{id}/set`.
@@ -400,10 +403,13 @@ Lệnh có ba nguồn: `auto`, `manual`, `alert`. Lệnh `manual` và `alert` kh
 ### 5.3 Câu hỏi hội đồng
 
 **Q1. Liệt kê luật tự động.**
-Đèn: có người và tối. Quạt: có người nằm trên sofa, nóng (hoặc thói quen đã duyệt). Lệnh tay luôn thắng.
+Đèn: có người và tối thì bật; đèn tự bật mà phòng sáng từ 400 lux suốt 10 phút thì tắt. Quạt: có người nằm trên sofa, nóng (hoặc thói quen đã duyệt). Lệnh tay luôn thắng.
 
-**Q2. Vì sao tự động chỉ bật mà không tắt?**
-Tắt khi sai gây khó chịu hoặc nguy hiểm hơn (đang xem TV bị tắt đèn). Việc tắt giao cho người dùng hoặc cảnh báo; tự tắt khi đi vắng là tùy chọn, mặc định **tắt**. Đây là khoảng trống trải nghiệm đã ghi ở `docs/kich-ban-thuc-te.md` (mưa làm mát vẫn chạy quạt).
+**Q2. Vì sao tự động gần như chỉ bật mà không tắt?**
+Tắt khi sai gây khó chịu hoặc nguy hiểm hơn (đang xem TV bị tắt đèn). Vì vậy chỉ có hai đường tắt, đều thận trọng: tắt đèn khi trời đủ sáng (chỉ đèn hệ thống tự bật, cần sáng liên tục 10 phút), và tự tắt khi đi vắng (tùy chọn, mặc định **tắt**, bật ở tab Tự động hóa). Quạt không có luật tắt theo nhiệt độ: khoảng trống đã ghi ở `docs/kich-ban-thuc-te.md` (mưa làm mát vẫn chạy quạt).
+
+**Q2b. Vì sao ngưỡng tắt đèn (400 lux) cao hơn nhiều so với ngưỡng bật (50 lux)?**
+Cảm biến đo cả ánh sáng của chính bóng đèn. Nếu tắt ở ngưỡng thấp, đèn bật làm lux tăng, đèn tắt, phòng tối, đèn lại bật: nhấp nháy. Khoảng cách giữa hai ngưỡng là vùng đệm; trang Cài đặt không cho đặt ngưỡng tắt thấp hơn hoặc bằng ngưỡng bật.
 
 **Q3. Rơ-le là gì và vì sao phải bảo vệ?**
 Công tắc cơ khí; mỗi lần đóng ngắt tạo hồ quang và mài mòn. Bật tắt nhanh nhiều lần làm giảm tuổi thọ, và dòng đột biến với quạt có thể gây hỏng.
@@ -448,7 +454,7 @@ Nhiệt độ lên xuống quanh ngưỡng không được làm quạt bật t�
 Phải nằm liên tục tối thiểu 5 giây (`SofaLyingMin`); và tư thế đã được bỏ phiếu số đông để lọc nhiễu. Ngưỡng 5 giây là giá trị tạm.
 
 **Q17. Ngưỡng 28 °C và 50 lux lấy ở đâu?**
-Là giá trị tạm, phải chỉnh theo dữ liệu thật; luật thích nghi ở Phần 7 học ngưỡng từ lần bật tay của người dùng. **[CHƯA CHẠY THẬT]**
+Là giá trị tạm, phải chỉnh theo dữ liệu thật (sửa ở tab Tự động hóa, không cần sửa mã); luật thích nghi ở Phần 7 học ngưỡng từ lần bật tay của người dùng. **[CHƯA CHẠY THẬT]**
 
 ### 5.4 Mã liên quan
 `src/SmartHomeAI.Core/Automation/AutomationEngine.cs`, `src/SmartHomeAI.Hub/CommandGate.cs`, `MessageRouter.cs`, `ManualStore.cs`, `tests/SmartHomeAI.Hub.Tests/CommandGateTests.cs`, `DebounceWiringTests.cs`, `tests/e2e/test_safety_invariants.py`, `test_burst.py`.
@@ -470,7 +476,7 @@ Khi hệ thống đã **xác minh đi vắng** (`AwayConfirmed`) mà đèn hoặ
 |---|---|
 | 2 phút (`FirstAfter`) | Cảnh báo đầu (`level: first`), mở buzzer |
 | Mỗi 5 phút (`RemindEvery`) | Nhắc lại (`level: reminder`), **cùng một mã cảnh báo** |
-| 10 phút (`AutoOffAfter`) | Tự tắt thiết bị, **chỉ khi** bật cấu hình `AutoOffEnabled` và thiết bị nằm trong danh sách cho phép `AutoOffAllowed` (mặc định tắt và rỗng) |
+| 10 phút (`AutoOffAfter`) | Tự tắt thiết bị, **chỉ khi** bật `AutoOffEnabled` và thiết bị nằm trong danh sách cho phép `AutoOffAllowed` (mặc định tắt và rỗng; bật và chọn thiết bị ở tab Tự động hóa, đề xuất 5 phút) |
 
 Một "đợt vắng" có đúng một mã cảnh báo (`alert-{tiền tố}-N`). Cảnh báo bị **hủy** với lý do: `person_returned` (người về), `devices_off` (đèn quạt đã tắt), `data_lost` (mất dữ liệu nhận diện). Người dùng có thể **phản hồi** đúng/sai cho từng cảnh báo (`POST /api/alerts/{id}/feedback`); dữ liệu này dùng để đánh giá về sau.
 
@@ -495,7 +501,7 @@ Hết người, có bằng chứng ra cửa, qua 30 giây xác minh thì `AwayCo
 Một đợt vắng là một sự việc; người dùng phản hồi đúng/sai theo sự việc, không theo từng lần nhắc (R07, R08 kiểm tra).
 
 **Q4. Tự tắt có bật mặc định không? Vì sao?**
-Không. Tự tắt khi nhận diện sai (ví dụ báo vắng sai khi vẫn có người) gây nguy hiểm và mất tin cậy. Chỉ bật khi đã đo độ chính xác Occupancy và người dùng liệt kê thiết bị cho phép tự tắt. **[CHƯA CHẠY THẬT]**
+Không. Tự tắt khi nhận diện sai (ví dụ báo vắng sai khi vẫn có người) gây nguy hiểm và mất tin cậy. Người dùng tự bật ở tab Tự động hóa và chọn thiết bị cho phép; nên bật khi đã đo độ chính xác Occupancy. **[CHƯA CHẠY THẬT]**
 
 **Q5. Điều gì làm hủy cảnh báo?**
 Người quay lại (`person_returned`); đèn quạt đã tắt hết (`devices_off`); mất dữ liệu nhận diện quá 60 giây (`data_lost`). Hủy `devices_off` đặt `_done` để cùng đợt vắng không báo lại.

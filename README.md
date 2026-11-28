@@ -24,7 +24,7 @@ Nhà thông minh tự chủ: nhận diện hành động, theo dõi hiện diệ
 ## Chạy bằng Docker (máy chỉ cần Docker)
 
 ```bash
-echo 'AI_SOURCE=rtsp://user:pass@IP:554/stream2' > .env   # nguồn camera; bỏ qua nếu chỉ chạy mô phỏng
+echo 'AI_SOURCE=rtsp://user:pass@IP:554/stream2' > .env   # nguồn camera; có thể bỏ qua và nhập ở trang Cài đặt
 docker compose up -d --build                              # mở http://localhost:5037
 ```
 

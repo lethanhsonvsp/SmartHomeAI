@@ -13,10 +13,11 @@ Python AI chỉ **quan sát**, gửi sự kiện qua MQTT. Hub (C#) giữ trạn
 ## Topic
 | Topic | Chiều | Tần suất | Schema |
 |---|---|---|---|
-| `home/sensor/{node}/env` | ESP32 → Hub | 10 s | `sensor-env.json` |
+| `home/sensor/{node}/env` | ESP32 → Hub | 10 s (theo `env_sec` của `home/sensor/config`) | `sensor-env.json` |
 | `home/sensor/{node}/door` | ESP32 → Hub | khi đổi, retained | `sensor-door.json` |
 | `home/sensor/{node}/status` | ESP32 → Hub | retained + LWT | `status.json` |
 | `home/sensor/{node}/buzzer/set` | Hub → ESP32 | khi cần | `buzzer-set.json` |
+| `home/sensor/config` | Hub → mọi ESP32 | khi lưu ở trang Cài đặt và khi Hub nối MQTT, retained | `sensor-config.json` |
 | `home/device/{id}/set` | Hub → adapter P100 | khi cần | `device-set.json` |
 | `home/device/{id}/state` | adapter → Hub | khi đổi, retained | `device-state.json` |
 | `home/device/status` | adapter → Hub | retained + LWT | `status.json` |
@@ -33,7 +34,7 @@ Python AI chỉ **quan sát**, gửi sự kiện qua MQTT. Hub (C#) giữ trạn
 `{id}` dạng `alert-{yyMMddHHmmss}-N`: tiền tố là giờ Hub khởi động, nên mã không trùng sau khi khởi động lại.
 - `home/alert/{id}`: `{"ts","id","level":"first"|"reminder","devices_on":["light","fan"]}`. Mỗi lần phát, Hub cũng gửi `home/sensor/esp1/buzzer/set` với `on:true`.
 - `home/alert/{id}/cancel`: `{"ts","id","reason":"person_returned"|"devices_off"|"data_lost"}`. Hub gửi buzzer `on:false`.
-- Tự tắt thiết bị (mặc định tắt, bật bằng cấu hình `Alerts`): lệnh `home/device/{id}/set` với `source:"alert"`, `on:false`.
+- Tự tắt thiết bị (mặc định tắt, bật ở tab Tự động hóa của trang Cài đặt hoặc cấu hình `Alerts`): lệnh `home/device/{id}/set` với `source:"alert"`, `on:false`.
 - API: `GET /api/alerts`, `POST /api/alerts/{id}/feedback {"correct":bool}` (404 nếu id lạ).
 
 ## Giá trị cho phép

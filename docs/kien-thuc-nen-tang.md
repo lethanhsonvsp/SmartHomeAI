@@ -118,7 +118,8 @@ Toàn bộ các khối nói chuyện qua MQTT. Bảng topic (trích `docs/mqtt-t
 
 | Topic | Ai gửi | Ai nhận | Nội dung |
 |---|---|---|---|
-| `home/sensor/esp1/env` | ESP32 | Hub | nhiệt độ, độ ẩm, lux, mỗi 10 giây |
+| `home/sensor/esp1/env` | ESP32 | Hub | nhiệt độ, độ ẩm, lux, mỗi 10 giây (đổi được ở tab Cảm biến) |
+| `home/sensor/config` | Hub | mọi ESP32 | chu kỳ gửi, hiệu chỉnh số đo; retained |
 | `home/sensor/esp1/door` | ESP32 | Hub | cửa mở/đóng, retained |
 | `home/ai/livingroom/state` | AI | Hub | danh sách người trong hình, 1–2 lần/giây |
 | `home/ai/livingroom/transition` | AI | Hub | một người vừa đổi vùng, có hướng vào/ra |
@@ -328,10 +329,13 @@ Kết luận "đi vắng" cần ghép **nhiều nguồn** (camera, cửa, thời
 ## 9. Điều khiển tự động an toàn: chống dồn lệnh, bảo vệ rơ-le
 
 ### 9.1 Luật tự động
-`AutomationEngine` chỉ **bật** thiết bị (tắt không phải việc của nó):
+`AutomationEngine` chủ yếu **bật** thiết bị; chỉ có một luật tắt:
 - **Đèn:** `Occupied` và lux nhỏ hơn 50 thì bật.
+- **Tắt đèn khi đủ sáng:** đèn do chính hệ thống bật mà lux giữ từ 400 trở lên liên tục 10 phút (có nắng) thì tắt. Đèn bấm tay không bị tắt. Khoảng 50–400 lux là **vùng đệm** (hysteresis): cảm biến đo cả ánh sáng của bóng đèn, nếu hai ngưỡng gần nhau đèn sẽ bật tắt qua lại.
 - **Quạt:** `Occupied`, có người **trên sofa** ở tư thế **nằm** liên tục tối thiểu 5 giây, và nhiệt độ từ 28 °C trở lên thì bật. Hoặc nhiệt độ thấp hơn nhưng có **luật thói quen đã duyệt** cho phép (Mục 17).
 - **Lệnh tay luôn thắng lệnh tự động:** sau khi người dùng bật hoặc tắt tay, thiết bị đó không bị tự động động tới trong 30 phút.
+
+Các ngưỡng và thời gian trong mục này và mục 9.5 sửa được trên **trang Cài đặt, tab Tự động hóa**. Hub kiểm tra giới hạn, áp dụng ngay cho engine đang chạy và lưu `data/settings.json`; tệp này được nạp đè lên `appsettings.json` khi Hub khởi động.
 
 ### 9.2 Phát hiện "lệnh tay"
 Bạn bấm nút trên ổ cắm hoặc dùng app hãng, ổ báo `state` đổi mà Hub **không** vừa gửi lệnh tương ứng trong 10 giây gần nhất. Hub kết luận đó là lệnh tay. Hub bỏ qua 5 giây sau khi thiết bị kết nối lại (đồng bộ) và 30 giây sau khi Hub khởi động (trạng thái cũ giữ lại).
@@ -355,7 +359,7 @@ Lệnh `manual` và `alert` không bị MinHold, vì đó là ý định rõ rà
 `Diagnose` trả lời "vì sao thiết bị này bật hoặc không bật lúc này?" bằng mã (ví dụ `FanTooCool`, `BlockedByManual`, `Cooldown`, `AutoLocked`). Không có tác dụng phụ; Dashboard dùng để giải thích.
 
 ### 9.5 Cảnh báo quên tắt (liên quan chặt)
-`AlertManager` đếm thời gian từ lúc `AwayConfirmed`: cảnh báo đầu sau **2 phút**, nhắc lại mỗi **5 phút** (cùng mã), tùy chọn **tự tắt** sau 10 phút (mặc định **tắt**, và chỉ với thiết bị người dùng liệt kê). Cảnh báo bị **hủy** khi người về, khi đèn quạt đã tắt, hoặc khi mất dữ liệu quá 60 giây. Mất dữ liệu ngắn hơn 60 giây thì **đóng băng** bộ đếm rồi tiếp tục. Người dùng có thể **phản hồi đúng/sai** cho từng cảnh báo.
+`AlertManager` đếm thời gian từ lúc `AwayConfirmed`: cảnh báo đầu sau **2 phút**, nhắc lại mỗi **5 phút** (cùng mã), tùy chọn **tự tắt** sau 10 phút (mặc định **tắt**, và chỉ với thiết bị người dùng chọn ở tab Tự động hóa). Cảnh báo bị **hủy** khi người về, khi đèn quạt đã tắt, hoặc khi mất dữ liệu quá 60 giây. Mất dữ liệu ngắn hơn 60 giây thì **đóng băng** bộ đếm rồi tiếp tục. Người dùng có thể **phản hồi đúng/sai** cho từng cảnh báo.
 
 **Xem mã.** `src/SmartHomeAI.Core/Automation/AutomationEngine.cs`, `Alerts/AlertManager.cs`, `src/SmartHomeAI.Hub/CommandGate.cs`.
 

@@ -8,13 +8,14 @@ Ghi lại quá trình đưa camera thật vào hệ thống, các lỗi gặp ph
 - Kiểm tra trước bằng ffplay:
   `ffplay -rtsp_transport tcp ... "rtsp://<user>:<mật khẩu>@192.168.0.5:554/stream2"`.
   Mật khẩu có ký tự `@` phải viết thành `%40` trong URL.
-- Tích hợp: AI nhận nguồn qua `--source`. Dashboard lấy giá trị này từ `Ai:Source` trong
-  `src/SmartHomeAI.Dashboard/SmartHomeAI.Dashboard/appsettings.json`, nên chỉ cần đổi
-  `Ai:Source` từ `"0"` (webcam) sang URL RTSP. Không phải sửa code.
+- Tích hợp: AI nhận nguồn qua `--source`. Cách đặt hiện nay: trang Cài đặt, tab Camera & AI, nhập IP,
+  tài khoản, mật khẩu camera và luồng; Dashboard dựng URL RTSP (tự mã hóa ký tự đặc biệt như `@`) và lưu ở
+  `ai/config/camera-source.txt`. Tệp này thắng `Ai:Source` trong `appsettings.json`. Không phải sửa code.
 - Chạy: `dotnet run --project src/SmartHomeAI.Dashboard/SmartHomeAI.Dashboard`, mở `http://localhost:5037`.
 
-Lưu ý bảo mật: URL camera có mật khẩu đặt trong `appsettings.Local.json` (chạy `dotnet run`) hoặc `AI_SOURCE` trong `.env` (Docker); cả hai không commit.
-Nên chuyển sang `dotnet user-secrets` hoặc biến môi trường `Ai__Source`.
+Lưu ý bảo mật: URL camera có mật khẩu nằm ở `ai/config/camera-source.txt` (đặt từ web), hoặc
+`appsettings.Local.json` / `AI_SOURCE` trong `.env` nếu cấu hình tay; cả ba đều được Git bỏ qua. Mật khẩu vẫn
+là văn bản thường trên đĩa: giữ an toàn tài khoản máy.
 
 ## 2. Lỗi nhận tư thế: nằm mà báo đứng/ngồi
 
@@ -119,4 +120,4 @@ trình duyệt không truyền được đường dẫn tùy ý.
    rồi mới chốt mô hình và ngưỡng.
 3. Nếu vẫn hay sai: quay clip từ chính camera này (đứng/ngồi/nằm), dán nhãn vài trăm khung rồi fine-tune
    mô hình, hoặc huấn luyện một bộ phân loại tư thế nhỏ trên keypoint.
-4. Chuyển mật khẩu camera ra khỏi `appsettings.json`.
+4. ~~Chuyển mật khẩu camera ra khỏi `appsettings.json`.~~ Đã làm: nhập trên trang Cài đặt, lưu tệp ngoài Git.

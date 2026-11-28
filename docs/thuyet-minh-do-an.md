@@ -537,6 +537,7 @@ Các khối trong hệ thống trao đổi dữ liệu qua MQTT. Dữ liệu tro
 | `home/sensor/esp1/door` | ESP32 → Hub | khi đổi, retained | `ts`, `open` |
 | `home/sensor/esp1/status` | ESP32 → Hub | retained, LWT | `ts`, `online` |
 | `home/sensor/esp1/buzzer/set` | Hub → ESP32 | khi cần | `ts`, `on` |
+| `home/sensor/config` | Hub → ESP32 | khi đổi cài đặt, retained | `ts`, `env_sec`, `temp_offset`, `hum_offset`, `lux_scale` |
 | `home/device/{id}/set` | Hub → bộ nối P100 | khi cần | `ts`, `on`, `source` |
 | `home/device/{id}/state` | bộ nối → Hub | khi đổi, retained | `ts`, `on` |
 | `home/ai/livingroom/state` | AI → Hub | 1 lần/giây | `ts`, `seq`, `camera_ok`, danh sách người |
@@ -630,7 +631,13 @@ trong khoảng 10 giây sau khi không còn phát hiện người.
 - Khi người dùng bật hoặc tắt thiết bị bằng tay thì trong 30 phút tiếp theo hệ thống không tự động điều khiển
   thiết bị đó.
 
-Hệ thống chỉ tự động bật thiết bị, việc tắt thiết bị do người dùng thực hiện.
+- Tắt đèn khi: đèn do chính hệ thống bật và cường độ ánh sáng giữ từ 400 lux trở lên liên tục 10 phút (trời đã
+  đủ sáng). Đèn do người dùng bật bằng tay không bị tắt theo điều kiện này.
+
+Ngoài điều kiện tắt đèn ở trên, hệ thống chỉ tự động bật thiết bị; việc tắt thiết bị do người dùng thực hiện,
+hoặc do khối cảnh báo nếu người dùng bật chức năng tự tắt khi đi vắng. Ngưỡng tắt đèn được đặt cao hơn nhiều so
+với ngưỡng bật vì cảm biến đo cả ánh sáng của chính bóng đèn: nếu hai ngưỡng gần nhau, đèn bật làm phòng sáng
+lên, đèn tắt, phòng tối lại và đèn lại bật. Khoảng giữa hai ngưỡng đóng vai trò vùng đệm.
 
 Để nhận biết thao tác trên nút của ổ cắm, Hub kiểm tra lịch sử lệnh gần nhất. Nếu ổ cắm báo đổi trạng thái
 mà Hub không gửi lệnh tương ứng trong 10 giây trước đó, thay đổi được xem là thao tác bằng tay.
@@ -682,12 +689,15 @@ Giao diện của hệ thống gồm 2 trang:
 - Trang chính: hiển thị hình ảnh camera, trạng thái hiện diện, danh sách thiết bị, nhật ký hoạt động và danh
   sách cảnh báo. Trên trang này người dùng có thể chọn chế độ tự động (Auto) hoặc bằng tay (Manual) và bật tắt
   thiết bị.
-- Trang cài đặt: dùng để nhập địa chỉ IP của camera, chọn mô hình nhận người, đăng nhập ổ cắm và dạy tư thế.
+- Trang cài đặt: chia thành các thẻ (tab) để vừa một màn hình: camera và mô hình nhận người (địa chỉ IP, tài
+  khoản camera, luồng hình), dạy tư thế, đăng nhập ổ cắm, thông số bộ cảm biến (chu kỳ gửi, hiệu chỉnh số đo) và
+  thông số tự động hóa (các ngưỡng, các khoảng thời gian, tự tắt khi đi vắng). Lưu là có tác dụng ngay.
 
 ## 2.11. Kết luận chương 2
 
 Chương 2 đã trình bày yêu cầu và thiết kế các khối của hệ thống. Các ngưỡng 50 lux, 28 °C và các khoảng thời
-gian 30 giây, 2 phút được chọn ban đầu theo kinh nghiệm và có thể điều chỉnh trong cấu hình. Việc xây dựng các
+gian 30 giây, 2 phút được chọn ban đầu theo kinh nghiệm và có thể điều chỉnh trên trang cài đặt của giao diện
+mà không cần sửa mã nguồn. Việc xây dựng các
 khối theo thiết kế được trình bày ở chương 3.
 
 ---
@@ -829,7 +839,11 @@ Auto/Manual và điều khiển thiết bị.
 nhận lệnh từ Hub và điều khiển ổ cắm qua mạng nội bộ. Chương trình này được viết bằng Python, sử dụng thư viện
 có sẵn.
 
-Người dùng đăng nhập ổ cắm trên trang cài đặt bằng tài khoản TP-Link và địa chỉ IP của ổ cắm. Sau khi kết nối
+Người dùng đăng nhập ổ cắm trên trang cài đặt bằng tài khoản TP-Link và địa chỉ IP của ổ cắm. Với firmware mới
+của ổ cắm, người dùng cần bật mục Third-Party Compatibility trong ứng dụng Tapo; khi mục này tắt, ổ cắm dùng
+giao thức TPAP và từ chối mọi phần mềm ngoài ứng dụng của hãng, khi bật thì ổ cắm chuyển sang giao thức KLAP
+mà thư viện hỗ trợ. Các lỗi đăng nhập được phân loại (sai tài khoản, email sai chữ hoa/thường, bị khóa tạm,
+hết thời gian chờ) để giao diện báo đúng nguyên nhân. Sau khi kết nối
 thành công, thông tin đăng nhập được lưu lại trên máy để Hub tự kết nối lại khi khởi động lại. Nếu ổ cắm chưa
 kết nối mạng thì Hub thử lại sau mỗi 60 giây. Nếu sai mật khẩu thì Hub không thử lại để tránh bị khóa tài khoản.
 
@@ -858,8 +872,8 @@ Hệ thống được đóng gói bằng Docker, gồm 4 container:
 - `hub`: bộ xử lý trung tâm.
 - `dashboard`: giao diện, khối AI và chương trình mô phỏng.
 
-Để cài đặt trên máy tính mới chỉ cần cài Docker, tải mã nguồn, tạo tệp `.env` chứa địa chỉ camera và chạy lệnh
-`docker compose up -d --build`. Các bước chi tiết được trình bày ở Phụ lục A.
+Để cài đặt trên máy tính mới chỉ cần cài Docker, tải mã nguồn và chạy lệnh `docker compose up -d --build`, sau
+đó nhập thông tin camera và ổ cắm trên trang cài đặt. Các bước chi tiết được trình bày ở Phụ lục A.
 
 Sau khi máy tính khởi động lại, các container tự chạy lại, khối AI tự bật lại và Hub tự đăng nhập lại ổ cắm.
 
@@ -877,6 +891,9 @@ Sau khi máy tính khởi động lại, các container tự chạy lại, khố
 | 6 | Bật tắt thiết bị dồn dập khi dữ liệu nhiễu | Thêm các lớp bảo vệ (Bảng 2.6) |
 | 7 | Sau khi khởi động lại phải bật AI và đăng nhập ổ cắm bằng tay | Lưu lại trạng thái và tự khôi phục |
 | 8 | Vẽ vùng lệch làm quạt, đèn phản ứng sai chỗ | Cho vẽ lại vùng trực tiếp trên ảnh camera |
+| 9 | Ổ cắm cập nhật firmware từ chối đăng nhập dù đúng mật khẩu | Bật Third-Party Compatibility trong ứng dụng Tapo; phân loại mã lỗi để báo đúng nguyên nhân |
+| 10 | Mỗi lần chỉnh ngưỡng, thời gian phải sửa mã hoặc tệp cấu hình | Đưa các thông số lên trang cài đặt, áp dụng ngay và lưu lại |
+| 11 | Chỉnh chu kỳ gửi, hiệu chỉnh cảm biến phải nạp lại firmware | Hub gửi cấu hình xuống ESP32 qua MQTT (tin giữ lại) |
 
 ## 3.9. Kết luận chương 3
 
@@ -966,8 +983,9 @@ R01 đến R20. Các kịch bản này có thêm nhiễu và có nhiều sự ki
 Cả 20 kịch bản đều đạt kết quả mong đợi trong lần chạy mô phỏng. Tuy nhiên, kết quả này cũng cho thấy một số
 hạn chế cần tiếp tục xem xét:
 
-- Trong cấu hình mặc định, hệ thống tự bật nhưng không tự tắt theo điều kiện phòng. Ở kịch bản R16, khi nhiệt
-  độ giảm xuống 25 °C thì quạt vẫn chạy.
+- Trong cấu hình lúc chạy, hệ thống tự bật nhưng không tự tắt theo điều kiện phòng. Ở kịch bản R16, khi nhiệt
+  độ giảm xuống 25 °C thì quạt vẫn chạy. Sau đó đã bổ sung điều kiện tắt đèn khi phòng đủ sáng (mục 2.7) và
+  cho bật chức năng tự tắt khi đi vắng trên trang cài đặt; quạt vẫn chưa có điều kiện tắt theo nhiệt độ.
 - Khi người rời khỏi phòng thì đèn vẫn sáng, hệ thống chỉ cảnh báo khi xác nhận cả nhà đã đi vắng.
 - Ở kịch bản R06, nếu thời gian ra ngoài nhận hàng lâu hơn khoảng 2,5 phút thì hệ thống sẽ cảnh báo.
 - Trường hợp cửa chính vừa mở và người đi vào lối sang khu khác, khuất khỏi camera thì hệ thống có thể kết
@@ -1020,7 +1038,7 @@ thời điểm khác nhau và gán nhãn để đánh giá đầy đủ.
 ## 4.6. Kết quả chạy với thiết bị thật
 
 - Camera Tapo C222: hệ thống đọc được hình ảnh, hiển thị trên giao diện kèm hộp bao, khung xương và các khu
-  vực. Có thể đổi địa chỉ IP camera và đổi mô hình trên trang cài đặt.
+  vực. Có thể đổi địa chỉ IP, tài khoản camera và đổi mô hình trên trang cài đặt.
 - Ổ cắm Tapo P100: đăng nhập và bật tắt được từ giao diện. Khi bấm nút trực tiếp trên ổ cắm, Hub nhận biết được
   đây là thao tác bằng tay và ghi vào nhật ký.
 - ESP32: chưa chạy với mạch thật.
@@ -1142,12 +1160,13 @@ curl -fsSL https://get.docker.com | sh
 git clone https://github.com/lethanhsonvsp/SmartHomeAI.git
 cd SmartHomeAI
 
-# 3. Tạo tệp .env chứa địa chỉ camera
-echo 'AI_SOURCE=rtsp://<tài khoản>:<mật khẩu>@<IP camera>:554/stream2' > .env
-
-# 4. Chạy toàn bộ hệ thống
+# 3. Chạy toàn bộ hệ thống
 docker compose up -d --build
 ```
+
+Sau đó mở trang cài đặt (`http://<IP máy>:5037/setup`) để nhập địa chỉ và tài khoản camera, đăng nhập ổ cắm và
+chỉnh các thông số. Có thể đặt sẵn địa chỉ camera trong tệp `.env`
+(`AI_SOURCE=rtsp://<tài khoản>:<mật khẩu>@<IP camera>:554/stream2`) thay vì nhập trên web.
 
 Sau đó mở trình duyệt tại địa chỉ `http://localhost:5037`. Hướng dẫn chi tiết từng bước có trong tệp
 `docs/huong-dan-thuc-hien.md` của mã nguồn.
@@ -1168,9 +1187,13 @@ Sau đó mở trình duyệt tại địa chỉ `http://localhost:5037`. Hướn
 
 ## Phụ lục C. Các tham số cấu hình chính
 
+Các tham số dưới đây (trừ hạn dữ liệu và ngưỡng độ tin cậy) chỉnh được trên trang cài đặt, có tác dụng ngay và
+được lưu lại sau khi khởi động lại.
+
 | Tham số | Giá trị mặc định | Ý nghĩa |
 |---|---|---|
 | Ngưỡng tối | 50 lux | Dưới mức này thì coi là tối |
+| Ngưỡng tắt đèn khi sáng | 400 lux trong 10 phút | Chỉ áp dụng cho đèn hệ thống tự bật; 0 là không dùng |
 | Ngưỡng nóng | 28 °C | Từ mức này thì coi là nóng |
 | Thời gian nằm tối thiểu | 5 giây | Nằm liên tục đủ lâu mới bật quạt |
 | Thời gian xác minh đi vắng | 30 giây | Từ `ExitPending` sang `AwayConfirmed` |
@@ -1178,4 +1201,6 @@ Sau đó mở trình duyệt tại địa chỉ `http://localhost:5037`. Hướn
 | Cảnh báo lần đầu | 2 phút | Sau khi xác nhận đi vắng |
 | Nhắc lại cảnh báo | 5 phút | |
 | Tạm dừng tự động sau lệnh tay | 30 phút | |
+| Tự tắt khi đi vắng | Tắt (nếu bật: sau 10 phút) | Chọn đèn, quạt được phép tự tắt |
+| Chu kỳ gửi số đo của ESP32 | 10 giây | Đổi được không cần nạp lại firmware |
 | Ngưỡng độ tin cậy phát hiện người | 0,3 | |

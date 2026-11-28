@@ -137,27 +137,26 @@ Ghép **từng thiết bị một**. Mỗi lần ghép một thiết bị thật
 
 **Làm.**
 1. Trong ứng dụng Tapo: bật RTSP, tạo "tài khoản camera" (khác tài khoản TP-Link). Xem IP camera trong app.
-2. Tạo tệp `.env` ở thư mục gốc (tệp này không đưa lên Git vì có mật khẩu):
-   ```
-   AI_SOURCE=rtsp://<tài khoản camera>:<mật khẩu>@<IP camera>:554/stream2
-   AI_MODELS="yolov8m-pose yolo26s-pose rtmo-m"
-   ```
-   Mật khẩu có ký tự `@` thì viết thành `%40`.
-3. `docker compose up -d --build dashboard`
-4. Mở http://localhost:5037/setup, bật công tắc **Camera AI**.
+2. Mở http://localhost:5037/setup, tab **Camera & AI**: nhập IP camera, tài khoản camera, mật khẩu, chọn luồng
+   (`stream2` nhẹ, AI chạy nhanh hơn), bấm **Lưu camera**. Thông tin lưu ở `ai/config/camera-source.txt`
+   (không đưa lên Git vì có mật khẩu).
+3. Tab **Dạy tư thế**: bật công tắc **Camera AI**.
+4. Muốn tải thêm mô hình để chọn ở tab Camera & AI: với Docker, đặt trong tệp `.env` ở thư mục gốc
+   `AI_MODELS="yolov8m-pose yolo26s-pose rtmo-m"` rồi `docker compose up -d --build dashboard`.
 5. Về Dashboard, bấm **Vẽ lại vùng**: kéo vùng `sofa` trùm đúng chỗ nằm nghỉ, vùng `door` trùm lối ra vào,
    rồi **Lưu**. Có thể nhập số cạnh và bấm "Tạo đa giác" để có sẵn hình rồi kéo đỉnh.
 
 **Bạn sẽ thấy.** Hình camera có khung xanh quanh người, kèm nhãn như `#1 sitting 0.89 [livingroom]`.
-Ô Hiện diện ghi vùng và tư thế.
+Ô Hiện diện ghi vùng và tư thế. Trình vẽ vùng dùng được bằng bàn phím: "Chọn đỉnh tiếp", phím mũi tên để dời
+đỉnh (giữ Shift để bước lớn), Esc để đóng.
 
 **Dạy tư thế (nên làm với camera gắn trần).** Camera soi từ trên xuống làm quy tắc mặc định hay lẫn ngồi với
-nằm. Ở trang Cài đặt, mục "Dạy tư thế theo camera này": bấm "Ghi Nằm", trong 5 giây ra nằm đúng chỗ, giữ yên
-đến khi ghi xong 8 ảnh; làm tương tự với "Ghi Ngồi". Xem lại ảnh, bấm ✕ bỏ ảnh sai. Đủ 2 tư thế, mỗi tư thế
+nằm. Ở trang Cài đặt, tab **Dạy tư thế**: bấm "Ghi Nằm", trong 5 giây ra nằm đúng chỗ, giữ yên
+đến khi ghi xong 8 ảnh; làm tương tự với "Ghi Ngồi". Xem lại ảnh, bấm "Bỏ" trên ảnh sai. Đủ 2 tư thế, mỗi tư thế
 5 mẫu là AI chuyển sang phân loại theo mẫu của chính bạn.
 
 **Nếu không được.**
-- Camera không lên hình: kiểm tra IP (đổi được ngay ở trang Cài đặt, ô "IP camera"), máy tính và camera phải
+- Camera không lên hình: kiểm tra IP và tài khoản camera (sửa ở tab Camera & AI), máy tính và camera phải
   cùng mạng Wi-Fi/LAN. Thử `ffplay -rtsp_transport tcp "rtsp://..."`.
 - AI báo lỗi: dòng log cuối hiện ngay dưới công tắc.
 - Chi tiết các lỗi đã gặp: [nhat-ky-camera-tapo.md](nhat-ky-camera-tapo.md).
@@ -168,17 +167,20 @@ nằm. Ở trang Cài đặt, mục "Dạy tư thế theo camera này": bấm "G
 
 **Làm.**
 1. Thêm ổ cắm vào ứng dụng Tapo như bình thường. Xem IP ổ cắm trong app.
-2. Tắt "Mô phỏng ổ cắm" (ổ giả và ổ thật dùng chung tên `light`).
-3. Trang Cài đặt, mục **Tapo P100**: nhập email TP-Link, mật khẩu, IP ổ cắm, bấm Đăng nhập.
+2. Trong app Tapo: **Tôi → Tapo Lab → Third-Party Compatibility**, bật lên (firmware mới bắt buộc).
+3. Trang Cài đặt, tab **Ổ cắm**: nhập email tài khoản (đúng chữ hoa/thường như trong app), mật khẩu, IP ổ cắm,
+   bấm Đăng nhập. Ổ cắm mô phỏng tự tắt (ổ giả và ổ thật dùng chung tên `light`).
 4. Về Dashboard, chọn **Manual**, bấm Bật/Tắt ở hàng Ổ cắm.
 
-**Bạn sẽ thấy.** Hàng Ổ cắm có chấm xanh; bấm nút thì ổ cắm đóng cắt trong khoảng 1 giây.
+**Bạn sẽ thấy.** Hàng Ổ cắm có chấm xanh và dòng phụ "Ổ cắm thông minh" (nếu ghi "Ổ cắm mô phỏng" là ổ
+thật chưa kết nối); bấm nút thì ổ cắm đóng cắt trong khoảng 1 giây.
 
 **Giải thích.** Hub lưu thông tin đăng nhập trên máy để tự kết nối lại sau khi khởi động lại. Sai mật khẩu
 thì Hub không thử lại (tránh bị hãng khóa tài khoản); ổ cắm chưa lên mạng thì Hub thử lại mỗi 60 giây.
 
-**Nếu không được.** "Hết thời gian chờ": sai IP hoặc khác mạng. "Sai email/mật khẩu": dùng đúng tài khoản
-TP-Link đã thêm ổ cắm. Chi tiết: [tapo-p100.md](tapo-p100.md).
+**Nếu không được.** "Hết thời gian chờ": sai IP hoặc khác mạng. "Ổ cắm từ chối đăng nhập": chưa bật
+Third-Party Compatibility hoặc sai tài khoản. "Email hoặc mật khẩu không khớp": thường do gõ email có chữ hoa.
+Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](tapo-p100.md).
 
 ### Bài 8. Mạch ESP32 với cảm biến
 
@@ -201,8 +203,14 @@ Không nối buzzer 5V thẳng vào chân GPIO: chân ESP32 chỉ ra 3,3 V và k
 2. Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi `pio device monitor`.
 3. Tắt "Mô phỏng cảm biến (ESP32)" trên Dashboard.
 
-**Bạn sẽ thấy.** Cửa sổ monitor in `MQTT đã nối` rồi mỗi 10 giây một dòng `env {...}`. Trên Dashboard,
-che tay lên BH1750 thì lux giảm; tách nam châm khỏi MC-38 thì Cửa báo "Mở".
+**Bạn sẽ thấy.** Cửa sổ monitor in `MQTT đã nối`, một dòng `config: ...` (cấu hình nhận từ Hub), rồi mỗi
+10 giây một dòng `env {...}`. Trên Dashboard, che tay lên BH1750 thì lux giảm; tách nam châm khỏi MC-38 thì
+Cửa báo "Mở".
+
+**Chỉnh thông số không cần nạp lại.** Trang Cài đặt, tab **Cảm biến**: chu kỳ gửi số đo, cộng bù nhiệt độ và
+độ ẩm (so với nhiệt kế tin cậy), hệ số nhân độ sáng (cảm biến nằm sau nắp che). Hub gửi xuống topic
+`home/sensor/config` (retained), mạch áp dụng ngay và in lại dòng `config: ...`. Riêng Wi-Fi và địa chỉ MQTT
+vẫn phải sửa `secrets.h` rồi nạp lại.
 
 **Nếu không được.** Monitor báo "SHT30 không trả lời": xem lại dây SDA/SCL. Cửa báo ngược: đổi `DOOR_OPEN`
 thành `LOW` trong `src/main.cpp`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
@@ -252,7 +260,9 @@ gian trong kịch bản được nén lại để không phải chờ hàng gi�
 
 ### Bài 11. Tự sửa một luật
 
-**Mục tiêu.** Thay đổi hành vi hệ thống một cách an toàn. Đề bài: đổi ngưỡng "tối" từ 50 lux thành 80 lux.
+**Mục tiêu.** Thay đổi hành vi hệ thống một cách an toàn. Đề bài: đổi ngưỡng "tối" mặc định từ 50 lux thành
+80 lux. (Khi vận hành chỉ cần sửa ở tab Tự động hóa của trang Cài đặt; bài này tập sửa giá trị mặc định trong
+mã cùng với test.)
 
 1. Mở `src/SmartHomeAI.Core/Automation/AutomationEngine.cs`, tìm dòng `DarkLux { get; init; } = 50;` (ngưỡng lux coi là tối).
 2. Sửa thành 80.
@@ -273,22 +283,27 @@ Quy tắc làm việc trong dự án, rút từ bài này:
 - Một camera không biết có người ở phòng ngoài vùng quan sát. Chỉ kết luận "đi vắng" khi đủ chuỗi bằng chứng:
   cửa mở, người đi ra, hết người trong hình, qua thời gian xác minh. Thiếu bằng chứng thì ở trạng thái chưa biết.
 - Camera mất kết nối không được suy ra nhà trống.
-- Thiết bị không tự bật lại trái lệnh bấm tay.
-- Các con số mặc định (50 lux, 28 °C, 30 giây, 2 phút, 30 phút) là giá trị tạm, phải chỉnh theo dữ liệu thật.
+- Thiết bị không tự bật lại trái lệnh bấm tay, và hệ thống không tự tắt đèn người dùng bấm tay.
+- Các con số mặc định (50 lux, 400 lux, 28 °C, 30 giây, 2 phút, 30 phút) là giá trị tạm, phải chỉnh theo dữ liệu
+  thật ở tab Tự động hóa. Ngưỡng tắt đèn khi sáng phải cao hơn hẳn số lux đo được khi chỉ có ánh đèn.
 - Mô phỏng chạy qua chưa chứng minh hệ thống đúng ngoài đời.
 
-## Tình trạng hiện tại (cập nhật 21/11/2026)
+## Tình trạng hiện tại (cập nhật 28/11/2026)
 
 **Đã chạy thật.**
 - Camera Tapo C222 qua RTSP, nhận người và khung xương bằng YOLOv8/YOLO26/RTMO (chọn ở trang Cài đặt).
 - Ổ cắm Tapo P100 qua LAN, đăng nhập và điều khiển từ Dashboard.
 - Toàn bộ hệ thống chạy bằng Docker; AI tự bật lại và Hub tự đăng nhập lại P100 sau khi khởi động lại.
+- Trang Cài đặt chia tab: camera (cả tài khoản), mô hình, dạy tư thế, ổ cắm, thông số bộ cảm biến, thông số
+  tự động hóa. Lưu là áp dụng ngay, không phải sửa mã hay tệp cấu hình.
 
 **Đã có, kiểm bằng mô phỏng và test.** Occupancy, Automation, Alert, Hub (MQTT, API, ghi PostgreSQL),
 Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa API (profile `secure`).
 
 **Đã viết nhưng chưa thử đủ.**
-- Firmware ESP32: biên dịch được, chưa nạp vào mạch thật.
+- Firmware ESP32: biên dịch được, chưa nạp vào mạch thật (gồm cả phần nhận cấu hình từ tab Cảm biến).
+- Tắt đèn khi phòng đủ sáng (400 lux suốt 10 phút): có test, chưa chỉnh ngưỡng theo phòng thật.
+- Tự tắt khi vắng người: có, mặc định đang tắt, bật ở tab Tự động hóa.
 - Dạy tư thế theo camera: mới thử trên 6 ảnh, chưa đo trên video có nhãn.
 - Habit Engine (học thói quen): có và có test, chưa nối vào Hub và Dashboard.
 - Script MATLAB: chưa chạy với dữ liệu thật.
@@ -302,11 +317,16 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
 
 - **Chạy Hub ngoài Docker:** `dotnet run` dùng cổng 5002 trong `launchSettings.json`. Máy đã có PostgreSQL
   khác thì đặt `POSTGRES_PORT` cho compose và ghi đè `ConnectionStrings__Postgres`.
-- **Chạy Dashboard ngoài Docker với camera:** đặt URL camera trong `appsettings.Local.json` (không commit):
+- **Chạy Dashboard ngoài Docker với camera:** nhập IP, tài khoản, mật khẩu camera ở trang Cài đặt (`/setup`),
+  lưu vào `ai/config/camera-source.txt` (không commit) và thắng cấu hình. Hoặc đặt trong `appsettings.Local.json`:
   `{ "Ai": { "Source": "rtsp://..." } }`. Dừng container dashboard trước: `docker compose stop dashboard`.
 - **Bật bảo mật MQTT:** chạy `infra/mosquitto/make-passwd.sh`, rồi
   `docker compose --profile secure up -d mosquitto-secure` (cổng 1884). Hub dùng `Mqtt__User`,
   `Mqtt__Password`, `Api__Key`; ngoài môi trường Development thiếu một trong ba thì Hub không khởi động.
 - **Chạy 24/7 bằng systemd:** mẫu ở `infra/systemd/`, sửa đường dẫn và tài khoản cho đúng máy.
-- **Thời gian trong Hub** (xác minh vắng, quá hạn dữ liệu, cảnh báo) cấu hình ở mục `Occupancy` và `Alerts`
-  của `appsettings.json`.
+- **Ngưỡng và thời gian của Hub** (ngưỡng tối, ngưỡng nóng, xác nhận vắng, cảnh báo, tự tắt, chống bật tắt liên tục)
+  sửa ở tab Tự động hóa của trang Cài đặt; lưu là áp dụng ngay, Hub ghi vào `data/settings.json` (đè lên
+  `appsettings.json`). Các thông số nội bộ khác vẫn ở mục `Automation`, `Occupancy`, `Alerts` của `appsettings.json`.
+- **Thông số bộ cảm biến** (chu kỳ gửi số đo, hiệu chỉnh nhiệt độ, độ ẩm, hệ số ánh sáng) sửa ở tab Cảm biến. Hub gửi
+  xuống `home/sensor/config` (retained), ESP32 áp dụng ngay. Cần nạp firmware bản có hỗ trợ topic này một lần; chế độ
+  bảo mật MQTT cần dòng `topic read home/sensor/config` cho user `sensor` trong `infra/mosquitto/acl`.

@@ -34,7 +34,7 @@ Nén thời gian e2e: speed 40 (R18 12, R20 50); Hub dùng thời gian thật: V
 
 ## Phát hiện về hành vi hệ thống
 
-1. **Không có luật tắt** (R16, R07, R08, R20): mưa làm mát 25 °C quạt vẫn chạy; ra khỏi nhà đèn/quạt chỉ bị cảnh báo, không tự tắt (AutoOff mặc định tắt); người về rồi thiết bị vẫn bật. Đúng luật hiện hành ("only turns devices on") nhưng là khoảng trống trải nghiệm cần chủ quyết.
+1. **Ít luật tắt** (R16, R07, R08, R20): mưa làm mát 25 °C quạt vẫn chạy; ra khỏi nhà đèn/quạt chỉ bị cảnh báo, không tự tắt (AutoOff mặc định tắt); người về rồi thiết bị vẫn bật. *Cập nhật 28/11/2026:* đã có luật tắt đèn khi phòng đủ sáng (đèn hệ thống tự bật, từ 400 lux suốt 10 phút) và tự tắt khi vắng bật được ở tab Tự động hóa; quạt vẫn chưa có luật tắt theo nhiệt độ. Bảng trên là kết quả với cấu hình mặc định lúc chạy (R01, R14 không chạm ngưỡng 400 lux đủ 10 phút).
 2. **Đèn không tắt khi người rời** (R02, R07, R20): chỉ nhắc khi AwayConfirmed và có thiết bị bật; sang khu khác (R05) đèn cũng giữ.
 3. **R06 phụ thuộc cấu hình thời gian**: vắng 1 phút đủ AwayConfirmed theo mặc định thật (VerifyAway 30 s); chỉ không báo vì FirstAfter mặc định 2 phút. Nhận hàng quá khoảng 2,5 phút sẽ có cảnh báo oan.
 4. **R17 sau mất điện**: ổ cắm về trạng thái tắt, Hub bật lại quạt 1 lần (tổng 2 lệnh auto), không coi là lệnh tay, không dồn lệnh. Hợp lý, nhưng nếu người dùng chủ ý cắt nguồn thì Hub tự bật lại.
