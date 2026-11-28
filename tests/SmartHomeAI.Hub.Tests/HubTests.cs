@@ -8,7 +8,7 @@ using SmartHomeAI.Hub;
 
 namespace SmartHomeAI.Hub.Tests;
 
-static class TestOpts { public static readonly AutomationOptions NoWait = new() { StartupGrace = TimeSpan.Zero, SofaLyingMin = TimeSpan.Zero }; }
+static class TestOpts { public static readonly AutomationOptions NoWait = new() { StartupGrace = TimeSpan.Zero, SofaFor = TimeSpan.Zero }; }
 
 class FakeBus : IMqttPublisher
 {
@@ -193,6 +193,58 @@ public class AutomationWiringTests
         Assert.DoesNotContain("cmd", log.Rows);
         r.Handle(topic, payload);
         Assert.Contains("cmd", log.Rows);
+    }
+}
+
+public class GasTests
+{
+    const string Ts = "\"ts\":\"2026-11-14T12:00:00Z\"";
+    readonly FakeTimeProvider time = new(DateTimeOffset.Parse("2026-11-14T12:00:00Z"));
+    readonly FakeBus bus = new();
+    readonly HubState state;
+    readonly MessageRouter r;
+
+    public GasTests()
+    {
+        state = new HubState(new OccupancyEngine(time), new AutomationEngine(time, TestOpts.NoWait), new AlertManager(time));
+        r = new MessageRouter(state, new RecLog(), time, NullLogger<MessageRouter>.Instance, bus, new AlertWiring([]) { GasAlarm = 1000 });
+    }
+
+    void Gas(int raw) { time.Advance(TimeSpan.FromSeconds(2)); r.Handle("home/sensor/esp1/gas", "{" + Ts + ",\"raw\":" + raw + "}"); }
+    string Last(string topic) => bus.Sent.Last(s => s.Topic == topic).Payload;
+
+    [Fact]
+    public void Leak_turns_buzzer_and_exhaust_on_then_off_with_hysteresis()
+    {
+        Gas(400);
+        Assert.Empty(bus.Sent);
+        Gas(1200);
+        Assert.True(state.GasAlarm);
+        Assert.Contains("\"on\":true", Last("home/sensor/esp1/buzzer/set"));
+        Assert.Contains("\"source\":\"alert\"", Last("home/device/relay1/set"));
+        Assert.Contains("\"gasAlarm\":true", System.Text.Json.JsonSerializer.Serialize(state.Snapshot()));
+        var n = bus.Sent.Count;
+        Gas(900); // still above 80% of the limit
+        Assert.Equal(n, bus.Sent.Count);
+        Gas(700);
+        Assert.False(state.GasAlarm);
+        Assert.Contains("\"on\":false", Last("home/sensor/esp1/buzzer/set"));
+        time.Advance(TimeSpan.FromMinutes(1));
+        r.Tick(); // relay off may wait for MinCommandInterval
+        Assert.Contains("\"on\":false", Last("home/device/relay1/set"));
+    }
+
+    [Fact]
+    public void Relay_manual_works_in_auto_mode_and_does_not_pause_automation()
+    {
+        Assert.True(r.PublishManual("relay4", true));
+        var (topic, payload) = bus.Sent.Last();
+        Assert.Equal("home/device/relay4/set", topic);
+        r.Handle(topic, payload);
+        r.Handle("home/device/relay4/state", "{" + Ts + ",\"on\":true}");
+        Assert.DoesNotContain(state.Decisions.Latest(50), e => e.Message.Contains("tạm dừng"));
+        Assert.Equal(1000, Assert.IsType<GasMsg>(MqttParser.Parse("home/sensor/esp1/gas", "{" + Ts + ",\"raw\":1000}")).Raw);
+        Assert.Throws<FormatException>(() => MqttParser.Parse("home/sensor/esp1/gas", "{" + Ts + ",\"raw\":5000}"));
     }
 }
 

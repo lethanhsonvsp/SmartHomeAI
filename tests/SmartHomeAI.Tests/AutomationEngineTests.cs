@@ -7,14 +7,13 @@ namespace SmartHomeAI.Tests;
 public class AutomationEngineTests
 {
     readonly FakeTimeProvider _t = new(DateTimeOffset.Parse("2026-11-14T12:00:00Z"));
-    class Advisor(bool answer) : IHabitAdvisor { public bool ShouldTurnOnFan(AutomationInput c) => answer; }
-
     static readonly AutomationOptions NoWait = new() { StartupGrace = TimeSpan.Zero };
-    AutomationEngine E(bool? advisor = null) => new(_t, NoWait, advisor is bool b ? new Advisor(b) : null);
+    AutomationEngine E() => new(_t, NoWait);
     static AutomationInput In(OccupancyState s = OccupancyState.Occupied, string zone = "livingroom", string posture = "sitting",
-        double? lux = 100, double? temp = 25, bool light = false, bool fan = false)
-        => new(s, [new Person(1, zone, posture)], lux, temp, light, fan);
-    static AutomationInput Sofa(double temp, bool fan = false) => In(zone: "sofa", posture: "lying", temp: temp, fan: fan);
+        double? lux = 100, double? temp = 25, bool light = false, bool fan = false, TimeSpan? empty = null, bool night = false, bool noPerson = false)
+        => new(s, noPerson ? [] : [new Person(1, zone, posture)], lux, temp, light, fan, null, empty, night);
+    static AutomationInput Sofa(bool fan = false) => In(zone: "sofa", fan: fan);
+    void At(int hour) => _t.Advance(TimeSpan.FromHours((hour - _t.GetUtcNow().Hour + 24) % 24)); // tới giờ đó (giờ địa phương của FakeTimeProvider = UTC)
 
     [Fact] public void SC01_DarkOccupied_TurnsLightOn() =>
         Assert.Equal([new DeviceCommand("light", true)], E().Evaluate(In(lux: 10)));
@@ -23,24 +22,47 @@ public class AutomationEngineTests
 
     [Fact] public void SC02_Bright_NoCommand() => Assert.Empty(E().Evaluate(In(lux: 50)));
 
-    [Fact] public void SC03_LyingHot_TurnsFanOn() =>
-        Assert.Equal([new DeviceCommand("fan", true)], E().Evaluate(Sofa(30)));
+    [Fact] public void SC03_OnSofa_TurnsFanOn_AnyPostureAnyTemp() =>
+        Assert.Equal([new DeviceCommand("fan", true)], E().Evaluate(In(zone: "sofa", posture: "sitting", temp: 18)));
 
-    [Fact] public void SC03_FanAlreadyOn_NoCommand() => Assert.Empty(E().Evaluate(Sofa(30, fan: true)));
+    [Fact] public void SC03_FanAlreadyOn_NoCommand() => Assert.Empty(E().Evaluate(Sofa(fan: true)));
 
-    [Fact] public void SC03_SittingNotLying_NoFan() => Assert.Empty(E().Evaluate(In(zone: "sofa", temp: 30)));
+    [Fact] public void Fan_off_after_sofa_empty_for_FanOffAfter_but_not_when_camera_lost()
+    {
+        var e = E();
+        Assert.Empty(e.Evaluate(In(fan: true, empty: TimeSpan.FromMinutes(1))));
+        Assert.Empty(e.Evaluate(In(OccupancyState.Unknown, fan: true, empty: TimeSpan.FromMinutes(5))));
+        Assert.Equal([new DeviceCommand("fan", false, Why: DiagnosisCode.SofaEmpty)], e.Evaluate(In(fan: true, empty: TimeSpan.FromMinutes(2))));
+        Assert.Empty(e.Evaluate(In(fan: true, empty: TimeSpan.FromMinutes(2)))); // chờ MinInterval rồi mới gửi lại
+    }
 
-    [Theory] [InlineData(true, 1)] [InlineData(false, 0)]
-    public void SC04_CoolLying_AsksAdvisor(bool answer, int count) =>
-        Assert.Equal(count, E(answer).Evaluate(Sofa(24)).Count);
+    [Fact] public void Night_main_light_never_on_and_off_on_sofa()
+    {
+        var e = E();
+        At(23);
+        Assert.DoesNotContain(e.Evaluate(In(lux: 5)), c => c.DeviceId == "light");
+        Assert.Contains(new DeviceCommand("light", false, Why: DiagnosisCode.NightOff), e.Evaluate(In(zone: "sofa", lux: 5, light: true, fan: true)));
+        At(7);
+        Assert.Contains(new DeviceCommand("light", true), E().Evaluate(In(lux: 5)));
+    }
 
-    [Fact] public void SC04_DefaultAdvisor_NoFan() => Assert.Empty(E().Evaluate(Sofa(24)));
+    [Fact] public void Night_light_walking_on_sofa_off_morning_off()
+    {
+        var e = E();
+        At(2);
+        Assert.Equal([new DeviceCommand("nightlight", true)], e.Evaluate(In(posture: "moving", lux: 5)));
+        Assert.Empty(E().Evaluate(In(zone: "sofa", lux: 5, fan: true))); // ngồi ghế: không bật đèn ngủ
+        Assert.Contains(new DeviceCommand("nightlight", false, Why: DiagnosisCode.NightLightOff), E().Evaluate(In(zone: "sofa", lux: 5, fan: true, night: true)));
+        Assert.Contains(new DeviceCommand("nightlight", false, Why: DiagnosisCode.NightLightOff), E().Evaluate(In(OccupancyState.AwayConfirmed, night: true, noPerson: true)));
+        At(6);
+        Assert.Contains(new DeviceCommand("nightlight", false, Why: DiagnosisCode.NightLightOff), E().Evaluate(In(lux: 5, light: true, night: true)));
+    }
 
     [Theory]
     [InlineData(OccupancyState.OtherArea)] [InlineData(OccupancyState.Unknown)]
     [InlineData(OccupancyState.AwayConfirmed)] [InlineData(OccupancyState.ExitPending)]
     public void SC05_NotOccupied_NoCommand(OccupancyState s) =>
-        Assert.Empty(E(true).Evaluate(In(s, "sofa", "lying", lux: 0, temp: 35)));
+        Assert.Empty(E().Evaluate(In(s, "sofa", "lying", lux: 0, temp: 35)));
 
     [Fact]
     public void SC09_Manual_BlocksThatDeviceOnly_ThenExpires()
@@ -51,7 +73,7 @@ public class AutomationEngineTests
         var dark = In(zone: "sofa", posture: "lying", lux: 10, temp: 30);
         Assert.Equal("light", Assert.Single(e.Evaluate(dark)).DeviceId); // fan blocked, light free
         _t.Advance(TimeSpan.FromMinutes(2));
-        Assert.Equal("fan", Assert.Single(e.Evaluate(Sofa(30))).DeviceId);
+        Assert.Equal("fan", Assert.Single(e.Evaluate(Sofa())).DeviceId);
     }
 
     [Fact]
@@ -69,9 +91,8 @@ public class AutomationEngineTests
 public class DiagnoseTests
 {
     readonly FakeTimeProvider _t = new(DateTimeOffset.Parse("2026-11-14T12:00:00Z"));
-    class Advisor(bool a) : IHabitAdvisor { public bool ShouldTurnOnFan(AutomationInput c) => a; }
     static readonly AutomationOptions NoWait = new() { StartupGrace = TimeSpan.Zero };
-    AutomationEngine E(bool? adv = null) => new(_t, NoWait, adv is bool b ? new Advisor(b) : null);
+    AutomationEngine E() => new(_t, NoWait);
     static AutomationInput In(OccupancyState s = OccupancyState.Occupied, string zone = "livingroom", string posture = "standing",
         double? lux = 100, double? temp = 25, bool light = false, bool fan = false, bool noPerson = false)
         => new(s, noPerson ? [] : [new Person(1, zone, posture)], lux, temp, light, fan);
@@ -81,7 +102,7 @@ public class DiagnoseTests
     {
         var e = E();
         Assert.Equal(DiagnosisCode.WillTurnOn, D(e, In(lux: 5), "light").Code);
-        Assert.Equal(DiagnosisCode.WillTurnOn, D(e, In(zone: "sofa", posture: "lying", temp: 36.5), "fan").Code);
+        Assert.Equal(DiagnosisCode.WillTurnOn, D(e, In(zone: "sofa"), "fan").Code);
     }
 
     [Fact] public void Diagnose_has_no_side_effects()
@@ -109,35 +130,15 @@ public class DiagnoseTests
         var d = D(E(), In(), "fan");
         Assert.Equal(DiagnosisCode.FanNotOnSofa, d.Code);
         Assert.Equal("livingroom", d.Params["zone"]);
-        Assert.Equal("standing", d.Params["posture"]);
         Assert.Null(D(E(), In(noPerson: true), "fan").Params["zone"]);
     }
-
-    [Fact] public void FanNotLying_carries_posture()
-    {
-        var d = D(E(), In(zone: "sofa", posture: "sitting"), "fan");
-        Assert.Equal(DiagnosisCode.FanNotLying, d.Code);
-        Assert.Equal("sitting", d.Params["posture"]);
-    }
-
-    [Fact] public void FanTooCool_carries_temp_and_threshold()
-    {
-        var d = D(E(), In(zone: "sofa", posture: "lying", temp: 24), "fan");
-        Assert.Equal(DiagnosisCode.FanTooCool, d.Code);
-        Assert.Equal(24.0, d.Params["temp"]);
-        Assert.Equal(28.0, d.Params["threshold"]);
-        Assert.Equal(DiagnosisCode.WillTurnOn, D(E(true), In(zone: "sofa", posture: "lying", temp: 24), "fan").Code);
-    }
-
-    [Fact] public void NoTempData() =>
-        Assert.Equal(DiagnosisCode.NoTempData, D(E(), In(zone: "sofa", posture: "lying", temp: null), "fan").Code);
 
     [Fact] public void BlockedByManual_seconds_left()
     {
         var e = E();
         e.OnManualCommand("fan", false);
         _t.Advance(TimeSpan.FromMinutes(8));
-        var d = D(e, In(zone: "sofa", posture: "lying", temp: 30), "fan");
+        var d = D(e, In(zone: "sofa"), "fan");
         Assert.Equal(DiagnosisCode.BlockedByManual, d.Code);
         Assert.Equal(22 * 60.0, d.Params["seconds"]);
     }
@@ -168,7 +169,7 @@ public class DiagnoseTests
         _t.Advance(TimeSpan.FromMinutes(9));
         Assert.Empty(e.Evaluate(In(lux: 500, light: true)));
         _t.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal([new DeviceCommand("light", false)], e.Evaluate(In(lux: 500, light: true)));
+        Assert.Equal([new DeviceCommand("light", false, Why: DiagnosisCode.BrightOff)], e.Evaluate(In(lux: 500, light: true)));
         Assert.Empty(e.Evaluate(In(lux: 500, light: true))); // một lần cho mỗi lần tự bật
     }
 

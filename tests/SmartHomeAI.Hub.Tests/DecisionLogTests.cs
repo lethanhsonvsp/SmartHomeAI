@@ -42,11 +42,9 @@ public class DecisionLogTests
         Person("livingroom", "standing");
         Person("livingroom", "standing");
         Person("livingroom", "standing");
-        Assert.Single(Msgs("wait"), m => m.Contains("người chưa ở vùng sofa (đang ở: phòng khách, tư thế: đứng)"));
-        Person("sofa", "lying");
-        Assert.Contains("Quạt trần chưa bật: nhiệt độ 24,0 °C chưa tới 28 °C", Msgs("wait"));
-        Env(36.5, 100);
-        Assert.Contains("Bật quạt trần: có người nằm ở sofa và nóng (36,5 °C ≥ 28 °C)", Msgs("auto"));
+        Assert.Single(Msgs("wait"), m => m.Contains("chưa có ai ở ghế (đang ở: phòng khách)"));
+        Person("sofa", "sitting");
+        Assert.Contains("Bật quạt phòng khách: có người ở ghế đủ 0 giây", Msgs("auto"));
     }
 
     [Fact]
@@ -56,9 +54,9 @@ public class DecisionLogTests
         Person("sofa", "lying");
         _r.Handle("home/device/fan/set", $"{{{Ts},\"on\":false,\"source\":\"manual\"}}");
         _r.Handle("home/device/fan/state", $"{{{Ts},\"on\":false}}");
-        Assert.Contains("Bạn tắt quạt trần bằng tay, tự động tạm dừng với thiết bị này", Msgs("manual"));
-        Assert.Contains("Quạt trần đã tắt", Msgs("device"));
-        Assert.Contains("Quạt trần chưa bật: bạn vừa tắt tay, tự động tạm dừng còn 30 phút", Msgs("wait"));
+        Assert.Contains("Bạn tắt quạt phòng khách bằng tay, tự động tạm dừng với thiết bị này", Msgs("manual"));
+        Assert.Contains("Quạt phòng khách đã tắt", Msgs("device"));
+        Assert.Contains("Quạt phòng khách chưa bật: bạn vừa tắt tay, tự động tạm dừng còn 30 phút", Msgs("wait"));
     }
 
     [Fact]

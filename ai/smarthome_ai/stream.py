@@ -65,7 +65,7 @@ def draw_overlay(frame, items, zones=None, cfg=None):
                 if c >= 0.3:
                     cv2.circle(img, pt(x, y), 3, (255, 255, 255), -1, cv2.LINE_AA)
         if on("labels"):
-            label = f"#{it['id']} {it['posture']} {it['conf']:.2f}" + (f" [{it['zone']}]" if it.get("zone") else "")
+            label = f"#{it['id']} {it['conf']:.2f}" + (f" [{it['zone']}]" if it.get("zone") else "")
             (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
             ty = max(y1, th + 6)
             cv2.rectangle(img, (x1, ty - th - 6), (x1 + tw + 6, ty), col, -1)

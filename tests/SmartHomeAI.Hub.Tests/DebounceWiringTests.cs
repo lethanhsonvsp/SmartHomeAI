@@ -44,7 +44,7 @@ public class DebounceWiringTests : IDisposable
         Env(30, 100);
         _r.Handle("home/device/fan/state", "{" + Ts + ",\"on\":true}");
         _r.Handle("home/device/fan/state", "{" + Ts + ",\"on\":false}");
-        Assert.Contains("Quạt trần bị tắt ngoài hệ thống (nút/ứng dụng): tự động tạm dừng", Msgs());
+        Assert.Contains("Quạt phòng khách bị tắt ngoài hệ thống (nút/ứng dụng): tự động tạm dừng", Msgs());
         Run(TimeSpan.FromMinutes(29), "sofa", "lying");
         Assert.Equal(0, Sets("fan"));
     }
@@ -81,7 +81,7 @@ public class DebounceWiringTests : IDisposable
         Assert.True(File.Exists(_path));
         _t.Advance(TimeSpan.FromMinutes(5));
         _bus.Sent.Clear();
-        Start(new AutomationOptions { SofaLyingMin = TimeSpan.Zero }, store: true); // restart: default 30 s start-up grace
+        Start(new AutomationOptions { SofaFor = TimeSpan.Zero }, store: true); // restart: default 30 s start-up grace
         Env(25, 5);
         Person("livingroom", "standing");
         Assert.Empty(_bus.Sent);
@@ -93,15 +93,15 @@ public class DebounceWiringTests : IDisposable
     }
 
     [Fact]
-    public void D_Lying2sWaits_5sTurnsOn()
+    public void D_Sofa2sWaits_5sTurnsOn()
     {
-        Start(new AutomationOptions { StartupGrace = TimeSpan.Zero });
+        Start(new AutomationOptions { StartupGrace = TimeSpan.Zero, SofaFor = TimeSpan.FromSeconds(5) });
         Env(30, 100);
         Person("sofa", "lying");
         _t.Advance(TimeSpan.FromSeconds(2));
         Person("sofa", "lying");
         Assert.Equal(0, Sets("fan"));
-        Assert.Contains("Quạt trần chưa bật: mới nằm ở sofa 0 s, chờ đủ 5 s", Msgs()); // written once, when the reason first appears
+        Assert.Contains("Quạt phòng khách chưa bật: mới ở ghế 0 s, chờ đủ 5 s", Msgs()); // written once, when the reason first appears
         _t.Advance(TimeSpan.FromSeconds(2));
         Person("sofa", "lying");
         _t.Advance(TimeSpan.FromSeconds(2));
@@ -136,7 +136,7 @@ public class DebounceWiringTests : IDisposable
         DevStatus(true);
         _t.Advance(TimeSpan.FromSeconds(10));
         Dev("fan", false);
-        Assert.Contains(Msgs(), m => m.Contains("Quạt trần bị tắt ngoài hệ thống"));
+        Assert.Contains(Msgs(), m => m.Contains("Quạt phòng khách bị tắt ngoài hệ thống"));
         Env(30, 100);
         Person("sofa", "lying");
         Assert.Equal(0, Sets("fan"));

@@ -4,7 +4,8 @@ namespace SmartHomeAI.Core.Automation;
 
 public enum CommandSource { Auto, Manual }
 
-public record DeviceCommand(string DeviceId, bool On, CommandSource Source = CommandSource.Auto);
+/// <param name="Why">Lý do của lệnh tắt (BrightOff, NightOff, SofaEmpty, NightLightOff); lệnh bật để WillTurnOn.</param>
+public record DeviceCommand(string DeviceId, bool On, CommandSource Source = CommandSource.Auto, DiagnosisCode Why = DiagnosisCode.WillTurnOn);
 
 public record AutomationOptions
 {
@@ -12,7 +13,6 @@ public record AutomationOptions
     /// <summary>Light the system turned on goes off when lux stays at or above this for BrightFor (daylight). 0 = never. Must sit well above what the lamp alone gives the sensor.</summary>
     public double BrightLux { get; init; } = 400;
     public TimeSpan BrightFor { get; init; } = TimeSpan.FromMinutes(10);
-    public double HotTempC { get; init; } = 28;
     public TimeSpan ManualBlock { get; init; } = TimeSpan.FromMinutes(30);
     public TimeSpan MinInterval { get; init; } = TimeSpan.FromSeconds(60);
     public string SofaZone { get; init; } = "sofa";
@@ -24,8 +24,13 @@ public record AutomationOptions
     public TimeSpan[] RetrySchedule { get; init; } = [TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)];
     /// <summary>No auto right after start-up, so devices can report their state first.</summary>
     public TimeSpan StartupGrace { get; init; } = TimeSpan.FromSeconds(30);
-    /// <summary>The person must lie on the sofa continuously this long before the fan turns on (needs AutomationInput.LyingFor).</summary>
-    public TimeSpan SofaLyingMin { get; init; } = TimeSpan.FromSeconds(5);
+    /// <summary>Someone must be in the sofa zone continuously this long before the fan turns on (needs AutomationInput.SofaFor).</summary>
+    public TimeSpan SofaFor { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Fan goes off when nobody has been in the sofa zone for this long (needs AutomationInput.SofaEmptyFor).</summary>
+    public TimeSpan FanOffAfter { get; init; } = TimeSpan.FromMinutes(2);
+    /// <summary>Night window (local time of the Hub): main light never auto-on and goes off when someone is on the sofa; the night light is used instead. Start == End disables it.</summary>
+    public TimeSpan NightStart { get; init; } = TimeSpan.FromHours(22);
+    public TimeSpan NightEnd { get; init; } = TimeSpan.FromHours(6);
     /// <summary>Hub: minimum gap between any two commands to the same device (relay protection); extra ones are merged, the last one is sent.</summary>
     public TimeSpan MinCommandInterval { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>Hub: minimum time a device stays on / off between two AUTO state changes. Manual and alert commands are exempt.</summary>
@@ -35,13 +40,18 @@ public record AutomationOptions
     public TimeSpan AutoLockFor { get; init; } = TimeSpan.FromHours(1);
 }
 
-public record AutomationInput(OccupancyState State, IReadOnlyList<Person> Persons, double? Lux, double? TempC, bool LightOn, bool FanOn, TimeSpan? LyingFor = null);
+/// <param name="SofaFor">How long someone has been in the sofa zone without a break; null = not tracked (treated as long enough).</param>
+/// <param name="SofaEmptyFor">How long the sofa zone has been empty; null = someone there or no camera data yet.</param>
+public record AutomationInput(OccupancyState State, IReadOnlyList<Person> Persons, double? Lux, double? TempC, bool LightOn, bool FanOn,
+    TimeSpan? SofaFor = null, TimeSpan? SofaEmptyFor = null, bool NightLightOn = false);
 
 public enum DiagnosisCode
 {
     WillTurnOn, AlreadyOn, NotOccupied, LightBrightEnough, NoLuxData,
-    FanNotOnSofa, FanNotLying, FanTooCool, NoTempData, BlockedByManual, Cooldown,
-    LyingNotLongEnough, StartingUp, DeviceUnresponsive, AutoLocked,
+    FanNotOnSofa, BlockedByManual, Cooldown,
+    SofaNotLongEnough, StartingUp, DeviceUnresponsive, AutoLocked,
+    NightMode, NotNight, NightLightOnSofa,
+    BrightOff, NightOff, SofaEmpty, NightLightOff, // lý do lệnh tắt
 }
 
 /// <param name="Params">Keys by code: state, lux, threshold, zone, posture, temp, seconds.</param>
@@ -51,11 +61,10 @@ public interface IHabitAdvisor { bool ShouldTurnOnFan(AutomationInput context); 
 
 public class NoHabitAdvisor : IHabitAdvisor { public bool ShouldTurnOnFan(AutomationInput context) => false; }
 
-/// <summary>Pure rules SC01-SC05, SC09. Turns devices on; the only auto off is a light it turned on itself once the room is bright (BrightLux).</summary>
-public class AutomationEngine(TimeProvider time, AutomationOptions? options = null, IHabitAdvisor? advisor = null)
+/// <summary>Pure rules for light (P100), living-room fan and night light (relays). Auto off: bright room, night on the sofa, empty sofa, night light out of its window.</summary>
+public class AutomationEngine(TimeProvider time, AutomationOptions? options = null)
 {
     AutomationOptions _o = options ?? new();
-    readonly IHabitAdvisor _advisor = advisor ?? new NoHabitAdvisor();
     readonly Dictionary<string, DateTimeOffset> _manual = new(), _auto = new(), _lock = new();
     readonly Dictionary<string, bool> _reported = new();
     readonly Dictionary<string, (bool On, DateTimeOffset At)> _lastCmd = new();
@@ -129,32 +138,55 @@ public class AutomationEngine(TimeProvider time, AutomationOptions? options = nu
                 _lock[d.DeviceId] = time.GetUtcNow() + _o.AutoLockFor;
                 _changes.Remove(d.DeviceId);
             }
-        if (BrightOff(i)) cmds.Add(new("light", false));
+        if (!BrightOff(i, cmds) && Night() && i.LightOn && i.State == OccupancyState.Occupied && OnSofa(i)) Off("light", DiagnosisCode.NightOff, cmds);
+        if (i.FanOn && i.State != OccupancyState.Unknown && i.SofaEmptyFor >= _o.FanOffAfter) Off("fan", DiagnosisCode.SofaEmpty, cmds);
+        if (i.NightLightOn && (!Night() || OnSofa(i) || i.State is OccupancyState.AwayConfirmed or OccupancyState.OtherArea))
+            Off("nightlight", DiagnosisCode.NightLightOff, cmds);
         return cmds;
     }
 
+    bool OnSofa(AutomationInput i) => i.Persons.Any(p => p.Zone == _o.SofaZone);
+
+    /// <summary>Giờ địa phương của Hub nằm trong khung đêm (khung qua nửa đêm, ví dụ 22h-6h, cũng được).</summary>
+    public bool Night()
+    {
+        var (t, s, e) = (time.GetLocalNow().TimeOfDay, _o.NightStart, _o.NightEnd);
+        return s != e && (s < e ? t >= s && t < e : t >= s || t < e);
+    }
+
+    /// <summary>Lệnh tắt tự động, chung các lớp an toàn với lệnh bật: chờ khởi động, nhường lệnh tay, giới hạn số lần đổi mỗi giờ; gửi lại sau MinInterval nếu thiết bị chưa tắt.</summary>
+    bool Off(string id, DiagnosisCode why, List<DeviceCommand> cmds)
+    {
+        var now = time.GetUtcNow();
+        if (now - _start < _o.StartupGrace || (_manual.TryGetValue(id, out var m) && now - m < _o.ManualBlock) || RecentChanges(id) >= _o.MaxAutoChangesPerHour) return false;
+        if (_lastCmd.TryGetValue(id, out var c) && !c.On && now - c.At < _o.MinInterval) return false;
+        _auto.Remove(id); _pending.Remove(id);
+        _lastCmd[id] = (false, now);
+        (_changes.TryGetValue(id, out var l) ? l : _changes[id] = []).Add(now);
+        cmds.Add(new(id, false, Why: why));
+        return true;
+    }
+
     /// <summary>Đèn do hệ thống bật mà phòng vẫn sáng ≥ BrightLux suốt BrightFor (có nắng): tắt. Đèn bật tay thì không đụng.</summary>
-    bool BrightOff(AutomationInput i)
+    bool BrightOff(AutomationInput i, List<DeviceCommand> cmds)
     {
         var now = time.GetUtcNow();
         var autoOn = i.LightOn && _auto.TryGetValue("light", out var a) && !(_manual.TryGetValue("light", out var m) && m >= a);
         if (_o.BrightLux <= 0 || !autoOn || i.Lux is not double lux || lux < _o.BrightLux) { _brightSince = null; return false; }
         _brightSince ??= now;
-        if (now - _brightSince < _o.BrightFor || now - _start < _o.StartupGrace || RecentChanges("light") >= _o.MaxAutoChangesPerHour) return false;
-        _brightSince = null;
-        _auto.Remove("light"); // một lần cho mỗi lần tự bật
-        _lastCmd["light"] = (false, now);
-        (_changes.TryGetValue("light", out var l) ? l : _changes["light"] = []).Add(now);
+        if (now - _brightSince < _o.BrightFor || !Off("light", DiagnosisCode.BrightOff, cmds)) return false;
+        _brightSince = null; // Off bỏ _auto: một lần cho mỗi lần tự bật
         return true;
     }
 
-    /// <summary>Why each device (light, fan) would or would not be switched on now. No side effects.</summary>
-    public IReadOnlyList<Diagnosis> Diagnose(AutomationInput i) => [CheckLight(i), CheckFan(i)];
+    /// <summary>Why each device (light, fan, nightlight) would or would not be switched on now. No side effects.</summary>
+    public IReadOnlyList<Diagnosis> Diagnose(AutomationInput i) => [CheckLight(i), CheckFan(i), CheckNightLight(i)];
 
     Diagnosis CheckLight(AutomationInput i)
     {
         if (i.State != OccupancyState.Occupied) return Not("light", i);
         if (i.LightOn) return new("light", DiagnosisCode.AlreadyOn, P());
+        if (Night()) return new("light", DiagnosisCode.NightMode, P(("start", _o.NightStart), ("end", _o.NightEnd)));
         if (i.Lux is not double lux) return new("light", DiagnosisCode.NoLuxData, P());
         if (lux >= _o.DarkLux) return new("light", DiagnosisCode.LightBrightEnough, P(("lux", lux), ("threshold", _o.DarkLux)));
         return Gate("light", P(("lux", lux), ("threshold", _o.DarkLux)));
@@ -164,15 +196,24 @@ public class AutomationEngine(TimeProvider time, AutomationOptions? options = nu
     {
         if (i.State != OccupancyState.Occupied) return Not("fan", i);
         if (i.FanOn) return new("fan", DiagnosisCode.AlreadyOn, P());
-        var onSofa = i.Persons.Where(p => p.Zone == _o.SofaZone).ToList();
-        if (onSofa.Count == 0) return new("fan", DiagnosisCode.FanNotOnSofa, P(("zone", i.Persons.FirstOrDefault()?.Zone), ("posture", i.Persons.FirstOrDefault()?.Posture)));
-        if (!onSofa.Any(p => p.Posture == "lying")) return new("fan", DiagnosisCode.FanNotLying, P(("posture", onSofa[0].Posture)));
-        if (i.TempC is not double t) return new("fan", DiagnosisCode.NoTempData, P());
-        var args = P(("temp", t), ("threshold", _o.HotTempC));
-        if (t < _o.HotTempC && !_advisor.ShouldTurnOnFan(i)) return new("fan", DiagnosisCode.FanTooCool, args);
-        if (i.LyingFor is TimeSpan l && l < _o.SofaLyingMin)
-            return Gate("fan", args, new Diagnosis("fan", DiagnosisCode.LyingNotLongEnough, P(("seconds", Math.Floor(l.TotalSeconds)), ("need", _o.SofaLyingMin.TotalSeconds))));
+        if (!OnSofa(i)) return new("fan", DiagnosisCode.FanNotOnSofa, P(("zone", i.Persons.FirstOrDefault()?.Zone)));
+        var args = P(("seconds", _o.SofaFor.TotalSeconds));
+        if (i.SofaFor is TimeSpan s && s < _o.SofaFor)
+            return Gate("fan", args, new Diagnosis("fan", DiagnosisCode.SofaNotLongEnough, P(("seconds", Math.Floor(s.TotalSeconds)), ("need", _o.SofaFor.TotalSeconds))));
         return Gate("fan", args);
+    }
+
+    /// <summary>Đèn ngủ (relay): chỉ trong khung đêm, có người đi lại (không ngồi ghế) và phòng tối.</summary>
+    Diagnosis CheckNightLight(AutomationInput i)
+    {
+        const string id = "nightlight";
+        if (!Night()) return new(id, DiagnosisCode.NotNight, P());
+        if (i.State != OccupancyState.Occupied) return Not(id, i);
+        if (i.NightLightOn) return new(id, DiagnosisCode.AlreadyOn, P());
+        if (OnSofa(i)) return new(id, DiagnosisCode.NightLightOnSofa, P());
+        if (i.Lux is not double lux) return new(id, DiagnosisCode.NoLuxData, P());
+        if (lux >= _o.DarkLux) return new(id, DiagnosisCode.LightBrightEnough, P(("lux", lux), ("threshold", _o.DarkLux)));
+        return Gate(id, P(("lux", lux), ("threshold", _o.DarkLux)));
     }
 
     static Diagnosis Not(string device, AutomationInput i) => new(device, DiagnosisCode.NotOccupied, P(("state", i.State)));

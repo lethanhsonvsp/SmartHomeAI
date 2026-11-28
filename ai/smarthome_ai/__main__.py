@@ -15,7 +15,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="smarthome_ai")
     p.add_argument("--source", help="đường dẫn video, rtsp://..., hoặc chỉ số webcam (0, 1, ...)")
     p.add_argument("--zones", help="tệp vùng; mặc định config/zones.json nếu có, không thì zones.example.json")
-    p.add_argument("--no-skeleton", action="store_true", help="mặc định ban đầu: không vẽ xương trên luồng hình")
+    p.add_argument("--skeleton", action="store_true", help="vẽ khung xương trên luồng hình (mặc định ẩn: Dashboard chỉ hiện khung người)")
     p.add_argument("--host", default="localhost")
     p.add_argument("--port", type=int, default=1883)
     p.add_argument("--user", help="MQTT user (hoặc SMARTHOME_MQTT_USER)")
@@ -50,7 +50,7 @@ def main(argv=None):
     viewer = None
     if a.stream_port:
         from .stream import StreamServer
-        viewer = StreamServer(a.stream_port, zn, zones_path=save_to, skeleton=not a.no_skeleton, sofa_lying=a.sofa_lying)
+        viewer = StreamServer(a.stream_port, zn, zones_path=save_to, skeleton=a.skeleton, sofa_lying=a.sofa_lying)
         print(f"MJPEG: http://localhost:{a.stream_port}/stream.mjpg", flush=True)
     pub = Publisher(a.host, a.port, user=a.user, password=a.password)
     try:

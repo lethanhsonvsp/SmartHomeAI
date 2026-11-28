@@ -4,7 +4,7 @@ using SmartHomeAI.Core.Occupancy;
 
 namespace SmartHomeAI.Tests;
 
-/// <summary>Anti-flapping fixes: A manual detection, B retry limit, D lying time, E hourly cap, start-up grace.</summary>
+/// <summary>Anti-flapping fixes: A manual detection, B retry limit, D sofa time, E hourly cap, start-up grace.</summary>
 public class DebounceTests
 {
     readonly FakeTimeProvider _t = new(DateTimeOffset.Parse("2026-11-14T12:00:00Z"));
@@ -75,14 +75,14 @@ public class DebounceTests
         Assert.Equal(DiagnosisCode.WillTurnOn, Fan(e, Sofa())); // not DeviceUnresponsive
     }
 
-    [Fact] public void D_LyingShortWaits_Enough_TurnsOn()
+    [Fact] public void D_SofaShortWaits_Enough_TurnsOn()
     {
         var e = E();
         var d = e.Diagnose(Sofa(lying: S(2))).Single(x => x.DeviceId == "fan");
-        Assert.Equal(DiagnosisCode.LyingNotLongEnough, d.Code);
-        Assert.Equal((2.0, 5.0), ((double)d.Params["seconds"]!, (double)d.Params["need"]!));
+        Assert.Equal(DiagnosisCode.SofaNotLongEnough, d.Code);
+        Assert.Equal((2.0, 30.0), ((double)d.Params["seconds"]!, (double)d.Params["need"]!));
         Assert.Empty(e.Evaluate(Sofa(lying: S(2))));
-        Assert.Single(e.Evaluate(Sofa(lying: S(5))));
+        Assert.Single(e.Evaluate(Sofa(lying: S(30))));
     }
 
     [Fact] public void E_SeventhAutoChange_Locked_ManualUnlocks()

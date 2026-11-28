@@ -38,6 +38,7 @@ services:
       # Development: Mosquitto dev ở trên cho kết nối ẩn danh, chưa có khóa API. Chỉ nghe loopback ở máy chủ.
       ASPNETCORE_ENVIRONMENT: Development
       Mqtt__Host: mosquitto
+      TZ: Asia/Ho_Chi_Minh # chế độ đêm 22h-6h tính theo giờ địa phương; container mặc định UTC
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=smarthome;Username=smarthome;Password=${POSTGRES_PASSWORD:-smarthome_dev}"
     ports: ["127.0.0.1:5002:5002"]
     volumes: [hubdata:/app/data]

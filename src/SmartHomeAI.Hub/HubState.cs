@@ -6,19 +6,21 @@ namespace SmartHomeAI.Hub;
 
 public record EnvReading(DateTimeOffset Ts, double TempC, double Humidity, double Lux);
 public record DeviceReading(DateTimeOffset Ts, bool On);
+public record GasReading(DateTimeOffset Ts, int Raw);
 
 /// <summary>Latest-value store; one lock guards it and the (non-thread-safe) OccupancyEngine.</summary>
 public class HubState(OccupancyEngine engine, AutomationEngine automation, AlertManager alerts, HistoryStore? history = null, DecisionLog? decisions = null,
     TimeProvider? clock = null, ManualStore? manualStore = null)
 {
     readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    DateTimeOffset? _lyingSince; // continuous lying on the sofa, from AiState
+    DateTimeOffset? _sofaSince, _sofaEmptySince; // someone in the sofa zone without a break / sofa zone empty since, from AiState
     readonly bool _restored = Restore(manualStore, automation); // keeps a manual pause across restarts
     public DecisionLog Decisions { get; } = decisions ?? new(TimeProvider.System);
     public HistoryStore History { get; } = history ?? new(TimeProvider.System);
     readonly object _gate = new();
     readonly Dictionary<string, EnvReading> _env = [];
     readonly Dictionary<string, (DateTimeOffset Ts, bool Open)> _door = [];
+    readonly Dictionary<string, GasReading> _gas = [];
     readonly Dictionary<string, DeviceReading> _devices = [];
     readonly Dictionary<string, bool> _online = [];
     OccupancyState? _last;
@@ -33,6 +35,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
             switch (m)
             {
                 case EnvMsg e: _env[e.Node] = new(e.Ts, e.TempC, e.Humidity, e.Lux); History.AddEnv(_env[e.Node]); break;
+                case GasMsg g: _gas[g.Node] = new(g.Ts, g.Raw); break;
                 case DoorMsg d: _door[d.Node] = (d.Ts, d.Door.Open); engine.OnDoor(d.Door); break;
                 case StatusMsg s:
                     var wasOnline = _online.TryGetValue(s.Source, out var o) && o;
@@ -44,7 +47,8 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                     } if (s.Source == "ai") engine.OnAiStatus(s.Status);
                     break;
                 case DeviceStateMsg d:
-                    if (automation.OnDeviceState(d.Device, d.On))
+                    // Relay chỉ bật tay hoặc khi rò ga: không qua luật "đổi ngoài hệ thống thì tạm dừng tự động"
+                    if (!DecisionText.IsRelay(d.Device) && automation.OnDeviceState(d.Device, d.On))
                     {
                         Decisions.Add("manual", $"{DecisionText.Cap(DecisionText.DeviceName(d.Device))} bị {(d.On ? "bật" : "tắt")} ngoài hệ thống (nút/ứng dụng): tự động tạm dừng", d.Device, d.On);
                         SaveManual();
@@ -53,6 +57,9 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                         Decisions.Add("device", $"{DecisionText.Cap(DecisionText.DeviceName(d.Device))} đã {(d.On ? "bật" : "tắt")}", d.Device, d.On);
                     _devices[d.Device] = new(d.Ts, d.On); break;
                 case DeviceSetMsg { Source: not "manual" } c: automation.OnHubCommand(c.Device, c.On); break;
+                case DeviceSetMsg c when DecisionText.IsRelay(c.Device):
+                    Decisions.Add("manual", $"Bạn {(c.On ? "bật" : "tắt")} {DecisionText.DeviceName(c.Device)} bằng tay", c.Device, c.On);
+                    break;
                 case DeviceSetMsg c:
                     automation.OnHubCommand(c.Device, c.On);
                     automation.OnManualCommand(c.Device, c.On);
@@ -61,7 +68,9 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                     break;
                 case AiStateMsg a:
                     _persons = a.State.Persons;
-                    if (_persons.Any(p => p.Zone == automation.Options.SofaZone && p.Posture == "lying")) _lyingSince ??= _clock.GetUtcNow(); else _lyingSince = null; engine.OnAiState(a.State); break;
+                    if (_persons.Any(p => p.Zone == automation.Options.SofaZone)) { _sofaSince ??= _clock.GetUtcNow(); _sofaEmptySince = null; }
+                    else { _sofaSince = null; _sofaEmptySince ??= _clock.GetUtcNow(); }
+                    engine.OnAiState(a.State); break;
                 case AiTransitionMsg t: engine.OnTransition(t.Transition); break;
             }
             return Changed();
@@ -95,6 +104,13 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
         return true;
     }
 
+    /// <summary>Mức ga cao nhất trong các nút đang báo; null khi chưa có số đo.</summary>
+    public int? GasRaw() { lock (_gate) return _gas.Count == 0 ? null : _gas.Values.Max(g => g.Raw); }
+
+    /// <summary>Đang báo rò ga (MessageRouter đặt).</summary>
+    public bool GasAlarm { get { lock (_gate) return _gasAlarm; } set { lock (_gate) _gasAlarm = value; } }
+    bool _gasAlarm;
+
     public bool Auto { get { lock (_gate) return _auto; } set { lock (_gate) _auto = value; } }
 
     /// <summary>Auto commands for the current state; empty in Manual mode.</summary>
@@ -105,8 +121,9 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
             if (!_auto) return [];
             var latest = _env.Values.OrderByDescending(e => e.Ts).FirstOrDefault();
             bool On(string id) => _devices.TryGetValue(id, out var d) && d.On;
+            var now = _clock.GetUtcNow();
             AutomationInput input = new(engine.State, _persons, latest?.Lux, latest?.TempC, On("light"), On("fan"),
-                _lyingSince is { } ls ? _clock.GetUtcNow() - ls : TimeSpan.Zero);
+                _sofaSince is { } ss ? now - ss : TimeSpan.Zero, _sofaEmptySince is { } se ? now - se : null, On("nightlight"));
             Decisions.Decide(automation.Diagnose(input));
             return automation.Evaluate(input);
         }
@@ -148,6 +165,8 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                 mode = _auto ? "auto" : "manual",
                 occupancy = engine.State.ToString(),
                 env = new Dictionary<string, EnvReading>(_env),
+                gas = new Dictionary<string, GasReading>(_gas),
+                gasAlarm = _gasAlarm,
                 door = _door.ToDictionary(k => k.Key, k => new { ts = k.Value.Ts, open = k.Value.Open }),
                 devices = new Dictionary<string, DeviceReading>(_devices),
                 online = new Dictionary<string, bool>(_online),

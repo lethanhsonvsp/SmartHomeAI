@@ -13,22 +13,25 @@ public record SensorConfig
     public double TempOffset { get; init; }
     public double HumOffset { get; init; }
     public double LuxScale { get; init; } = 1;
+    public const int DefaultGasAlarm = 1800;
+    /// <summary>Ngưỡng rò ga, mức ADC thô của MQ-2 (0..4095). Hub và ESP32 (dự phòng khi mất Hub) cùng dùng.</summary>
+    public int GasAlarm { get; init; } = DefaultGasAlarm;
 }
 
 /// <summary>User-facing settings edited on the Dashboard Settings page. Times are whole seconds or minutes, as shown in the UI.</summary>
 public record HubSettings(
-    double DarkLux, double BrightLux, int BrightOffMin, double HotTempC, int SofaLyingSec, int ManualBlockMin,
+    double DarkLux, double BrightLux, int BrightOffMin, int SofaSec, int FanOffMin, int NightStartHour, int NightEndHour, int ManualBlockMin,
     int MinHoldOnSec, int MinHoldOffSec, int MaxAutoChangesPerHour, int AutoLockMin,
     int VerifyAwaySec, int AlertFirstMin, int AlertRemindMin,
     bool AutoOffEnabled, string[] AutoOffAllowed, int AutoOffMin,
-    int SensorEnvSec, double TempOffset, double HumOffset, double LuxScale)
+    int SensorEnvSec, double TempOffset, double HumOffset, double LuxScale, int GasAlarm)
 {
     public static HubSettings Read(AutomationOptions a, OccupancyOptions o, AlertOptions al, IReadOnlyCollection<string> allowed, SensorConfig sc) => new(
-        a.DarkLux, a.BrightLux, M(a.BrightFor), a.HotTempC, S(a.SofaLyingMin), M(a.ManualBlock),
+        a.DarkLux, a.BrightLux, M(a.BrightFor), S(a.SofaFor), M(a.FanOffAfter), a.NightStart.Hours, a.NightEnd.Hours, M(a.ManualBlock),
         S(a.MinHoldOn), S(a.MinHoldOff), a.MaxAutoChangesPerHour, M(a.AutoLockFor),
         S(o.VerifyAway), M(al.FirstAfter), M(al.RemindEvery),
         al.AutoOffEnabled, [.. allowed], M(al.AutoOffAfter),
-        sc.EnvSec, sc.TempOffset, sc.HumOffset, sc.LuxScale);
+        sc.EnvSec, sc.TempOffset, sc.HumOffset, sc.LuxScale, sc.GasAlarm);
 
     static int S(TimeSpan t) => (int)Math.Round(t.TotalSeconds);
     static int M(TimeSpan t) => (int)Math.Round(t.TotalMinutes);
@@ -39,13 +42,14 @@ public record HubSettings(
         string? R(double v, double lo, double hi, string name) => v >= lo && v <= hi ? null : $"{name} phải từ {lo} đến {hi}";
         return R(DarkLux, 0, 2000, "Ngưỡng tối (lux)") ?? R(BrightLux, 0, 100000, "Ngưỡng tắt đèn khi sáng (lux)")
             ?? (BrightLux > 0 && BrightLux <= DarkLux ? "Ngưỡng tắt đèn khi sáng phải lớn hơn ngưỡng tối (hoặc 0 để tắt luật)" : null)
-            ?? R(BrightOffMin, 1, 240, "Sáng liên tục bao lâu thì tắt (phút)") ?? R(HotTempC, 15, 40, "Ngưỡng nóng (°C)") ?? R(SofaLyingSec, 0, 600, "Thời gian nằm trước khi bật quạt (giây)")
+            ?? R(BrightOffMin, 1, 240, "Sáng liên tục bao lâu thì tắt (phút)") ?? R(SofaSec, 0, 600, "Ngồi ghế bao lâu thì bật quạt (giây)")
+            ?? R(FanOffMin, 1, 240, "Rời ghế bao lâu thì tắt quạt (phút)") ?? R(NightStartHour, 0, 23, "Giờ bắt đầu đêm") ?? R(NightEndHour, 0, 23, "Giờ hết đêm")
             ?? R(ManualBlockMin, 0, 720, "Thời gian nhường sau khi bấm tay (phút)") ?? R(MinHoldOnSec, 0, 3600, "Giữ bật tối thiểu (giây)")
             ?? R(MinHoldOffSec, 0, 3600, "Giữ tắt tối thiểu (giây)") ?? R(MaxAutoChangesPerHour, 1, 60, "Số lần tự đổi tối đa mỗi giờ")
             ?? R(AutoLockMin, 1, 1440, "Thời gian khóa tự động (phút)") ?? R(VerifyAwaySec, 5, 600, "Thời gian xác nhận vắng (giây)")
             ?? R(AlertFirstMin, 0, 120, "Cảnh báo sau (phút)") ?? R(AlertRemindMin, 1, 120, "Nhắc lại mỗi (phút)") ?? R(AutoOffMin, 1, 240, "Tự tắt sau (phút)")
             ?? R(SensorEnvSec, 2, 3600, "Chu kỳ gửi số đo (giây)") ?? R(TempOffset, -10, 10, "Hiệu chỉnh nhiệt độ (°C)")
-            ?? R(HumOffset, -20, 20, "Hiệu chỉnh độ ẩm (%)") ?? R(LuxScale, 0.1, 10, "Hệ số ánh sáng")
+            ?? R(HumOffset, -20, 20, "Hiệu chỉnh độ ẩm (%)") ?? R(LuxScale, 0.1, 10, "Hệ số ánh sáng") ?? R(GasAlarm, 200, 4095, "Ngưỡng báo rò ga")
             ?? (AutoOffAllowed is null || AutoOffAllowed.Any(d => d is not ("light" or "fan")) ? "Thiết bị tự tắt chỉ gồm light, fan" : null);
     }
 }
@@ -73,14 +77,16 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
         {
             automation.Options = automation.Options with
             {
-                DarkLux = s.DarkLux, BrightLux = s.BrightLux, BrightFor = min(s.BrightOffMin), HotTempC = s.HotTempC, SofaLyingMin = sec(s.SofaLyingSec), ManualBlock = min(s.ManualBlockMin),
+                DarkLux = s.DarkLux, BrightLux = s.BrightLux, BrightFor = min(s.BrightOffMin), SofaFor = sec(s.SofaSec), FanOffAfter = min(s.FanOffMin),
+                NightStart = TimeSpan.FromHours(s.NightStartHour), NightEnd = TimeSpan.FromHours(s.NightEndHour), ManualBlock = min(s.ManualBlockMin),
                 MinHoldOn = sec(s.MinHoldOnSec), MinHoldOff = sec(s.MinHoldOffSec), MaxAutoChangesPerHour = s.MaxAutoChangesPerHour, AutoLockFor = min(s.AutoLockMin),
             };
             occupancy.Options = occupancy.Options with { VerifyAway = sec(s.VerifyAwaySec) };
             // IdPrefix and the other alert fields stay as they are
             alerts.Options = alerts.Options with { FirstAfter = min(s.AlertFirstMin), RemindEvery = min(s.AlertRemindMin), AutoOffEnabled = s.AutoOffEnabled, AutoOffAfter = min(s.AutoOffMin) };
             wiring.AutoOffAllowed = allowed;
-            _sensor = new() { EnvSec = s.SensorEnvSec, TempOffset = s.TempOffset, HumOffset = s.HumOffset, LuxScale = s.LuxScale };
+            wiring.GasAlarm = s.GasAlarm;
+            _sensor = new() { EnvSec = s.SensorEnvSec, TempOffset = s.TempOffset, HumOffset = s.HumOffset, LuxScale = s.LuxScale, GasAlarm = s.GasAlarm };
             Save(s, allowed);
         }
         PublishSensor();
@@ -91,7 +97,7 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
     public void PublishSensor()
     {
         SensorConfig c; lock (_gate) c = _sensor;
-        var msg = new JsonObject { ["ts"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), ["env_sec"] = c.EnvSec, ["temp_offset"] = c.TempOffset, ["hum_offset"] = c.HumOffset, ["lux_scale"] = c.LuxScale };
+        var msg = new JsonObject { ["ts"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), ["env_sec"] = c.EnvSec, ["temp_offset"] = c.TempOffset, ["hum_offset"] = c.HumOffset, ["lux_scale"] = c.LuxScale, ["gas_alarm"] = c.GasAlarm };
         bus.Publish(SensorTopic, msg.ToJsonString(), true);
     }
 
@@ -103,7 +109,8 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
         {
             ["Automation"] = new JsonObject
             {
-                ["DarkLux"] = s.DarkLux, ["BrightLux"] = s.BrightLux, ["BrightFor"] = T(min(s.BrightOffMin)), ["HotTempC"] = s.HotTempC, ["SofaLyingMin"] = T(sec(s.SofaLyingSec)), ["ManualBlock"] = T(min(s.ManualBlockMin)),
+                ["DarkLux"] = s.DarkLux, ["BrightLux"] = s.BrightLux, ["BrightFor"] = T(min(s.BrightOffMin)), ["SofaFor"] = T(sec(s.SofaSec)), ["FanOffAfter"] = T(min(s.FanOffMin)),
+                ["NightStart"] = T(TimeSpan.FromHours(s.NightStartHour)), ["NightEnd"] = T(TimeSpan.FromHours(s.NightEndHour)), ["ManualBlock"] = T(min(s.ManualBlockMin)),
                 ["MinHoldOn"] = T(sec(s.MinHoldOnSec)), ["MinHoldOff"] = T(sec(s.MinHoldOffSec)), ["MaxAutoChangesPerHour"] = s.MaxAutoChangesPerHour, ["AutoLockFor"] = T(min(s.AutoLockMin)),
             },
             ["Occupancy"] = new JsonObject { ["VerifyAway"] = T(sec(s.VerifyAwaySec)) },
@@ -112,7 +119,7 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
                 ["FirstAfter"] = T(min(s.AlertFirstMin)), ["RemindEvery"] = T(min(s.AlertRemindMin)), ["AutoOffEnabled"] = s.AutoOffEnabled,
                 ["AutoOffAfter"] = T(min(s.AutoOffMin)), ["AutoOffAllowed"] = new JsonArray([.. allowed.Select(a => (JsonNode)a)]),
             },
-            ["Sensor"] = new JsonObject { ["EnvSec"] = s.SensorEnvSec, ["TempOffset"] = s.TempOffset, ["HumOffset"] = s.HumOffset, ["LuxScale"] = s.LuxScale },
+            ["Sensor"] = new JsonObject { ["EnvSec"] = s.SensorEnvSec, ["TempOffset"] = s.TempOffset, ["HumOffset"] = s.HumOffset, ["LuxScale"] = s.LuxScale, ["GasAlarm"] = s.GasAlarm },
         };
         var path = PathOf(cfg);
         try

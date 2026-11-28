@@ -33,6 +33,14 @@ else
             <small>So với nhiệt kế, máy đo ánh sáng chuẩn rồi bù chênh lệch. Cảm biến nằm sau nắp che làm tối đi một nửa thì nhân 2. Bộ cảm biến áp dụng ngay khi nhận, không cần nạp lại.</small>
         </fieldset>
 
+        <fieldset class="pane">
+            <legend>Khí ga (MQ-2)</legend>
+            <label class="field">Báo rò ga khi mức đo từ (0–4095)
+                <input type="number" min="200" max="4095" @bind="_s.GasAlarm" />
+            </label>
+            <small>Vượt ngưỡng: còi kêu, quạt hút (relay 1) bật; hết khi xuống dưới 80% ngưỡng. Mặc định 1800. Chỉnh theo số đo ở trang chính khi không khí sạch (thường vài trăm) và khi xịt thử bật lửa ga gần cảm biến.</small>
+        </fieldset>
+
         }
         else
         {
@@ -52,14 +60,25 @@ else
         </fieldset>
 
         <fieldset class="pane">
-            <legend>Bật quạt</legend>
-            <label class="field">Nóng khi từ (°C)
-                <input type="number" min="15" max="40" step="0.5" @bind="_s.HotTempC" />
+            <legend>Chế độ đêm</legend>
+            <label class="field">Từ (giờ)
+                <input type="number" min="0" max="23" @bind="_s.NightStartHour" />
             </label>
-            <label class="field">Nằm sofa bao lâu thì bật (giây)
-                <input type="number" min="0" max="600" @bind="_s.SofaLyingSec" />
+            <label class="field">Đến (giờ)
+                <input type="number" min="0" max="23" @bind="_s.NightEndHour" />
             </label>
-            <small>Người nằm ở sofa đủ lâu và phòng nóng thì bật quạt.</small>
+            <small>Trong khung này đèn chính không tự bật; có người ngồi ghế thì đèn chính tự tắt. Có người đi lại (không ngồi ghế) và phòng tối thì bật đèn ngủ (relay 3). Mặc định 22 đến 6. Hai số bằng nhau thì tắt chế độ đêm.</small>
+        </fieldset>
+
+        <fieldset class="pane">
+            <legend>Quạt phòng khách (relay 2)</legend>
+            <label class="field">Ngồi ghế bao lâu thì bật (giây)
+                <input type="number" min="0" max="600" @bind="_s.SofaSec" />
+            </label>
+            <label class="field">Rời ghế bao lâu thì tắt (phút)
+                <input type="number" min="1" max="240" @bind="_s.FanOffMin" />
+            </label>
+            <small>Có người ở vùng ghế liên tục đủ lâu thì bật; vùng ghế trống đủ lâu thì tắt. Mất camera thì giữ nguyên.</small>
         </fieldset>
 
         <fieldset class="pane">

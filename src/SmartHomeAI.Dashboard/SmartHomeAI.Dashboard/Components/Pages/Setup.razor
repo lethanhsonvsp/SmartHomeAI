@@ -13,7 +13,7 @@
 <div class="setup">
     <div class="head"><h1>Cài đặt</h1><a class="btn" href="/">Về Dashboard</a></div>
     <nav class="stabs" aria-label="Mục cài đặt">
-        @foreach (var (k, n) in Tabs)
+        @foreach (var (k, n) in Tabs.Where(t => t.Item1 != "teach")) @* tab tư thế ẩn (vẫn mở được bằng ?tab=teach) *@
         {
             <a class="btn @(Cur == k ? "on" : "")" href="/setup?tab=@k" aria-current="@(Cur == k ? "page" : null)">@n</a>
         }

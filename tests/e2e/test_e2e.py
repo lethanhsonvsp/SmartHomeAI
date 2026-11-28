@@ -79,7 +79,7 @@ def hub(dotnet_ok, tmp_path):
            "Occupancy__VerifyAway": "00:00:05", "Occupancy__StateStale": "00:00:03",
            "ASPNETCORE_ENVIRONMENT": "Production", "Mqtt__Port": str(MQTT_PORT),
            # thời gian thật nén cùng speed 8; lệnh tay lưu vào tệp tạm riêng từng test
-           "Automation__StartupGrace": "00:00:00", "Automation__SofaLyingMin": "00:00:01", "Automation__ManualPath": str(tmp_path / "manual.json")}
+           "Automation__StartupGrace": "00:00:00", "Automation__SofaFor": "00:00:01", "Automation__ManualPath": str(tmp_path / "manual.json")}
     p = subprocess.Popen(["dotnet", "run", "--project", "src/SmartHomeAI.Hub", "--no-build", "--urls", BASE],
                          cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:

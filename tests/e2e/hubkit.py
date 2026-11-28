@@ -12,7 +12,7 @@ MQTT_PORT = int(os.environ.get("E2E_MQTT_PORT", 1883))  # broker riêng khi brok
 BASE = f"http://127.0.0.1:{PORT}"
 RETAINED = ["home/ai/status", "home/sensor/esp1/door", "home/sensor/esp1/env", "home/device/light/state", "home/device/fan/state"]
 # Thời gian thật của Hub (s); kịch bản nén speed 8-20. ManualBlock phải dài hơn kịch bản.
-HUB_ENV = {"Automation__StartupGrace": "00:00:01", "Automation__SofaLyingMin": "00:00:01", "Automation__MinInterval": "00:00:03",
+HUB_ENV = {"Automation__StartupGrace": "00:00:01", "Automation__SofaFor": "00:00:01", "Automation__MinInterval": "00:00:03",
            "Automation__ManualBlock": "00:00:15",
            "Automation__CommandMatchWindow": "00:00:01", "Alerts__FirstAfter": "00:00:05", "Alerts__UnknownFreeze": "00:00:10",
            "Occupancy__VerifyAway": "00:00:05", "Occupancy__StateStale": "00:00:03"}

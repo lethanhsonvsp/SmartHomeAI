@@ -15,7 +15,8 @@ builder.Services.AddSingleton(sp => new AutomationEngine(sp.GetRequiredService<T
 builder.Services.AddSingleton(sp => new ManualStore(builder.Configuration["Automation:ManualPath"] ?? "./data/manual.json", sp.GetRequiredService<ILogger<ManualStore>>()));
 builder.Services.AddSingleton(sp => new AlertManager(sp.GetRequiredService<TimeProvider>(),
     (builder.Configuration.GetSection("Alerts").Get<AlertOptions>() ?? new()) with { IdPrefix = $"{DateTimeOffset.UtcNow:yyMMddHHmmss}-" }));
-builder.Services.AddSingleton(new AlertWiring(builder.Configuration.GetSection("Alerts:AutoOffAllowed").Get<string[]>() ?? []));
+builder.Services.AddSingleton(new AlertWiring(builder.Configuration.GetSection("Alerts:AutoOffAllowed").Get<string[]>() ?? [])
+    { GasAlarm = builder.Configuration.GetValue("Sensor:GasAlarm", SensorConfig.DefaultGasAlarm) });
 builder.Services.AddSingleton(sp => new HistoryStore(sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new DecisionLog(sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new HubState(sp.GetRequiredService<OccupancyEngine>(), sp.GetRequiredService<AutomationEngine>(),
@@ -57,7 +58,7 @@ app.MapGet("/api/events", (string? limit, HubState s) =>
 var write = app.MapGroup("/api").AddEndpointFilterFactory(ApiKey.Filter);
 write.MapPost("/mode", (ModeRequest r, HubState s) => { s.Auto = r.Auto; return Results.Json(new { auto = r.Auto }); });
 write.MapPost("/device/{id}", (string id, DeviceRequest r, MessageRouter router, HubState s) =>
-    s.Auto ? Results.Json(new { error = "manual control needs Manual mode" }, statusCode: 409) : router.TryPublishManual(id, r.On, out var held) ? Results.Json(held ? new Dictionary<string, object> { ["id"] = id, ["on"] = r.On, ["coalesced"] = true } : new Dictionary<string, object> { ["id"] = id, ["on"] = r.On }) : Results.BadRequest(new { error = "id must be light or fan" }));
+    s.Auto && !DecisionText.IsRelay(id) ? Results.Json(new { error = "manual control needs Manual mode" }, statusCode: 409) : router.TryPublishManual(id, r.On, out var held) ? Results.Json(held ? new Dictionary<string, object> { ["id"] = id, ["on"] = r.On, ["coalesced"] = true } : new Dictionary<string, object> { ["id"] = id, ["on"] = r.On }) : Results.BadRequest(new { error = "id must be light, fan or relay1..relay4" }));
 app.MapGet("/api/settings", (SettingsService s) => Results.Json(s.Current));
 write.MapPut("/settings", (HubSettings r, SettingsService s) => s.Update(r) is { } err ? Results.BadRequest(new { error = err }) : Results.Json(s.Current));
 app.MapGet("/api/tapo", (TapoP100Adapter t) => Results.Json(new { state = t.Status.State, error = t.Status.Error, host = t.Host }));

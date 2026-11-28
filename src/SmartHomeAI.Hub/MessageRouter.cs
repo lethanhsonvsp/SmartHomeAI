@@ -6,6 +6,8 @@ namespace SmartHomeAI.Hub;
 public class AlertWiring(IReadOnlyCollection<string> autoOffAllowed)
 {
     public IReadOnlyCollection<string> AutoOffAllowed { get; set; } = autoOffAllowed; // trang Cài đặt đổi được
+    /// <summary>Ngưỡng mức ga thô (ADC 0..4095) để báo rò ga (config Sensor:GasAlarm).</summary>
+    public int GasAlarm { get; set; } = SensorConfig.DefaultGasAlarm;
 }
 
 /// <summary>Broker-free core of the Hub: topic+payload in, state and log out.</summary>
@@ -18,6 +20,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     readonly Dictionary<string, DateTimeOffset> _lastNote = [];
 
     readonly AlertWiring _wiring = alertCfg ?? new([]);
+    bool _alertBuzz; // cảnh báo rời phòng đang bật còi; còi = cảnh báo này hoặc rò ga
 
     public void Handle(string topic, string payload) { lock (_flow) HandleCore(topic, payload); }
 
@@ -31,9 +34,10 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
         Publish(state.Apply(m));
         RunAuto();
         RunAlerts();
+        RunGas();
     }
 
-    public void Tick() { lock (_flow) { Publish(state.Tick()); RunAuto(); RunAlerts(); } }
+    public void Tick() { lock (_flow) { Publish(state.Tick()); RunAuto(); RunAlerts(); RunGas(); } }
 
     /// <summary>User verdict on an alert. False if the id is unknown.</summary>
     public bool Feedback(string id, bool correct) { lock (_flow) return FeedbackCore(id, correct); }
@@ -53,7 +57,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     public bool TryPublishManual(string id, bool on, out bool coalesced)
     {
         coalesced = false;
-        if (id is not ("light" or "fan")) return false;
+        if (id is not ("light" or "fan" or "nightlight") && !DecisionText.IsRelay(id)) return false;
         lock (_flow) coalesced = Dispatch(id, on, "manual") != GateOutcome.Send;
         return true;
     }
@@ -71,8 +75,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
         }
         foreach (var c in state.Automate())
         {
-            if (!c.On) // lệnh tắt tự động duy nhất: đèn khi phòng đủ sáng
-                state.Decisions.Add("auto", $"Tắt {DecisionText.DeviceName(c.DeviceId)}: phòng đủ sáng (từ {state.AutomationOptions.BrightLux:0} lux suốt {state.AutomationOptions.BrightFor.TotalMinutes:0} phút)", c.DeviceId, false);
+            if (!c.On) state.Decisions.Add("auto", DecisionText.TurnOff(c, state.AutomationOptions), c.DeviceId, false);
             SendCommand(c.DeviceId, c.On, "auto");
         }
     }
@@ -127,7 +130,8 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
                         ? $"Cảnh báo {r.Id}: bạn đã rời phòng mà {left} vẫn bật"
                         : $"Nhắc lại cảnh báo {r.Id}: {left} vẫn bật");
                     bus.Publish($"home/alert/{r.Id}", $"{{\"ts\":\"{ts}\",\"id\":\"{r.Id}\",\"level\":\"{(r.Level == AlertLevel.First ? "first" : "reminder")}\",\"devices_on\":[{string.Join(",", r.DevicesOn.Select(d => $"\"{d}\""))}]}}");
-                    bus.Publish("home/sensor/esp1/buzzer/set", $"{{\"ts\":\"{ts}\",\"on\":true}}");
+                    _alertBuzz = true;
+                    Buzzer();
                     break;
                 case CancelAlert c:
                     var reason = c.Reason switch { CancelReason.PersonReturned => "person_returned", CancelReason.DataLost => "data_lost", _ => "devices_off" };
@@ -139,7 +143,8 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
                         _ => "đèn và quạt đã tắt",
                     });
                     bus.Publish($"home/alert/{c.Id}/cancel", $"{{\"ts\":\"{ts}\",\"id\":\"{c.Id}\",\"reason\":\"{reason}\"}}");
-                    bus.Publish("home/sensor/esp1/buzzer/set", $"{{\"ts\":\"{ts}\",\"on\":false}}");
+                    _alertBuzz = false;
+                    Buzzer();
                     break;
                 case AutoOff o:
                     foreach (var d in o.DeviceIds)
@@ -150,6 +155,24 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
                     break;
             }
         }
+    }
+
+    void Buzzer() => bus.Publish("home/sensor/esp1/buzzer/set", $"{{\"ts\":\"{time.GetUtcNow():yyyy-MM-ddTHH:mm:ssZ}\",\"on\":{(_alertBuzz || state.GasAlarm ? "true" : "false")}}}");
+
+    // Rò ga: bật còi và quạt hút khi vượt ngưỡng; hết khi xuống dưới 80% ngưỡng (trễ để không bật tắt liên tục quanh ngưỡng).
+    // Mất số đo giữa chừng thì giữ nguyên báo động: ESP32 cũng tự bật còi khi mất Hub.
+    void RunGas()
+    {
+        if (state.GasRaw() is not { } raw) return;
+        var limit = _wiring.GasAlarm;
+        var alarm = state.GasAlarm ? raw >= limit * 0.8 : raw >= limit;
+        if (alarm == state.GasAlarm) return;
+        state.GasAlarm = alarm;
+        state.Decisions.Add("alert", alarm
+            ? $"Phát hiện rò ga: mức {raw} ≥ ngưỡng {limit}, bật còi và quạt hút"
+            : $"Hết rò ga (mức {raw}): tắt còi và quạt hút", DecisionText.GasFan, alarm);
+        Buzzer();
+        SendCommand(DecisionText.GasFan, alarm, "alert");
     }
 
     bool TakeSent(string topic, string payload) { lock (_sent) return _sent.Remove(topic + payload); }

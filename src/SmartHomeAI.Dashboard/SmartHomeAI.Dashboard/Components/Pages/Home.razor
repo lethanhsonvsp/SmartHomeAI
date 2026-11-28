@@ -18,6 +18,7 @@
         <span class="chip"><span class="dot @(HubUp ? "up" : "down")" aria-hidden="true"></span>Hub <small>@HubText</small></span>
         @if (_s is null) { <span class="chip err">Không kết nối được Hub</span> }
         @if (_msg is not null) { <span class="chip err">@_msg</span> }
+        @if (_s?.GasAlarm == true) { <span class="chip err" role="alert">Phát hiện rò ga</span> }
         <a class="btn" href="/setup">Cài đặt</a>
         <button class="btn simbtn" @onclick="() => _simOpen = !_simOpen">Mô phỏng</button>
     </header>
@@ -78,11 +79,11 @@
         {
             <div class="scroll">
                 <table>
-                    <thead><tr><th>ID</th><th>Vùng</th><th>Tư thế</th></tr></thead>
+                    <thead><tr><th>ID</th><th>Vùng</th></tr></thead>
                     <tbody>
                     @foreach (var p in _s.Persons)
                     {
-                        <tr><td>@p.TrackId</td><td>@Zone(p.Zone)</td><td>@Posture(p.Posture)</td></tr>
+                        <tr><td>@p.TrackId</td><td>@Zone(p.Zone)</td></tr>
                     }
                     </tbody>
                 </table>
@@ -124,6 +125,19 @@
         @{
             var env = _s?.Env.Values.FirstOrDefault(); var door = _s?.Door.Values.FirstOrDefault();
             var esp = _s?.Online.Any(x => x.Key.StartsWith("sensor/") && x.Value) == true;
+            var gas = _s?.Gas?.Values.Select(g => (int?)g.Raw).Max();
+        }
+        @foreach (var (id, name) in Relays)
+        {
+            var on = _s is not null && _s.Devices.TryGetValue(id, out var dv) && dv.On;
+            <div class="dev">
+                <span class="dot @(esp ? "up" : "down")" title="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
+                <span class="dev-name"><b>@name</b><small>Relay 4 kênh</small></span>
+                <b>@(on ? "Bật" : "Tắt")</b>
+                <button class="btn @(on ? "on" : "")" disabled="@(_s is null || AutoDev(id) && _s.Mode != "manual")" @onclick="() => Dev(id, !on)">@(on ? "Tắt" : "Bật")</button>
+            </div>
+            @if (_pend is { } pd && pd.Id == id && DateTime.UtcNow - pd.At > TimeSpan.FromSeconds(3) && on != pd.On) { <small class="err">Chưa thấy relay phản hồi</small> }
+            @if (AutoDev(id) && Reason(id) is { } rs) { <small class="why">@rs</small> }
         }
         <div class="dev">
             <span class="dot @(Up("ai") ? "up" : "down")" title="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")" role="img" aria-label="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")"></span>
@@ -133,7 +147,8 @@
         @foreach (var (n, v) in new[] {
             ("Nhiệt độ, độ ẩm", env is null ? "–" : $"{env.TempC:0.#} °C · {env.Humidity:0.#} %"),
             ("Ánh sáng", env is null ? "–" : $"{env.Lux:0} lux"),
-            ("Cửa", door is null ? "–" : door.Open ? "Mở" : "Đóng") })
+            ("Cửa", door is null ? "–" : door.Open ? "Mở" : "Đóng"),
+            ("Khí ga", gas is null ? "–" : $"{gas} / 4095" + (_s!.GasAlarm ? " · RÒ GA" : "")) })
         {
             <div class="dev">
                 <span class="dot @(esp ? "up" : "down")" title="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
@@ -279,7 +294,9 @@
 
 @code {
     static readonly (string, string)[] Devs = [("light", "Ổ cắm")];
-    static readonly (string, string)[] Ovl = [("skeleton", "Khung xương"), ("boxes", "Hộp"), ("labels", "Nhãn"), ("zones", "Vùng"), ("sofa_lying", "Cam trên cao: ở sofa coi là nằm")];
+    static readonly (string, string)[] Relays = [("relay1", "Quạt hút (relay 1)"), ("fan", "Quạt phòng khách (relay 2)"), ("nightlight", "Đèn ngủ (relay 3)"), ("relay4", "Relay 4")];
+    static bool AutoDev(string id) => id is "fan" or "nightlight"; // tự động như đèn: bật tay cần chế độ Manual
+    static readonly (string, string)[] Ovl = [("boxes", "Khung người"), ("labels", "Nhãn"), ("zones", "Vùng")];
     Dictionary<string, bool>? _cfg;
     static readonly (string, string)[] Filters = [("all", "Tất cả"), ("act", "Chỉ hành động"), ("wait", "Chỉ lý do chờ")];
 
@@ -421,11 +438,6 @@
     static string Zone(string z) => z switch
     {
         "livingroom" => "Phòng khách", "sofa" => "Sofa", "door" => "Cửa", "other_exit" => "Lối sang khu khác", _ => z,
-    };
-
-    static string Posture(string p) => p switch
-    {
-        "standing" => "Đứng", "sitting" => "Ngồi", "lying" => "Nằm", "moving" => "Đi lại", _ => "Chưa rõ",
     };
 
     public void Dispose() => _t?.Dispose();

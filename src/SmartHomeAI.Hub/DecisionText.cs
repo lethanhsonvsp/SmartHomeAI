@@ -7,14 +7,17 @@ namespace SmartHomeAI.Hub;
 /// <summary>Vietnamese wording of decisions; decimals use a comma.</summary>
 public static class DecisionText
 {
-    public static string DeviceName(string id) => id switch { "light" => "đèn", "fan" => "quạt trần", _ => id };
+    public static string DeviceName(string id) => id switch
+    {
+        "light" => "đèn", "fan" => "quạt phòng khách", "nightlight" => "đèn ngủ", GasFan => "quạt hút", _ when IsRelay(id) => "relay " + id[5..], _ => id
+    };
+    /// <summary>Kênh relay chỉ bật tay (relay1 thêm luật rò ga). Kênh 2, 3 là fan và nightlight, đi qua tự động hóa như đèn.</summary>
+    public static bool IsRelay(string id) => id is "relay1" or "relay4";
+    /// <summary>Kênh nối quạt hút, tự bật khi rò ga.</summary>
+    public const string GasFan = "relay1";
     public static string Zone(string? z) => z switch
     {
         "livingroom" => "phòng khách", "sofa" => "sofa", "door" => "cửa", "other_exit" => "lối sang khu khác", _ => "không rõ"
-    };
-    public static string Posture(string? p) => p switch
-    {
-        "standing" => "đứng", "sitting" => "ngồi", "lying" => "nằm", "moving" => "đi lại", _ => "chưa rõ"
     };
     public static string State(OccupancyState s) => s switch
     {
@@ -29,9 +32,23 @@ public static class DecisionText
     public static string Cap(string s) => char.ToUpper(s[0]) + s[1..];
     static string Minutes(object? seconds) => Convert.ToDouble(seconds, CultureInfo.InvariantCulture) is var s && s >= 90 ? $"{Math.Ceiling(s / 60)} phút" : $"{s} giây";
 
-    public static string TurnOn(Diagnosis d) => d.DeviceId == "light"
-        ? $"Bật đèn: phòng tối ({N(d.Params["lux"])} lux < {N(d.Params["threshold"])})"
-        : $"Bật quạt trần: có người nằm ở sofa và nóng ({N(d.Params["temp"])} °C ≥ {N(d.Params["threshold"])} °C)";
+    static string H(object? t) => $"{((TimeSpan)t!).Hours}h";
+
+    public static string TurnOn(Diagnosis d) => d.DeviceId switch
+    {
+        "light" => $"Bật đèn: phòng tối ({N(d.Params["lux"])} lux < {N(d.Params["threshold"])})",
+        "nightlight" => $"Bật đèn ngủ: ban đêm, có người đi lại và phòng tối ({N(d.Params["lux"])} lux < {N(d.Params["threshold"])})",
+        _ => $"Bật quạt phòng khách: có người ở ghế đủ {Minutes(d.Params["seconds"])}",
+    };
+
+    public static string TurnOff(DeviceCommand c, AutomationOptions o) => c.Why switch
+    {
+        DiagnosisCode.BrightOff => $"Tắt đèn: phòng đủ sáng (từ {o.BrightLux:0} lux suốt {o.BrightFor.TotalMinutes:0} phút)",
+        DiagnosisCode.NightOff => $"Tắt đèn: chế độ đêm ({H(o.NightStart)}–{H(o.NightEnd)}) và có người ngồi ghế",
+        DiagnosisCode.SofaEmpty => $"Tắt quạt phòng khách: không còn ai ở ghế suốt {Minutes(o.FanOffAfter.TotalSeconds)}",
+        DiagnosisCode.NightLightOff => "Tắt đèn ngủ: hết giờ đêm, có người ngồi ghế hoặc không còn ai",
+        _ => $"Tắt {DeviceName(c.DeviceId)}",
+    };
 
     public static string Wait(Diagnosis d)
     {
@@ -41,15 +58,14 @@ public static class DecisionText
         if (d.Code == DiagnosisCode.AutoLocked) return $"{name} bị khóa tự động 1 giờ: đã đổi {d.Params["count"]} lần trong 1 giờ (nghi bật tắt liên tục)";
         var why = d.Code switch
         {
-            DiagnosisCode.LyingNotLongEnough => $"mới nằm ở sofa {N(d.Params["seconds"])} s, chờ đủ {N(d.Params["need"])} s",
+            DiagnosisCode.SofaNotLongEnough => $"mới ở ghế {N(d.Params["seconds"])} s, chờ đủ {N(d.Params["need"])} s",
+            DiagnosisCode.NightMode => $"chế độ đêm ({H(d.Params["start"])}–{H(d.Params["end"])}), dùng đèn ngủ",
+            DiagnosisCode.NotNight => "chỉ dùng ban đêm",
+            DiagnosisCode.NightLightOnSofa => "người đang ngồi ghế",
             DiagnosisCode.NotOccupied => $"hiện diện đang là \"{State((OccupancyState)d.Params["state"]!)}\"",
             DiagnosisCode.LightBrightEnough => $"phòng đủ sáng ({N(d.Params["lux"])} lux ≥ {N(d.Params["threshold"])})",
             DiagnosisCode.NoLuxData => "chưa có dữ liệu độ sáng",
-            DiagnosisCode.FanNotOnSofa => d.Params["zone"] is string z
-                ? $"người chưa ở vùng sofa (đang ở: {Zone(z)}, tư thế: {Posture(d.Params["posture"] as string)})" : "người chưa ở vùng sofa (chưa thấy ai)",
-            DiagnosisCode.FanNotLying => $"người ở sofa nhưng chưa nằm (tư thế: {Posture(d.Params["posture"] as string)})",
-            DiagnosisCode.FanTooCool => $"nhiệt độ {N(d.Params["temp"], "0.0")} °C chưa tới {N(d.Params["threshold"])} °C",
-            DiagnosisCode.NoTempData => "chưa có dữ liệu nhiệt độ",
+            DiagnosisCode.FanNotOnSofa => d.Params["zone"] is string z ? $"chưa có ai ở ghế (đang ở: {Zone(z)})" : "chưa có ai ở ghế (chưa thấy ai)",
             DiagnosisCode.BlockedByManual => $"bạn vừa tắt tay, tự động tạm dừng còn {Minutes(d.Params["seconds"])}",
             DiagnosisCode.Cooldown => $"vừa ra lệnh bật, chờ thêm {Minutes(d.Params["seconds"])}",
             _ => d.Code.ToString(),

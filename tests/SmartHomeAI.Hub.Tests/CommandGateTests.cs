@@ -26,7 +26,7 @@ public class CommandGateTests
         }
         Assert.Equal(2, bus.Sent.Count); // first, then the merged last one after 3 s
         Assert.Equal(19, held);
-        Assert.Contains(state.Decisions.Latest(50), e => e.Message.StartsWith("Quạt trần: gộp ") && e.Message.EndsWith("chỉ gửi lệnh cuối"));
+        Assert.Contains(state.Decisions.Latest(50), e => e.Message.StartsWith("Quạt phòng khách: gộp ") && e.Message.EndsWith("chỉ gửi lệnh cuối"));
     }
 
     [Fact]
