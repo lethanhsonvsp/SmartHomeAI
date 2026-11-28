@@ -72,11 +72,12 @@ phần mềm trước khi mua linh kiện.
 
 **Giải thích.** SC01 là kịch bản "vào phòng khách, trời tối". Mô phỏng gửi tin "có một người ở phòng khách"
 và "ánh sáng 18 lux". Hub ghép hai tin, áp luật "có người và dưới 50 lux thì bật đèn", rồi gửi lệnh cho ổ cắm.
-Thử tiếp SC02 (trời sáng, đèn giữ nguyên) và SC07 (ra ngoài quên tắt, có cảnh báo). Danh sách 12 kịch bản SC
+Thử tiếp SC02 (trời sáng, đèn giữ nguyên) và SC07 (ra ngoài quên tắt, có cảnh báo). Danh sách 15 kịch bản SC
 nằm trong [nhiem-vu.md](nhiem-vu.md).
 
 **Nếu không được.** Nhật ký ghi "Đang chờ: ..." kèm lý do. Đọc lý do đó: thường là đang ở Manual, hoặc vừa
-bấm tay nên tự động tạm nghỉ.
+bấm tay nên tự động tạm nghỉ. Nếu máy chạy Hub đang trong giờ đêm (mặc định 22h–6h) thì đèn chính không tự bật;
+thử ban ngày hoặc đổi giờ đêm ở tab Tự động hóa.
 
 ---
 
@@ -140,20 +141,15 @@ Ghép **từng thiết bị một**. Mỗi lần ghép một thiết bị thật
 2. Mở http://localhost:5037/setup, tab **Camera & AI**: nhập IP camera, tài khoản camera, mật khẩu, chọn luồng
    (`stream2` nhẹ, AI chạy nhanh hơn), bấm **Lưu camera**. Thông tin lưu ở `ai/config/camera-source.txt`
    (không đưa lên Git vì có mật khẩu).
-3. Tab **Dạy tư thế**: bật công tắc **Camera AI**.
+3. Vẫn ở tab **Camera & AI**: bật công tắc **Camera AI**.
 4. Muốn tải thêm mô hình để chọn ở tab Camera & AI: với Docker, đặt trong tệp `.env` ở thư mục gốc
    `AI_MODELS="yolov8m-pose yolo26s-pose rtmo-m"` rồi `docker compose up -d --build dashboard`.
-5. Về Dashboard, bấm **Vẽ lại vùng**: kéo vùng `sofa` trùm đúng chỗ nằm nghỉ, vùng `door` trùm lối ra vào,
+5. Về Dashboard, bấm **Vẽ lại vùng**: kéo vùng `sofa` trùm đúng chỗ ngồi (ghế, sofa), vùng `door` trùm lối ra vào,
    rồi **Lưu**. Có thể nhập số cạnh và bấm "Tạo đa giác" để có sẵn hình rồi kéo đỉnh.
 
-**Bạn sẽ thấy.** Hình camera có khung xanh quanh người, kèm nhãn như `#1 sitting 0.89 [livingroom]`.
-Ô Hiện diện ghi vùng và tư thế. Trình vẽ vùng dùng được bằng bàn phím: "Chọn đỉnh tiếp", phím mũi tên để dời
+**Bạn sẽ thấy.** Hình camera có khung xanh quanh người, kèm nhãn như `#1 0.89 [livingroom]` (số thứ tự, độ tin cậy, vùng; không hiện tư thế, khung xương ẩn mặc định).
+Ô Hiện diện ghi vùng. Trình vẽ vùng dùng được bằng bàn phím: "Chọn đỉnh tiếp", phím mũi tên để dời
 đỉnh (giữ Shift để bước lớn), Esc để đóng.
-
-**Dạy tư thế (nên làm với camera gắn trần).** Camera soi từ trên xuống làm quy tắc mặc định hay lẫn ngồi với
-nằm. Ở trang Cài đặt, tab **Dạy tư thế**: bấm "Ghi Nằm", trong 5 giây ra nằm đúng chỗ, giữ yên
-đến khi ghi xong 8 ảnh; làm tương tự với "Ghi Ngồi". Xem lại ảnh, bấm "Bỏ" trên ảnh sai. Đủ 2 tư thế, mỗi tư thế
-5 mẫu là AI chuyển sang phân loại theo mẫu của chính bạn.
 
 **Nếu không được.**
 - Camera không lên hình: kiểm tra IP và tài khoản camera (sửa ở tab Camera & AI), máy tính và camera phải
@@ -184,7 +180,7 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 
 ### Bài 8. Mạch ESP32 với cảm biến
 
-**Mục tiêu.** Số nhiệt độ, ánh sáng, cửa trên Dashboard là số thật.
+**Mục tiêu.** Số nhiệt độ, ánh sáng, cửa, khí ga trên Dashboard là số thật; relay đóng cắt được quạt và đèn ngủ.
 
 **Nối dây (ESP32 DevKit V1 30 chân).**
 
@@ -194,8 +190,19 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | BH1750 GY-302 (ánh sáng) | chung bốn chân trên với SHT30 |
 | MC-38 (cửa) | một dây → GPIO27, dây kia → GND |
 | Buzzer 5V | GPIO25 → điện trở 1k → cực B transistor NPN; E → GND; buzzer (+) → VIN, (−) → cực C |
+| MQ-2 (khí ga) | VCC → VIN (5V), GND → GND, AO → điện trở 10k → GPIO34 → điện trở 20k → GND; chân DO bỏ trống |
+| Relay 4 kênh | VCC → VIN (5V), GND → GND, IN1, IN2, IN3, IN4 → GPIO16, 17, 18, 19 |
 
 Không nối buzzer 5V thẳng vào chân GPIO: chân ESP32 chỉ ra 3,3 V và không đủ dòng.
+
+MQ-2 cấp 5V nên chân AO có thể ra tới 5V, trong khi GPIO chỉ chịu 3,3 V: bắt buộc có cầu chia áp 10k/20k như bảng.
+Mô-đun relay phổ biến kích mức thấp (firmware đặt `RELAY_ON = LOW`); nếu mô-đun của bạn kích mức cao thì đổi
+thành `HIGH` trong `src/main.cpp`. Nên cấp nguồn riêng cho relay (bỏ jumper JD-VCC); chạy tất cả qua cổng USB, dòng
+tổng khoảng 450 mA, mạch có thể sụt áp và tự khởi động lại. Tải 220V đi qua tiếp điểm COM và NO của relay,
+không đi qua board.
+
+Bốn kênh relay: kênh 1 quạt hút (`relay1`: bấm tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 quạt phòng khách (`fan`),
+kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 và 3 chạy tự động; bấm tay cần chuyển sang Manual.
 
 **Làm.** Cần PlatformIO (tiện ích mở rộng của VS Code).
 1. Chép `firmware/esp32/include/secrets.example.h` thành `secrets.h`, điền tên Wi-Fi, mật khẩu và
@@ -205,15 +212,23 @@ Không nối buzzer 5V thẳng vào chân GPIO: chân ESP32 chỉ ra 3,3 V và k
 
 **Bạn sẽ thấy.** Cửa sổ monitor in `MQTT đã nối`, một dòng `config: ...` (cấu hình nhận từ Hub), rồi mỗi
 10 giây một dòng `env {...}`. Trên Dashboard, che tay lên BH1750 thì lux giảm; tách nam châm khỏi MC-38 thì
-Cửa báo "Mở".
+Cửa báo "Mở". MQ-2 cần sấy nóng 60 giây sau khi cấp điện, sau đó mỗi 2 giây gửi một tin `gas` (ô Khí ga trên
+Dashboard hiện `raw / 4095`). Trong Dashboard, bấm các nút relay thì monitor in `relay1 on`, `fan off`... và relay kêu tách.
+Thử rò ga: đưa bật lửa gas (không đánh lửa) lại gần MQ-2 cho `raw` vượt 1800: còi kêu, quạt hút (relay 1) bật, Dashboard
+hiện chip đỏ "Phát hiện rò ga" và nhật ký ghi lại; khi `raw` xuống dưới 80% ngưỡng thì còi và quạt hút tự tắt.
+ESP32 tự bật còi và relay 1 khi vượt ngưỡng kể cả lúc mất Hub.
+
+**An toàn.** Phần khí ga chỉ để trình diễn. Lắp thật phải dùng quạt hút chống cháy nổ hoặc van ngắt ga; quạt thường
+đóng cắt bằng relay có thể phát tia lửa trong môi trường có ga.
 
 **Chỉnh thông số không cần nạp lại.** Trang Cài đặt, tab **Cảm biến**: chu kỳ gửi số đo, cộng bù nhiệt độ và
-độ ẩm (so với nhiệt kế tin cậy), hệ số nhân độ sáng (cảm biến nằm sau nắp che). Hub gửi xuống topic
+độ ẩm (so với nhiệt kế tin cậy), hệ số nhân độ sáng (cảm biến nằm sau nắp che), ngưỡng báo rò ga (mặc định 1800,
+mục "Khí ga (MQ-2)"). Hub gửi xuống topic
 `home/sensor/config` (retained), mạch áp dụng ngay và in lại dòng `config: ...`. Riêng Wi-Fi và địa chỉ MQTT
 vẫn phải sửa `secrets.h` rồi nạp lại.
 
 **Nếu không được.** Monitor báo "SHT30 không trả lời": xem lại dây SDA/SCL. Cửa báo ngược: đổi `DOOR_OPEN`
-thành `LOW` trong `src/main.cpp`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
+thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem lại cầu chia áp và chân GPIO34. Relay đảo ngược (bật là tắt): đổi `RELAY_ON`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
 
 ---
 
@@ -231,7 +246,7 @@ Mở lần lượt bảy tệp sau, mỗi tệp chỉ tìm đúng chỗ được
 | Bước | Việc xảy ra | Tệp |
 |---|---|---|
 | 1 | AI tìm người trong khung hình | `ai/smarthome_ai/pose.py`, hàm `detect` |
-| 2 | AI xác định tư thế và vùng, gửi tin `state` | `ai/smarthome_ai/pipeline.py`, hàm `run` |
+| 2 | AI xác định vùng của từng người, gửi tin `state` | `ai/smarthome_ai/pipeline.py`, hàm `run` |
 | 3 | Hub nhận tin và phân loại | `src/SmartHomeAI.Hub/Messages.cs`, `MqttParser.Parse` |
 | 4 | Hub cập nhật "có người hay không" | `src/SmartHomeAI.Core/Occupancy/OccupancyEngine.cs` |
 | 5 | Hub quyết định bật đèn | `src/SmartHomeAI.Core/Automation/AutomationEngine.cs` |
@@ -284,7 +299,7 @@ Quy tắc làm việc trong dự án, rút từ bài này:
   cửa mở, người đi ra, hết người trong hình, qua thời gian xác minh. Thiếu bằng chứng thì ở trạng thái chưa biết.
 - Camera mất kết nối không được suy ra nhà trống.
 - Thiết bị không tự bật lại trái lệnh bấm tay, và hệ thống không tự tắt đèn người dùng bấm tay.
-- Các con số mặc định (50 lux, 400 lux, 28 °C, 30 giây, 2 phút, 30 phút) là giá trị tạm, phải chỉnh theo dữ liệu
+- Các con số mặc định (50 lux, 400 lux, 30 giây, 2 phút, 30 phút, ngưỡng ga 1800) là giá trị tạm, phải chỉnh theo dữ liệu
   thật ở tab Tự động hóa. Ngưỡng tắt đèn khi sáng phải cao hơn hẳn số lux đo được khi chỉ có ánh đèn.
 - Mô phỏng chạy qua chưa chứng minh hệ thống đúng ngoài đời.
 
@@ -294,7 +309,7 @@ Quy tắc làm việc trong dự án, rút từ bài này:
 - Camera Tapo C222 qua RTSP, nhận người và khung xương bằng YOLOv8/YOLO26/RTMO (chọn ở trang Cài đặt).
 - Ổ cắm Tapo P100 qua LAN, đăng nhập và điều khiển từ Dashboard.
 - Toàn bộ hệ thống chạy bằng Docker; AI tự bật lại và Hub tự đăng nhập lại P100 sau khi khởi động lại.
-- Trang Cài đặt chia tab: camera (cả tài khoản), mô hình, dạy tư thế, ổ cắm, thông số bộ cảm biến, thông số
+- Trang Cài đặt chia tab: camera (cả tài khoản), mô hình, ổ cắm, thông số bộ cảm biến, thông số
   tự động hóa. Lưu là áp dụng ngay, không phải sửa mã hay tệp cấu hình.
 
 **Đã có, kiểm bằng mô phỏng và test.** Occupancy, Automation, Alert, Hub (MQTT, API, ghi PostgreSQL),
@@ -304,14 +319,15 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
 - Firmware ESP32: biên dịch được, chưa nạp vào mạch thật (gồm cả phần nhận cấu hình từ tab Cảm biến).
 - Tắt đèn khi phòng đủ sáng (400 lux suốt 10 phút): có test, chưa chỉnh ngưỡng theo phòng thật.
 - Tự tắt khi vắng người: có, mặc định đang tắt, bật ở tab Tự động hóa.
-- Dạy tư thế theo camera: mới thử trên 6 ảnh, chưa đo trên video có nhãn.
+- MQ-2 và relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ): firmware có, chưa nối mạch thật; ngưỡng ga 1800 chưa hiệu chuẩn.
+- Luật quạt theo vùng ghế và chế độ đêm (đèn ngủ): có test và kịch bản mô phỏng, chưa chỉnh theo phòng thật.
 - Habit Engine (học thói quen): có và có test, chưa nối vào Hub và Dashboard.
 - Script MATLAB: chưa chạy với dữ liệu thật.
 
 **Chưa có.**
 - Số đo độ chính xác nhận diện trên video thật có nhãn.
 - Đăng nhập cho Dashboard: ai cùng mạng LAN cũng mở được.
-- Ổ cắm thứ hai cho quạt: phần cứng hiện chỉ có một P100 (đèn).
+- Ổ cắm P100 thứ hai: quạt phòng khách giờ chạy qua relay trên ESP32 nên không cần.
 
 ## Phụ lục cho người triển khai
 
@@ -324,9 +340,10 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
   `docker compose --profile secure up -d mosquitto-secure` (cổng 1884). Hub dùng `Mqtt__User`,
   `Mqtt__Password`, `Api__Key`; ngoài môi trường Development thiếu một trong ba thì Hub không khởi động.
 - **Chạy 24/7 bằng systemd:** mẫu ở `infra/systemd/`, sửa đường dẫn và tài khoản cho đúng máy.
-- **Ngưỡng và thời gian của Hub** (ngưỡng tối, ngưỡng nóng, xác nhận vắng, cảnh báo, tự tắt, chống bật tắt liên tục)
+- **Ngưỡng và thời gian của Hub** (ngưỡng tối, ngồi ghế bao lâu thì bật quạt, rời ghế bao lâu thì tắt, giờ bắt đầu và hết đêm, xác nhận vắng, cảnh báo, tự tắt, chống bật tắt liên tục)
   sửa ở tab Tự động hóa của trang Cài đặt; lưu là áp dụng ngay, Hub ghi vào `data/settings.json` (đè lên
-  `appsettings.json`). Các thông số nội bộ khác vẫn ở mục `Automation`, `Occupancy`, `Alerts` của `appsettings.json`.
-- **Thông số bộ cảm biến** (chu kỳ gửi số đo, hiệu chỉnh nhiệt độ, độ ẩm, hệ số ánh sáng) sửa ở tab Cảm biến. Hub gửi
+  `appsettings.json`). Các thông số nội bộ khác vẫn ở mục `Automation` (`SofaFor`, `FanOffAfter`, `NightStart`, `NightEnd`...),
+  `Occupancy`, `Alerts`, `Sensor` (`GasAlarm`) của `appsettings.json`. Container `hub` đặt `TZ: Asia/Ho_Chi_Minh` vì giờ đêm tính theo giờ máy chạy Hub.
+- **Thông số bộ cảm biến** (chu kỳ gửi số đo, hiệu chỉnh nhiệt độ, độ ẩm, hệ số ánh sáng, ngưỡng báo rò ga) sửa ở tab Cảm biến. Hub gửi
   xuống `home/sensor/config` (retained), ESP32 áp dụng ngay. Cần nạp firmware bản có hỗ trợ topic này một lần; chế độ
   bảo mật MQTT cần dòng `topic read home/sensor/config` cho user `sensor` trong `infra/mosquitto/acl`.

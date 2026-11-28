@@ -1,5 +1,7 @@
 # Kịch bản thực tế R01–R20
 
+> Ghi chú: kết quả bên dưới đo trước khi đổi luật quạt, khi quạt còn theo luật cũ "nằm sofa + nóng"; luật hiện hành là ngồi ở vùng ghế đủ lâu (xem `mqtt-topics.md`). Các kịch bản có quạt (R03, R15, R18...) cần chạy lại.
+
 Mã trong `sim/realistic.py`, đăng ký chung với SC/N: `python -m sim list`, `python -m sim run R03 --speed 40`, `python -m sim list --json` (mảng `code,title,description,durationSec,expect,requires` cho Dashboard; `requires`: `p100` = cần P100 giả/thật để thiết bị phản hồi, `esp` = cần ESP/`sim esp` cho buzzer và cửa).
 Kiểm tự động: `tests/e2e/test_realistic.py` (Hub thật nén thời gian; cổng Hub `E2E_RHUB_PORT` mặc định 5096; nên dùng broker riêng qua `E2E_MQTT_PORT`). Kỳ vọng phản ánh luật hiện hành (`AutomationEngine`, `OccupancyEngine`, `AlertManager`), không chỉnh cho dễ qua.
 

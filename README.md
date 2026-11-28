@@ -1,13 +1,14 @@
 # Smart Home AI
 
-Nhà thông minh tự chủ: nhận diện hành động, theo dõi hiện diện, học thói quen, tự điều khiển đèn/quạt, cảnh báo quên tắt khi đi vắng. Chi tiết: `docs/nhiem-vu.md`.
+Nhà thông minh tự chủ: nhận diện hành động, theo dõi hiện diện, học thói quen, tự điều khiển đèn/quạt, báo rò ga (MQ-2), cảnh báo quên tắt khi đi vắng. Chi tiết: `docs/nhiem-vu.md`.
 
 ## Cấu trúc
 - `src/SmartHomeAI.Core` — miền (Occupancy, Automation, Alert, Habit). Logic và test đã có; Habit chưa nối vào Hub.
 - `src/SmartHomeAI.Hub` — ASP.NET Core API, MQTT, thiết bị.
 - `src/SmartHomeAI.Dashboard` — Blazor (server + client, Auto).
 - `ai/` — Python: camera RTSP, tracking, hành động.
-- `sim/` — mô phỏng ESP32, P100, camera (chưa có phần cứng).
+- `firmware/esp32` — firmware ESP32: SHT30, BH1750, MC-38, buzzer, MQ-2 (khí ga), relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
+- `sim/` — mô phỏng ESP32 (kể cả relay), P100, camera (chưa có phần cứng).
 - `matlab/` — phân tích thực nghiệm.
 - `infra/` — Mosquitto, unit systemd. `docker-compose.yml` chỉ chạy PostgreSQL + Mosquitto.
 
@@ -28,6 +29,6 @@ echo 'AI_SOURCE=rtsp://user:pass@IP:554/stream2' > .env   # nguồn camera; có 
 docker compose up -d --build                              # mở http://localhost:5037
 ```
 
-Bốn container: `postgres`, `mosquitto`, `hub` (Hub + cầu nối ổ cắm P100), `dashboard` (giao diện + AI camera + mô phỏng; mô hình YOLOv8m tải sẵn lúc build). Chạy nền (`restart: unless-stopped`); dừng bằng `docker compose stop`, xóa cả dữ liệu bằng `docker compose down -v`. Thêm mô hình: `AI_MODELS="yolov8m-pose yolov8s-pose"` trong `.env` rồi build lại. Đổi cổng giao diện: `DASHBOARD_PORT`. Hub trong container ở chế độ Development (Mosquitto dev cho kết nối ẩn danh); production cần khóa API và tài khoản MQTT.
+Bốn container: `postgres`, `mosquitto`, `hub` (Hub + cầu nối ổ cắm P100), `dashboard` (giao diện + AI camera + mô phỏng; mô hình YOLOv8m tải sẵn lúc build). Chạy nền (`restart: unless-stopped`); dừng bằng `docker compose stop`, xóa cả dữ liệu bằng `docker compose down -v`. Thêm mô hình: `AI_MODELS="yolov8m-pose yolov8s-pose"` trong `.env` rồi build lại. Đổi cổng giao diện: `DASHBOARD_PORT`. Container `hub` đặt `TZ: Asia/Ho_Chi_Minh` để chế độ đêm (mặc định 22h–6h) tính theo giờ Việt Nam. Hub trong container ở chế độ Development (Mosquitto dev cho kết nối ẩn danh); production cần khóa API và tài khoản MQTT.
 
 Phát triển trên máy vẫn như cũ (`./run.sh`, `dotnet run` Dashboard); khi đó dừng container trùng cổng: `docker compose stop dashboard hub`.

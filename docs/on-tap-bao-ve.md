@@ -15,10 +15,10 @@ Phần lý thuyết nền (MQTT là gì, HOG, máy trạng thái, rơ-le...) n�
 | Phần | Nội dung | Cần chạy thật |
 |---|---|---|
 | 1 | Bài toán và kiến trúc tổng thể | Không |
-| 2 | MQTT và IoT | Có: ESP32, P100 |
+| 2 | MQTT và IoT (kèm cảm biến ga MQ-2, relay 4 kênh) | Có: ESP32, MQ-2, relay, P100 |
 | 3 | Thị giác máy tính (camera, phát hiện, tư thế, vùng) | Có: video thật, RTSP |
 | 4 | Theo dõi hiện diện (Occupancy) | Có: đo trên video thật |
-| 5 | Tự động hóa và bảo vệ rơ-le | Có: P100 thật |
+| 5 | Tự động hóa và bảo vệ rơ-le | Có: P100 và relay thật |
 | 6 | Cảnh báo quên tắt điện | Có: thiết bị thật |
 | 7 | Học thói quen | Có: dữ liệu nhiều tuần |
 | 8 | Backend, dữ liệu, bảo mật | Một phần: PostgreSQL, systemd, 48 giờ |
@@ -33,9 +33,9 @@ Từ viết tắt dùng chung: **Hub** = máy chủ trung tâm ASP.NET Core; **A
 ## Phần 1. Bài toán và kiến trúc tổng thể
 
 ### 1.1 Kiến thức nền
-Nhà thông minh thường chỉ có "hẹn giờ" hoặc "bấm điện thoại". Đề tài làm hệ thống **tự quyết**: biết có người hay không, người đang đứng, ngồi hay nằm ở đâu, rồi tự bật đèn (tối), bật quạt (nóng và đang nằm sofa), và cảnh báo khi cả nhà đi vắng mà đèn quạt vẫn bật.
+Nhà thông minh thường chỉ có "hẹn giờ" hoặc "bấm điện thoại". Đề tài làm hệ thống **tự quyết**: biết có người hay không và người đang ở vùng nào (lối vào, ghế sofa...), rồi tự bật đèn (tối), bật quạt phòng khách (có người ngồi ghế đủ lâu), bật đèn ngủ ban đêm, và cảnh báo khi cả nhà đi vắng mà đèn quạt vẫn bật; thêm báo rò ga bằng cảm biến MQ-2.
 
-Chuỗi xử lý: **Camera → AI Python → (MQTT) → Hub → (MQTT) → ổ cắm đèn, quạt**; thêm ESP32 đo nhiệt độ, ánh sáng, cửa.
+Chuỗi xử lý: **Camera → AI Python → (MQTT) → Hub → (MQTT) → ổ cắm đèn, quạt**; thêm ESP32 đo nhiệt độ, ánh sáng, cửa, ga, và điều khiển còi cùng relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
 - Camera Tapo C222 phát luồng hình qua RTSP.
 - AI Python phát hiện người, chia vùng, **chỉ quan sát và báo sự kiện**.
 - Hub (C#) giữ trạng thái, ra quyết định, ghi PostgreSQL.
@@ -56,10 +56,10 @@ Nguyên tắc thiết kế quan trọng: **AI chỉ quan sát, Hub mới quyết
 ### 1.3 Câu hỏi hội đồng
 
 **Q1. Đề tài giải quyết vấn đề gì mà ổ cắm hẹn giờ không làm được?**
-Hẹn giờ không biết có người. Hệ thống dùng hiện diện và hành vi (ngồi, nằm), nên đèn chỉ bật khi có người và tối, quạt chỉ bật khi nóng và đang nằm sofa, và cảnh báo khi đi vắng quên tắt.
+Hẹn giờ không biết có người. Hệ thống dùng hiện diện và vị trí (vùng sofa), nên đèn chỉ bật khi có người và tối, quạt phòng khách bật khi có người ngồi ghế liên tục 30 giây và tắt khi ghế trống 2 phút, ban đêm dùng đèn ngủ thay đèn chính, và cảnh báo khi đi vắng quên tắt.
 
 **Q2. Vẽ sơ đồ khối và nói vai trò từng khối.**
-Camera → AI (quan sát) → MQTT → Hub (quyết định, lưu) → MQTT → P100 (đèn, quạt) và ESP32 (buzzer); ESP32 gửi nhiệt, ẩm, lux, cửa lên Hub; Dashboard gọi API Hub; MATLAB đọc CSV xuất từ PostgreSQL.
+Camera → AI (quan sát) → MQTT → Hub (quyết định, lưu) → MQTT → P100 (đèn, quạt) và ESP32 (buzzer, relay quạt và đèn ngủ); ESP32 gửi nhiệt, ẩm, lux, cửa, ga lên Hub; Dashboard gọi API Hub; MATLAB đọc CSV xuất từ PostgreSQL.
 
 **Q3. Vì sao tách AI (Python) và Hub (C#) thay vì viết chung?**
 Python có OpenCV và mô hình AI; C# phù hợp dịch vụ chạy 24/7 và test chặt. Tách bằng MQTT cho phép thay camera bằng mô phỏng, và chạy test logic mà không cần camera.
@@ -101,7 +101,7 @@ Ghép bằng chứng nhiều nguồn để kết luận "đi vắng" an toàn (c
 Báo vắng sai sẽ làm người dùng mất tin tưởng và có thể tắt thiết bị khi đang có người; bỏ sót chỉ làm quên tắt điện thêm một lúc.
 
 **Q16. Hệ thống có thể mở rộng thêm thiết bị hay phòng khác không?**
-Hợp đồng MQTT dùng `{id}` và `{node}` nên thêm thiết bị là thêm topic. Nhưng hiện mới có phòng khách, hai thiết bị (đèn, quạt), nên mở rộng chưa làm.
+Hợp đồng MQTT dùng `{id}` và `{node}` nên thêm thiết bị là thêm topic. Nhưng hiện mới có phòng khách với đèn (P100) và các relay trên esp1 (quạt hút, quạt phòng khách, đèn ngủ, một kênh dự phòng), nên mở rộng sang phòng khác chưa làm.
 
 ### 1.4 Mã liên quan
 `docs/mqtt-topics.md`, `docs/nhiem-vu.md`, `docs/huong-dan-thuc-hien.md`, `src/SmartHomeAI.Core/`, `src/SmartHomeAI.Hub/`, `ai/`, `sim/`.
@@ -120,7 +120,7 @@ Không phần cứng riêng; số đo CPU/RAM khi chạy toàn bộ cần RTSP t
 - **Retained**: broker giữ tin cuối cùng của topic, người đến sau nhận ngay (dùng cho trạng thái thiết bị, trạng thái cửa).
 - **LWT (Last Will and Testament)**: tin "offline" do broker tự phát khi nguồn chết đột ngột. Mỗi nguồn gửi `status online` retained và đặt LWT `offline` cùng topic.
 
-**ESP32** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), BH1750 (ánh sáng lux), MC-38 (công tắc từ báo cửa mở), và điều khiển buzzer. **Tapo P100** là ổ cắm thông minh điều khiển đèn và quạt trần.
+**ESP32** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), BH1750 (ánh sáng lux), MC-38 (công tắc từ báo cửa mở), MQ-2 (khí gas), và điều khiển buzzer cùng mô-đun relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ). **Tapo P100** là ổ cắm thông minh điều khiển đèn chính.
 
 ### 2.2 Từng bước làm
 1. Chạy `docker compose up -d` để có Mosquitto và PostgreSQL.
@@ -145,7 +145,7 @@ Cho `status`, trạng thái thiết bị và cửa: Hub khởi động lại v�
 Khi một nguồn chết đột ngột, broker phát tin `offline`. Hub coi nguồn `offline` hoặc quá hạn là mất dữ liệu; nếu AI mất thì Occupancy về `Unknown` (SC10) và không suy ra nhà trống.
 
 **Q5. Liệt kê các topic chính, ai gửi ai nhận.**
-`home/sensor/{node}/env|door|status` (ESP32 → Hub), `home/sensor/{node}/buzzer/set` (Hub → ESP32), `home/device/{id}/set` (Hub → P100), `home/device/{id}/state` (P100 → Hub), `home/ai/livingroom/state|transition|status` (AI → Hub), `home/alert/{id}` và `/cancel` (Hub phát). Chi tiết ở bảng trong `docs/mqtt-topics.md`.
+`home/sensor/{node}/env|gas|door|status` (ESP32 → Hub), `home/sensor/{node}/buzzer/set` (Hub → ESP32), `home/device/{id}/set` (Hub → P100 hoặc relay trên ESP32), `home/device/{id}/state` (P100 hoặc ESP32 → Hub), `home/ai/livingroom/state|transition|status` (AI → Hub), `home/alert/{id}` và `/cancel` (Hub phát). Chi tiết ở bảng trong `docs/mqtt-topics.md`.
 
 **Q6. Vì sao payload là JSON và có schema?**
 JSON dễ đọc, dễ debug bằng `mosquitto_sub`. Schema trong `docs/schemas/` ép các thành phần thống nhất; Hub bỏ tin sai định dạng (`MqttParser`) và ghi cảnh báo thay vì sập.
@@ -166,7 +166,7 @@ Là công tắc từ: nam châm tách ra thì mạch hở, báo "cửa mở". M�
 ESP32 có Wi-Fi sẵn, rẻ, tiêu thụ thấp, đủ cho đọc cảm biến và gửi MQTT. Raspberry Pi thừa sức nhưng đắt và nặng cho việc này. [Lựa chọn thiết kế.]
 
 **Q12. Hub điều khiển P100 bằng cách nào?**
-Qua một adapter nhận `home/device/{id}/set` và trả `state`, giống `sim/p100.py`. Nguy cơ: hãng có thể đổi giao thức; phương án dự phòng là dùng relay qua ESP32. **[CHƯA CHẠY THẬT]**: chưa thử với P100 thật.
+Qua một adapter nhận `home/device/{id}/set` và trả `state`, giống `sim/p100.py`. Nguy cơ: hãng có thể đổi giao thức; phương án dự phòng là dùng relay qua ESP32 (mô-đun relay 4 kênh trên esp1 đã làm theo đúng cách này cho quạt và đèn ngủ). **[CHƯA CHẠY THẬT]**: chưa thử với P100 thật.
 
 **Q13. Bảo mật MQTT làm thế nào?**
 Production bắt buộc tài khoản (Hub không khởi động nếu thiếu `Mqtt:User`/`Mqtt:Password`), broker dùng `allow_anonymous false` và ACL: chỉ Hub ghi `home/#`, `ai` chỉ ghi `home/ai/#`, `sensor` ghi `home/sensor/#`, `device` ghi `home/device/#`. Chưa có TLS (mã hóa đường truyền): nên nói thẳng đây là hạn chế trong mạng LAN tin cậy.
@@ -175,16 +175,40 @@ Production bắt buộc tài khoản (Hub không khởi động nếu thiếu `M
 Với cấu hình dev (ẩn danh), được. Với `mosquitto.secure.conf` thì bị từ chối do thiếu mật khẩu, và các tài khoản `ai`, `sensor` không có quyền ghi `home/device/#` (chỉ `hub` và `device` có). **[CHƯA CHẠY THẬT]**: chưa thử với Hub và ESP32 thật; firmware ESP32 cần hỗ trợ đăng nhập MQTT.
 
 **Q15. Tần suất gửi tin là bao nhiêu, vì sao?**
-`env` 10 giây (nhiệt độ đổi chậm), `ai/state` 1–2 Hz (đủ cho hiện diện), `door` khi đổi và retained. Gửi dày hơn chỉ tốn băng thông và ghi log.
+`env` 10 giây (nhiệt độ đổi chậm), `gas` 2 giây (cần phản ứng nhanh khi rò ga), `ai/state` 1–2 Hz (đủ cho hiện diện), `door` khi đổi và retained. Gửi dày hơn chỉ tốn băng thông và ghi log.
 
 **Q16. Làm sao kiểm tra các tin đúng định dạng khi ESP32 thật gửi lên?**
 Xem bằng `mosquitto_sub`, đối chiếu schema; sim và test pytest kiểm schema (`sim/tests`). Với phần cứng thật, chạy kịch bản thật rồi đối chiếu và cập nhật sim bằng dữ liệu đã ghi.
 
+**Q17. Vì sao đo ga bằng MQ-2, và tại sao AO phải qua cầu chia áp 10k/20k trước khi vào GPIO34?**
+MQ-2 là cảm biến khí loại điện trở hóa học (có sợi đốt, xem `docs/kien-thuc-nen-tang.md` Mục 5), rẻ, nhạy với LPG và khói. Mô-đun cấp nguồn 5 V nên chân AO có thể ra tới 5 V, trong khi chân ESP32 chỉ chịu 3,3 V; nối thẳng có thể làm hỏng chân. Cầu chia áp AO → 10k → GPIO34 → 20k → GND giữ lại 2/3 điện áp, tối đa khoảng 3,3 V. Chân DO (đầu ra số so sánh) bỏ trống vì ngưỡng được đặt bằng phần mềm. **[CHƯA CHẠY THẬT]**: chưa đo trên mạch thật.
+
+**Q18. Vì sao chọn GPIO34 mà không phải chân bất kỳ?**
+GPIO34 thuộc bộ ADC1. ESP32 có hai bộ ADC; ADC2 bị Wi-Fi chiếm dụng nên không đọc được khi đang bật Wi-Fi, còn ADC1 vẫn dùng bình thường. GPIO34 chỉ làm đầu vào nên hợp với việc đọc cảm biến. Firmware đặt suy hao `ADC_11db` để đo được dải điện áp tới khoảng 3,1 V.
+
+**Q19. Vì sao bỏ qua 60 giây đầu khi đo ga?**
+MQ-2 có sợi đốt phải nóng lên mới ổn định; khi mới cấp điện số đo cao giả và có thể vượt ngưỡng, gây báo động oan lúc khởi động. Firmware không đo và không gửi `gas` trong `GAS_WARMUP_MS` = 60 giây đầu.
+
+**Q20. Vì sao tắt báo động ở 80% ngưỡng chứ không phải đúng ngưỡng (trễ, hysteresis)?**
+Số đo ADC dao động quanh một mức. Nếu bật và tắt cùng một ngưỡng thì quạt hút và còi sẽ bật tắt liên tục khi giá trị chạm ngưỡng, hại rơ-le và gây khó chịu. Dự án dùng ngưỡng bật `raw ≥ gas_alarm` (mặc định 1800, sửa ở tab Cảm biến) và ngưỡng tắt `raw < 80%` ngưỡng. Hub (`RunGas`) và firmware dùng cùng quy tắc.
+
+**Q21. Vì sao ESP32 tự bật còi và quạt hút mà không đợi Hub?**
+Để rò ga không phụ thuộc một điểm duy nhất: Hub, broker hoặc Wi-Fi hỏng thì ESP32 vẫn tự bật còi và relay1 khi vượt ngưỡng. Hub vẫn làm phần của mình (ghi nhật ký quyết định, chip đỏ "Phát hiện rò ga" trên Dashboard, tắt còi và quạt hút khi hết ga). Còi dùng chung: chỉ tắt khi không còn cả rò ga lẫn cảnh báo rời phòng. Giới hạn: khi mất Hub, hết ga ESP32 chỉ tắt còi, quạt hút vẫn bật cho tới khi Hub (hoặc người dùng) tắt.
+
+**Q22. Vì sao gửi số ADC thô (`raw`) mà không quy ra ppm?**
+Đổi sang ppm cần hiệu chuẩn với khí chuẩn và biết đường đặc tính của từng cảm biến; đề tài chưa có điều kiện làm. Số thô vẫn đủ để so với một ngưỡng chỉnh được, nhưng nên nói thẳng: ngưỡng 1800 là giá trị mặc định, chưa phải mức nguy hiểm đã đo, và mỗi cảm biến có thể cần chỉnh lại. **[CHƯA CHẠY THẬT]**
+
+**Q23. Dùng quạt hút thường khi rò ga có an toàn không?**
+Không hoàn toàn: quạt thường có chổi than hoặc rơ-le đóng ngắt có thể phát tia lửa, và nếu nồng độ ga đã trong ngưỡng cháy nổ thì có nguy cơ nổ. Đề tài làm mô hình thử nghiệm; lắp thật phải dùng quạt chống nổ hoặc van ga tự đóng, không dựa vào quạt thường.
+
+**Q24. Vì sao relay kích mức thấp (active LOW), và vì sao phải đặt mức chân trước khi `pinMode(OUTPUT)`?**
+Mô-đun relay phổ biến đóng khi chân IN kéo xuống LOW (`RELAY_ON = LOW`). Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp LOW ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32; tải 220 V đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
+
 ### 2.4 Mã liên quan
-`infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`.
+`infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`, `firmware/esp32/src/main.cpp`.
 
 ### 2.5 Ghi chú chạy thật
-- Ghép ESP32 (SHT30, BH1750, MC-38), firmware có LWT và mật khẩu MQTT.
+- Ghép ESP32 (SHT30, BH1750, MC-38, MQ-2, relay 4 kênh), firmware có LWT và mật khẩu MQTT. Đo `raw` của MQ-2 trong không khí sạch và gần nguồn ga thử (bật lửa không cháy) để chỉnh ngưỡng; thử relay không đóng nhầm lúc khởi động.
 - Thử P100 qua LAN sớm; nếu hỏng dùng relay.
 - Thử `mosquitto_pub` ẩn danh bị từ chối trên broker `secure`.
 
@@ -199,7 +223,7 @@ Xem bằng `mosquitto_sub`, đối chiếu schema; sim và test pytest kiểm sc
   - **HOG + SVM** của OpenCV: mô tả hình dáng bằng "biểu đồ hướng gradient" rồi bộ phân loại tuyến tính SVM quyết định có phải người. Nhẹ, không cần tải mô hình, nhưng kém khi người nằm. Hiện là bản mặc định.
   - **YOLOv8n-pose (ONNX)** chạy bằng onnxruntime trên CPU: ngoài hộp còn cho 17 khớp xương (chuẩn COCO-17: mũi, mắt, vai, khuỷu, cổ tay, hông, gối, cổ chân).
 - **Theo dõi (tracking)**: gán cùng một `track_id` cho cùng một người giữa các khung. Dự án ghép theo **IoU** (tỷ lệ giao trên hợp của hai hộp) rồi theo khoảng cách tâm; mất sau 8 khung.
-- **Tư thế (posture)**: `standing`, `sitting`, `lying`, `moving`, `unknown`, suy ra bằng **quy tắc hình học**, không phải mô hình học.
+- **Tư thế (posture)**: `standing`, `sitting`, `lying`, `moving`, `unknown`, suy ra bằng **quy tắc hình học**, không phải mô hình học. Tư thế vẫn được tính và gửi trong `state`, nhưng Hub không dùng để quyết định và Dashboard không hiển thị (xem Q21).
 - **Vùng (zone)**: đa giác chuẩn hóa 0–1 trên khung hình: `livingroom`, `sofa`, `door`, `other_exit`. Điểm nằm trong đa giác hay không được xác định bằng thuật toán **ray casting** (đếm số lần tia cắt cạnh).
 - **Chuyển vùng (transition)**: khi một người đổi vùng và ổn định đủ số khung thì phát sự kiện kèm hướng `in`/`out`.
 
@@ -220,7 +244,7 @@ Mô hình nhận ảnh và trả về các hộp kèm độ tin cậy (confidenc
 HOG không thêm phụ thuộc nặng (thư viện ultralytics kéo theo torch cỡ GB) và chạy CPU. Nó chỉ là mốc so sánh (baseline). Bản pose ONNX đã có sẵn làm tùy chọn `--detector pose`. Việc chọn bộ nào chính thức cần **đo trên video thật**. **[CHƯA CHẠY THẬT]**
 
 **Q3. Điểm yếu của HOG là gì?**
-Huấn luyện chủ yếu trên người đứng, nên kém khi người nằm hoặc ngồi co; dễ nhầm nền phức tạp. Đây chính là lý do "nằm sofa" là bài khó nhất.
+Huấn luyện chủ yếu trên người đứng, nên kém khi người nằm hoặc ngồi co; dễ nhầm nền phức tạp. Người nằm hoặc ngồi co trên sofa vì thế dễ bị bỏ sót, làm sai hiện diện ở vùng sofa; đây là bài khó nhất của phần nhận diện.
 
 **Q4. Chuẩn COCO-17 là gì?**
 Bộ 17 điểm khớp phổ biến: mũi, 2 mắt, 2 tai, 2 vai, 2 khuỷu, 2 cổ tay, 2 hông, 2 gối, 2 cổ chân. Chỉ số 5,6 là vai, 11,12 là hông, 13,14 là gối; `posture.py` dùng các chỉ số này.
@@ -232,7 +256,7 @@ Nếu có khớp xương: so vị trí vai và hông; thân nằm ngang (độ l
 Là giá trị **đoán ban đầu**, ghi rõ trong mã là baseline và cần đo, chỉnh bằng video thật. Không nên nói chúng đã tối ưu. **[CHƯA CHẠY THẬT]**
 
 **Q7. Vì sao phải làm mượt tư thế, làm bằng cách nào?**
-Mỗi khung có nhiễu: tư thế nhảy lung tung sẽ làm quạt bật tắt sai. Dự án **bỏ phiếu số đông** trong 8 khung gần nhất; chưa đủ 4 khung thì trả `unknown`; hòa phiếu thì giữ tư thế đang phát.
+Mỗi khung có nhiễu nên tư thế nhảy lung tung. Dự án **bỏ phiếu số đông** trong 8 khung gần nhất; chưa đủ 4 khung thì trả `unknown`; hòa phiếu thì giữ tư thế đang phát.
 
 **Q8. IoU là gì? Tính thế nào?**
 Diện tích giao của hai hộp chia diện tích hợp. Bằng 1 là trùng khít, 0 là rời nhau. Tracker ghép track với detection có IoU lớn nhất, tối thiểu 0,2; không đạt thì xét khoảng cách tâm dưới 0,15.
@@ -261,25 +285,28 @@ Cấu hình 4 khung/giây cho detect, phát `state` 1 lần/giây; người tron
 **Q16. Ban đêm, camera hồng ngoại (IR), có nhận diện được không?**
 Chưa biết. Kịch bản R04 mô phỏng nhiễu tư thế do IR, nhưng đó là dữ liệu giả; độ chính xác thật cần quay video ban đêm. **[CHƯA CHẠY THẬT]**
 
-**Q17. Độ chính xác nhận diện nằm sofa là bao nhiêu?**
-Chưa có số. Phải nói thẳng: chưa đo vì chưa có video thật; kế hoạch là quay video, đo tỷ lệ dương tính giả và âm tính giả, rồi quyết có đổi HOG sang pose không. Cho đến khi có số, tính năng tự tắt (`AutoOffAllowed`) để rỗng. **[CHƯA CHẠY THẬT]**
+**Q17. Độ chính xác nhận diện người ở vùng sofa là bao nhiêu?**
+Chưa có số (về việc phát hiện đúng người ở vùng sofa, vì luật quạt hiện chỉ cần có người trong vùng đó). Phải nói thẳng: chưa đo vì chưa có video thật; kế hoạch là quay video, đo tỷ lệ dương tính giả và âm tính giả, rồi quyết có đổi HOG sang pose không. Cho đến khi có số, tính năng tự tắt (`AutoOffAllowed`) để rỗng. **[CHƯA CHẠY THẬT]**
 
 **Q18. Khi camera mất kết nối, hệ thống làm gì?**
 Pipeline phát `camera_ok=false`, thử mở lại mỗi 2 giây. Hub coi đó là mất dữ liệu: Occupancy `Unknown`, không suy ra nhà trống (SC10, R12).
 
 **Q19. Nhiều người trong khung thì sao?**
-Mỗi người một track; `state` chứa danh sách `persons`. Occupancy chỉ cần có ai trong vùng phòng thì `Occupied`. Quạt xét "có người nằm trên sofa". R09 mô phỏng khách đến và một người ra về.
+Mỗi người một track; `state` chứa danh sách `persons`. Occupancy chỉ cần có ai trong vùng phòng thì `Occupied`. Quạt phòng khách xét "có người trong vùng sofa", không xét tư thế. R09 mô phỏng khách đến và một người ra về.
 
 **Q20. Tại sao làm sẵn máy chủ hình (MJPEG) trong AI?**
 Để Dashboard hoặc người chỉnh vùng xem khung hình có lớp phủ (hộp, xương, vùng) và chỉnh vùng trực tiếp, thay vì đoán tọa độ mù.
+
+**Q21. Tư thế không còn dùng để quyết định, vậy còn tính làm gì?**
+Luật quạt cũ cần "nằm sofa và nóng" nên phụ thuộc vào độ chính xác tư thế, phần chưa đo được. Luật mới chỉ xét người có ở vùng sofa hay không (đơn giản, ít sai hơn). `posture.py` vẫn chạy và `posture` vẫn nằm trong tin `state` để giữ hợp đồng dữ liệu và dùng lại sau; Dashboard chỉ hiện hộp, mã người và vùng, khung xương mặc định tắt (bật bằng `--skeleton`), tab dạy tư thế bị ẩn.
 
 ### 3.4 Mã liên quan
 `ai/smarthome_ai/detector.py`, `pose.py`, `posture.py`, `tracker.py`, `zones.py`, `transitions.py`, `pipeline.py`, `source.py`, `stream.py`, `__main__.py`.
 
 ### 3.5 Ghi chú chạy thật
-- Quay video thật đúng góc camera dự kiến: ban ngày, ban đêm, nằm sofa, ra vào cửa, hai người.
+- Quay video thật đúng góc camera dự kiến: ban ngày, ban đêm, ngồi hoặc nằm trên sofa, ra vào cửa, hai người.
 - Bật RTSP trên Tapo C222, tạo tài khoản camera, thử đọc bằng OpenCV.
-- Đo: độ chính xác nằm sofa, tỷ lệ báo vắng sai, CPU/RAM, độ trễ. Chỉnh ngưỡng tư thế bằng số đo.
+- Đo: độ chính xác phát hiện người ở vùng sofa, tỷ lệ báo vắng sai, CPU/RAM, độ trễ. Chỉnh ngưỡng tư thế bằng số đo.
 
 ---
 
@@ -375,13 +402,16 @@ Mỗi nguồn tin một hàm, dễ test từng nguồn và dễ thay nguồn (ca
 ## Phần 5. Tự động hóa và bảo vệ rơ-le
 
 ### 5.1 Kiến thức nền
-**Automation Engine** quyết định khi nào bật đèn, quạt. Quy tắc chủ yếu là **bật**; chỉ có một luật tắt, áp cho đèn do chính hệ thống bật:
-- **Đèn**: `Occupied` và lux dưới `DarkLux` (50) thì bật.
-- **Tắt đèn khi đủ sáng**: đèn do hệ thống tự bật mà lux giữ từ `BrightLux` (400) trở lên liên tục `BrightFor` (10 phút) thì tắt, mỗi lần tự bật chỉ tắt một lần. Đèn bấm tay không bao giờ bị tắt theo luật này. Vùng 50–400 lux là vùng đệm (hysteresis) để đèn không bật tắt qua lại; ngưỡng 400 phải cao hơn hẳn số lux khi chỉ có ánh đèn, vì cảm biến đo cả ánh sáng của chính bóng đèn.
-- **Quạt**: `Occupied`, có người trên **sofa**, tư thế **nằm** liên tục tối thiểu 5 giây, và nhiệt độ từ 28 °C trở lên thì bật. Nếu nhiệt độ thấp hơn nhưng luật thói quen đã duyệt cho phép thì vẫn bật (Phần 7).
+**Automation Engine** quyết định khi nào bật hoặc tắt ba thiết bị: đèn chính (`light`, ổ P100), quạt phòng khách (`fan`, relay kênh 2) và đèn ngủ (`nightlight`, relay kênh 3). Luật:
+- **Đèn chính, ban ngày**: `Occupied` và lux dưới `DarkLux` (50) thì bật. Đèn do hệ thống tự bật mà lux giữ từ `BrightLux` (400) trở lên liên tục `BrightFor` (10 phút) thì tắt, mỗi lần tự bật chỉ tắt một lần; đèn bấm tay không bị tắt theo luật này. Vùng 50–400 lux là vùng đệm (hysteresis) để đèn không bật tắt qua lại; ngưỡng 400 phải cao hơn hẳn số lux khi chỉ có ánh đèn, vì cảm biến đo cả ánh sáng của chính bóng đèn.
+- **Đèn chính, chế độ đêm** (mặc định 22h–6h, theo giờ địa phương của máy chạy Hub): không bao giờ tự bật; đang bật mà có người ở vùng sofa thì tắt (người ngồi xem TV không cần đèn sáng).
+- **Quạt phòng khách** (relay 2): có người ở vùng sofa liên tục 30 giây (`SofaFor`) thì bật; vùng sofa trống 2 phút (`FanOffAfter`) thì tắt; mất camera thì giữ nguyên. Không xét tư thế và không xét nhiệt độ.
+- **Đèn ngủ** (relay 3): chỉ trong chế độ đêm; có người trong phòng nhưng không ở sofa và phòng tối thì bật; người ngồi sofa, đi vắng hoặc hết giờ đêm thì tắt.
 - **Lệnh thủ công thắng lệnh tự động** (SC09): sau lệnh tay, thiết bị đó bị chặn tự động trong 30 phút (`ManualBlock`).
 
-**Rơ-le** là công tắc cơ khí trong ổ cắm; bật tắt dồn dập làm hỏng nhanh. Hệ thống có nhiều lớp bảo vệ:
+Các lệnh tắt tự động dùng chung lớp an toàn với lệnh bật (StartupGrace, chặn 30 phút sau lệnh tay, giới hạn số lần đổi mỗi giờ, gửi lại sau `MinInterval` nếu thiết bị chưa tắt). Ngoài ba thiết bị trên còn có `relay1` (quạt hút, bật tay bất kỳ lúc nào và tự bật khi rò ga, xem Phần 2 Q17–Q24) và `relay4` (chỉ bật tay).
+
+**Rơ-le** là công tắc cơ khí (trong ổ cắm P100 hoặc mô-đun relay trên ESP32); bật tắt dồn dập làm hỏng nhanh. Hệ thống có nhiều lớp bảo vệ:
 1. **Cooldown** 60 giây giữa hai lệnh tự động (`MinInterval`).
 2. **MinHold** 10 giây giữ trạng thái giữa hai lần đổi tự động (`MinHoldOn`/`MinHoldOff`).
 3. **CommandGate** ở Hub: khoảng cách tối thiểu 3 giây giữa hai lệnh tới cùng thiết bị (`MinCommandInterval`); lệnh thừa được **gộp**, chỉ gửi lệnh cuối; lệnh trùng trạng thái đã báo thì bỏ.
@@ -391,22 +421,22 @@ Mỗi nguồn tin một hàm, dễ test từng nguồn và dễ thay nguồn (ca
 
 Lệnh có ba nguồn: `auto`, `manual`, `alert`. Lệnh `manual` và `alert` không bị MinHold.
 
-Mọi ngưỡng và thời gian ở trên (trừ các thông số nội bộ như lịch gửi lại) sửa được ở tab **Tự động hóa** của trang Cài đặt. Hub kiểm tra giới hạn, áp dụng ngay cho các engine đang chạy (không khởi động lại) và lưu `data/settings.json` đè lên `appsettings.json`.
+Mọi ngưỡng và thời gian ở trên (trừ các thông số nội bộ như lịch gửi lại) sửa được ở trang Cài đặt: tab **Tự động hóa** (ngưỡng sáng tối, thời gian ngồi ghế bật quạt, thời gian ghế trống tắt quạt, giờ bắt đầu và hết đêm...) và tab **Cảm biến** (ngưỡng rò ga). Hub kiểm tra giới hạn, áp dụng ngay cho các engine đang chạy (không khởi động lại) và lưu `data/settings.json` đè lên `appsettings.json`.
 
 ### 5.2 Từng bước làm
 1. Viết `AutomationEngine` thuần: `Evaluate(input)` trả danh sách lệnh; `Diagnose` giải thích **vì sao** thiết bị bật hay không (mã `DiagnosisCode`, dùng cho Dashboard).
 2. Nối vào Hub: `MessageRouter` gọi engine rồi gửi qua `CommandGate`, sau đó publish `home/device/{id}/set`.
 3. Phát hiện lệnh tay: thiết bị đổi trạng thái mà không khớp lệnh Hub trong 10 giây thì coi là lệnh tay (`OnDeviceState`).
-4. Test SC01–SC05, SC09 và bộ chống nhiễu, bật tắt dồn dập, bất biến rơ-le (`CommandGateTests`, `DebounceWiringTests`, `tests/e2e/test_safety_invariants.py`).
+4. Test luật đèn, quạt, đèn ngủ, SC09 và bộ chống nhiễu, bật tắt dồn dập, bất biến rơ-le (`CommandGateTests`, `DebounceWiringTests`, `tests/e2e/test_safety_invariants.py`).
 5. Bọc toàn bộ đường vào của `MessageRouter` bằng một khóa chung (`_flow`) vì bốn luồng cùng gọi (MQTT, Tick, HTTP).
 
 ### 5.3 Câu hỏi hội đồng
 
 **Q1. Liệt kê luật tự động.**
-Đèn: có người và tối thì bật; đèn tự bật mà phòng sáng từ 400 lux suốt 10 phút thì tắt. Quạt: có người nằm trên sofa, nóng (hoặc thói quen đã duyệt). Lệnh tay luôn thắng.
+Đèn chính: ban ngày có người và tối thì bật, tự bật mà phòng sáng từ 400 lux suốt 10 phút thì tắt; ban đêm không tự bật, có người ngồi sofa thì tắt. Quạt phòng khách: ngồi sofa liên tục 30 giây thì bật, sofa trống 2 phút thì tắt. Đèn ngủ: ban đêm có người đi lại (không ngồi sofa) và phòng tối thì bật. Lệnh tay luôn thắng.
 
-**Q2. Vì sao tự động gần như chỉ bật mà không tắt?**
-Tắt khi sai gây khó chịu hoặc nguy hiểm hơn (đang xem TV bị tắt đèn). Vì vậy chỉ có hai đường tắt, đều thận trọng: tắt đèn khi trời đủ sáng (chỉ đèn hệ thống tự bật, cần sáng liên tục 10 phút), và tự tắt khi đi vắng (tùy chọn, mặc định **tắt**, bật ở tab Tự động hóa). Quạt không có luật tắt theo nhiệt độ: khoảng trống đã ghi ở `docs/kich-ban-thuc-te.md` (mưa làm mát vẫn chạy quạt).
+**Q2. Vì sao các luật tắt tự động đều hẹp và thận trọng?**
+Tắt khi sai gây khó chịu hoặc nguy hiểm hơn bật khi sai (đang xem TV bị tắt đèn). Vì vậy mỗi luật tắt có điều kiện rõ và đủ lâu: đèn khi trời đủ sáng liên tục 10 phút (chỉ đèn hệ thống tự bật), đèn ban đêm khi có người ngồi sofa, quạt khi sofa trống 2 phút, đèn ngủ khi người ngồi sofa hoặc hết đêm; thêm tự tắt khi đi vắng (tùy chọn, mặc định **tắt**). Khi mất dữ liệu camera thì giữ nguyên, không suy ra trống. Mọi luật tắt đều qua StartupGrace, chặn 30 phút sau lệnh tay và giới hạn số lần đổi mỗi giờ.
 
 **Q2b. Vì sao ngưỡng tắt đèn (400 lux) cao hơn nhiều so với ngưỡng bật (50 lux)?**
 Cảm biến đo cả ánh sáng của chính bóng đèn. Nếu tắt ở ngưỡng thấp, đèn bật làm lux tăng, đèn tắt, phòng tối, đèn lại bật: nhấp nháy. Khoảng cách giữa hai ngưỡng là vùng đệm; trang Cài đặt không cho đặt ngưỡng tắt thấp hơn hoặc bằng ngưỡng bật.
@@ -439,7 +469,7 @@ Lưới an toàn: quá 6 lần tự động đổi trạng thái trong 1 giờ t
 `StartupGrace` 30 giây: chờ thiết bị báo trạng thái trước, để không bật chồng khi thiết bị vốn đã bật.
 
 **Q12. `Diagnose` để làm gì?**
-Cho biết lý do mỗi thiết bị bật hoặc không (ví dụ `FanTooCool`, `BlockedByManual`, `Cooldown`), không có tác dụng phụ. Dashboard dùng để giải thích với người dùng.
+Cho biết lý do mỗi thiết bị (đèn, quạt, đèn ngủ) bật hoặc không (ví dụ `SofaNotLongEnough`, `NightMode`, `BlockedByManual`, `Cooldown`), không có tác dụng phụ. Dashboard dùng để giải thích với người dùng.
 
 **Q13. Lỗi tranh chấp luồng trong Hub là gì và sửa thế nào?**
 `MessageRouter` bị gọi đồng thời từ luồng nhận MQTT, vòng Tick mỗi giây và các yêu cầu HTTP; `CommandGate` dùng `Dictionary` không an toàn luồng nên có thể hỏng hoặc gửi lệnh trùng. Đã sửa bằng một khóa chung `_flow` bọc `Handle`, `Tick`, `TryPublishManual`, `Feedback`, kèm test chạy song song. Việc gửi MQTT không chờ mạng đồng bộ nên đặt trong khóa được.
@@ -447,20 +477,30 @@ Cho biết lý do mỗi thiết bị bật hoặc không (ví dụ `FanTooCool`,
 **Q14. Vì sao dùng một khóa chung thay vì hàng đợi (Channel)?**
 Tải của một căn nhà rất thấp, khóa chung đơn giản và đủ đúng; hàng đợi buộc đổi HTTP sang bất đồng bộ và chờ kết quả, nhiều mã hơn mà lợi ích không đáng kể.
 
-**Q15. R15 (nhiệt dao động quanh 28 °C) kiểm gì?**
-Nhiệt độ lên xuống quanh ngưỡng không được làm quạt bật tắt liên tục. Kết quả: quạt bật tối đa 1 lần, không tắt, nhờ cooldown và MinHold.
+**Q15. Luật quạt cũ dùng nhiệt độ 28 °C, giờ sao rồi?**
+Đã bỏ: luật quạt hiện không xét nhiệt độ (`HotTempC`) và không xét tư thế (`SofaLyingMin`). Lý do: giảm phụ thuộc vào thứ khó đo (tư thế chưa kiểm chứng trên video thật), luật đơn giản hơn, dễ giải thích với người dùng ("ngồi ghế thì bật"). Nhiệt độ vẫn được đo và hiển thị. Kịch bản mô phỏng R15 (nhiệt dao động quanh 28 °C) vì thế không còn thử đúng việc đó. **[CẦN KIỂM LẠI]** các kịch bản `sim` và test e2e còn nhắc "nằm sofa nóng".
 
-**Q16. Quạt bật khi nằm sofa nhưng người chỉ chợp mắt vài giây thì sao?**
-Phải nằm liên tục tối thiểu 5 giây (`SofaLyingMin`); và tư thế đã được bỏ phiếu số đông để lọc nhiễu. Ngưỡng 5 giây là giá trị tạm.
+**Q16. Vì sao quạt tắt sau 2 phút sofa trống mà không tắt ngay (off-delay)?**
+Người đứng dậy lấy nước hoặc đi vệ sinh một lát rồi quay lại; nếu tắt ngay thì quạt bật tắt liên tục, hại rơ-le và gây khó chịu. Chờ `FanOffAfter` (2 phút) giữ quạt chạy qua những lần rời ghế ngắn. Tương tự phía bật: phải ngồi liên tục `SofaFor` (30 giây) mới bật, nên người chỉ đi ngang qua sofa không làm quạt bật. Hai giá trị này sửa được ở tab Tự động hóa (giây và phút); nếu lỡ nhấp nháy vẫn còn MinHold, CommandGate và giới hạn 6 lần/giờ chặn.
 
-**Q17. Ngưỡng 28 °C và 50 lux lấy ở đâu?**
-Là giá trị tạm, phải chỉnh theo dữ liệu thật (sửa ở tab Tự động hóa, không cần sửa mã); luật thích nghi ở Phần 7 học ngưỡng từ lần bật tay của người dùng. **[CHƯA CHẠY THẬT]**
+**Q17. Ngưỡng 50 lux, 30 giây và 2 phút lấy ở đâu?**
+Là giá trị tạm, phải chỉnh theo dữ liệu thật (sửa ở tab Tự động hóa, không cần sửa mã). Bản học thói quen ở Phần 7 hiện không còn nối vào luật quạt. **[CHƯA CHẠY THẬT]**
+
+**Q18. Chế độ đêm tính theo giờ nào, vì sao phải đặt `TZ` trong Docker?**
+Theo giờ địa phương của máy chạy Hub (`TimeProvider.GetLocalNow()`), vì "đêm" là khái niệm của người dùng chứ không phải của UTC. Mặc định 22h–6h (khung qua nửa đêm vẫn đúng; đặt giờ bắt đầu bằng giờ kết thúc thì tắt chế độ đêm). Container Docker mặc định chạy giờ UTC nên `docker-compose.yml` đặt `TZ: Asia/Ho_Chi_Minh`, nếu không luật đêm sẽ lệch 7 giờ. Các mốc thời gian trong tin MQTT vẫn là UTC (`ts`); chỉ khung đêm dùng giờ địa phương.
+
+**Q19. Vì sao relay kênh 2 được đặt id `fan` (quạt phòng khách) thay vì một id mới?**
+Để Hub dùng lại nguyên cơ chế sẵn có cho `fan`: CommandGate chống dồn lệnh, ưu tiên lệnh tay, gửi lại có lịch và ghi nhật ký; ESP32 chỉ cần nghe `home/device/fan/set` và báo `state`, Hub không cần biết thiết bị là ổ P100 hay relay. Đèn ngủ (`nightlight`) làm tương tự. `relay1` (quạt hút) tự bật theo ga, `relay4` chỉ bật tay.
+
+**Q20. Đèn ngủ khác đèn chính ở chỗ nào, vì sao tách?**
+Ban đêm đèn chính không bao giờ tự bật; người đi lại (không ngồi sofa) trong phòng tối thì bật đèn ngủ, ngồi sofa hoặc hết đêm thì tắt. Hai thiết bị có luật riêng nhưng dùng chung các lớp bảo vệ.
 
 ### 5.4 Mã liên quan
 `src/SmartHomeAI.Core/Automation/AutomationEngine.cs`, `src/SmartHomeAI.Hub/CommandGate.cs`, `MessageRouter.cs`, `ManualStore.cs`, `tests/SmartHomeAI.Hub.Tests/CommandGateTests.cs`, `DebounceWiringTests.cs`, `tests/e2e/test_safety_invariants.py`, `test_burst.py`.
 
 ### 5.5 Ghi chú chạy thật
-- Thử với ổ P100 thật: độ trễ từ cảm biến đến ổ cắm, rơ-le không đóng ngắt dồn dập.
+- Thử với ổ P100 thật và mô-đun relay thật: độ trễ từ cảm biến đến thiết bị, rơ-le không đóng ngắt dồn dập.
+- Thử chế độ đêm đúng giờ trên máy chạy Hub (kiểm tra `TZ` nếu chạy bằng Docker).
 - Chạy 48 giờ liên tục; thử mất mạng, mất DB không làm treo Hub.
 - Chỉnh các ngưỡng thời gian theo hành vi thật.
 
@@ -513,7 +553,7 @@ Dưới 60 giây: đóng băng bộ đếm, giữ cảnh báo, rồi cộng bù 
 Làm nhãn để tính tỷ lệ cảnh báo đúng và sai, chỉnh các mốc thời gian. Hiện mới lưu; việc dùng để tối ưu chưa làm tự động.
 
 **Q8. Buzzer hoạt động thế nào?**
-Mỗi lần phát cảnh báo Hub gửi `buzzer/set on:true` tới ESP32; khi hủy gửi `on:false`.
+Còi bật khi có cảnh báo rời phòng **hoặc** rò ga. Hub nhớ hai cờ riêng và mỗi lần một cờ đổi thì gửi `buzzer/set` với `on` = (cảnh báo rời phòng hoặc rò ga); vì vậy hủy cảnh báo rời phòng không tắt còi khi ga vẫn cao, và ngược lại. ESP32 cũng tự giữ còi kêu khi tự đo thấy rò ga, kể cả mất Hub.
 
 **Q9. R10 (cả nhà ra cách nhau 10 giây) cho kết quả gì?**
 Vẫn `AwayConfirmed` và có cảnh báo `first`, nghĩa là bằng chứng của người ra sau không bị hủy bởi người ra trước.
@@ -552,7 +592,9 @@ Test đơn vị dùng đồng hồ giả; e2e nén thời gian (FirstAfter 5 gi�
 ## Phần 7. Học thói quen
 
 ### 7.1 Kiến thức nền
-Mục tiêu (NV03, SC12): thay vì dùng ngưỡng cố định (28 °C, 50 lux), **học ngưỡng từ chính hành vi người dùng**. Mỗi lần người dùng **bật tay** quạt hoặc đèn, hệ thống ghi một **quan sát** (thời gian, thiết bị, nhiệt độ, lux, tư thế, vùng). Khi đủ dữ liệu, đề xuất một **luật**: "bật quạt khi nhiệt độ từ X trở lên", "bật đèn khi lux dưới Y".
+**Lưu ý hiện trạng:** luật quạt hiện tại không còn xét nhiệt độ, `AutomationEngine` không còn gọi bộ tư vấn thói quen; phần này mô tả `HabitEngine` như một thành phần riêng đã có test nhưng chưa được dùng để quyết định thiết bị nào.
+
+Mục tiêu (NV03, SC12): thay vì dùng ngưỡng cố định (ví dụ nhiệt độ bật quạt hoặc 50 lux), **học ngưỡng từ chính hành vi người dùng**. Mỗi lần người dùng **bật tay** quạt hoặc đèn, hệ thống ghi một **quan sát** (thời gian, thiết bị, nhiệt độ, lux, tư thế, vùng). Khi đủ dữ liệu, đề xuất một **luật**: "bật quạt khi nhiệt độ từ X trở lên", "bật đèn khi lux dưới Y".
 
 Thuật toán (`HabitEngine`):
 - Chỉ lấy lần **bật tay** (không lấy lệnh tự động) trong 30 ngày gần nhất, tối đa 30 mẫu gần nhất.
@@ -562,7 +604,7 @@ Thuật toán (`HabitEngine`):
 - Luật có ba trạng thái: `Proposed` (đề xuất), `Approved` (đã duyệt), `Disabled` (tắt). **Chỉ luật `Approved` được dùng.** Người dùng có thể duyệt, sửa ngưỡng, tắt từng luật. Luật mới duyệt thay thế luật cũ cùng thiết bị.
 - Luật không thay đổi nếu ngưỡng mới chênh dưới dung sai (0,5 °C hoặc 5 lux) so với luật đã biết hoặc đã bị từ chối (không đề xuất lại thứ người dùng đã từ chối).
 
-Tích hợp: `HabitEngine` cài đặt `IHabitAdvisor`; `AutomationEngine` hỏi `ShouldTurnOnFan` khi nhiệt độ thấp hơn ngưỡng cố định.
+Tích hợp (thiết kế ban đầu): `HabitEngine` cài đặt `IHabitAdvisor` với `ShouldTurnOnFan`. Sau khi luật quạt đổi sang "ngồi ghế", `AutomationEngine` không còn nhận và hỏi bộ tư vấn này nữa; giao diện vẫn còn trong mã để nối lại khi có luật học phù hợp.
 
 ### 7.2 Từng bước làm
 1. Ghi mọi lần bật tay vào `device_command_log` kèm nhiệt độ, lux, tư thế (bước ghi log từ đầu).
@@ -592,7 +634,7 @@ Lệnh tự động phản ánh luật của hệ thống, không phải ý mu�
 Để tránh học sai và để người dùng kiểm soát; luật chưa duyệt không ảnh hưởng thiết bị. Đây là nguyên tắc an toàn và tin cậy.
 
 **Q7. Luật học được đưa vào Automation thế nào?**
-Qua `IHabitAdvisor.ShouldTurnOnFan`: khi người nằm sofa và nhiệt độ từ ngưỡng đã duyệt trở lên thì quạt bật dù thấp hơn 28 °C. Các điều kiện an toàn khác (cooldown, ManualBlock...) vẫn áp dụng.
+Hiện **không** được đưa vào. Thiết kế ban đầu là qua `IHabitAdvisor.ShouldTurnOnFan` (người nằm sofa, nhiệt độ từ ngưỡng đã duyệt thì quạt bật dù thấp hơn ngưỡng cố định), nhưng luật quạt mới chỉ xét người ngồi ở vùng sofa nên `AutomationEngine` đã bỏ bộ tư vấn. Muốn dùng lại phải thiết kế lại điểm nối, và các lớp an toàn (cooldown, ManualBlock...) vẫn phải áp dụng.
 
 **Q8. Phân biệt luật cố định và luật thích nghi bằng số đo nào?**
 `b_threshold.m` đo (chỉ lúc có người ở nhà): số phút luật lệch hành vi người dùng, và số lần bật/tắt sai. **[CHƯA CHẠY THẬT]**: mới thử trên dữ liệu giả; cần vài tuần dữ liệu thật.
@@ -604,10 +646,10 @@ Có cửa sổ 30 ngày và 30 mẫu gần nhất; thói quen đổi (mùa hè s
 Sau khi đủ dữ liệu mới, đề xuất được cập nhật (ngưỡng mới) mà không đè luật đã duyệt cho tới khi người dùng duyệt luật mới.
 
 **Q11. Hiện đã nối vào Hub chưa?**
-Chưa. `HabitEngine` đã có và có test, nhưng chưa nối Hub và Dashboard (không có giao diện duyệt, chưa lưu DB). Nên nói thẳng đây là phần đang dang dở.
+Chưa, và luật quạt hiện tại cũng không gọi đến nó. `HabitEngine` đã có và có test, nhưng chưa nối Hub và Dashboard (không có giao diện duyệt, chưa lưu DB). Nên nói thẳng đây là phần đang dang dở.
 
 **Q12. Có thể học thêm thói quen khác (giờ giấc, đèn tắt)?**
-Hiện chỉ có hai luật: quạt theo nhiệt độ và đèn theo lux (chỉ bật). Học theo giờ hoặc luật tắt là hướng phát triển, chưa làm.
+Mô hình học chỉ có hai loại luật: quạt theo nhiệt độ và đèn theo lux (chỉ bật). Học theo giờ hoặc luật tắt là hướng phát triển, chưa làm.
 
 **Q13. Dữ liệu nhiều tuần thu thế nào?**
 Hub ghi log PostgreSQL liên tục (cảm biến, lệnh, hiện diện); xuất CSV bằng `tools/export_csv.py`. Vì vậy cần bật ghi log sớm.
@@ -723,10 +765,10 @@ Chưa. Chỉ có một khóa API chung; không có tài khoản người dùng, 
 
 ### 9.1 Kiến thức nền
 Có bốn tầng kiểm thử:
-1. **Test đơn vị lõi** (`tests/SmartHomeAI.Tests`, 72 test): Occupancy, Automation, Alert, Habit chạy với **đồng hồ giả**, không cần mạng.
-2. **Test Hub** (`tests/SmartHomeAI.Hub.Tests`, 70 test): bộ định tuyến, `CommandGate`, chống dồn lệnh, bất biến rơ-le, khóa API, kiểm cấu hình Production, tranh chấp luồng.
+1. **Test đơn vị lõi** (`tests/SmartHomeAI.Tests`, 71 test): Occupancy, Automation, Alert, Habit chạy với **đồng hồ giả**, không cần mạng.
+2. **Test Hub** (`tests/SmartHomeAI.Hub.Tests`, 76 test): bộ định tuyến, `CommandGate`, chống dồn lệnh, bất biến rơ-le, khóa API, kiểm cấu hình Production, tranh chấp luồng.
 3. **Mô phỏng và test đầu-cuối** (`sim/`, `tests/e2e`): chạy Hub thật với broker thật, mô phỏng phát tin như ESP32, P100 và camera theo **kịch bản**.
-   - **SC01–SC11**: kịch bản chức năng (vào phòng tối, nằm sofa nóng, đi vắng quên tắt, mất camera...). Khoảng 3 phút.
+   - **SC01–SC11**: kịch bản chức năng (vào phòng tối, ngồi sofa, đi vắng quên tắt, mất camera...). Khoảng 3 phút.
    - **R01–R20**: kịch bản thực tế (trời mưa, mất điện, Hub khởi động lại, trẻ chạy nhảy, ngày dài...). Lần chạy 15/11/2026: 20/20 đạt, 525 giây.
    - **Nhiễu (N)** và **bất biến an toàn**: bắn lệnh dồn dập, kiểm khoảng cách tối thiểu giữa hai lệnh.
 4. **Phân tích MATLAB** trên dữ liệu thực nghiệm (xem Q9–Q15 bên dưới).
@@ -749,10 +791,10 @@ Bốn tầng ở 9.1: đơn vị, Hub, đầu-cuối với mô phỏng, và phâ
 Để chạy kịch bản dài hàng phút hoặc giờ trong mili-giây, lặp lại được, và kiểm các mốc thời gian chính xác (30 giây, 2 phút).
 
 **Q3. Liệt kê SC01–SC12.**
-Xem bảng "Kịch bản phải qua" trong `docs/nhiem-vu.md`; ví dụ SC01 vào phòng tối thì đèn bật, SC02 vào phòng sáng thì giữ nguyên, SC03 nằm sofa nóng thì bật quạt, SC07 đi vắng quên tắt thì cảnh báo, SC12 đổi thói quen thì cập nhật đề xuất.
+Xem bảng "Kịch bản phải qua" trong `docs/nhiem-vu.md`; ví dụ SC01 vào phòng tối thì đèn bật, SC02 vào phòng sáng thì giữ nguyên, SC03 ngồi ghế đủ lâu thì bật quạt phòng khách, rời ghế thì tắt, SC07 đi vắng quên tắt thì cảnh báo, SC12 đổi thói quen thì cập nhật đề xuất.
 
 **Q4. Kết quả kiểm thử hiện tại?**
-72 test lõi và 70 test Hub qua; kịch bản thực tế R01–R20 đạt 20/20 trong lần chạy 15/11/2026; e2e SC01–SC11 có test. Bộ `pytest sim` có một test đỏ khi chạy chung (`test_p100_publishes_state_on_set`), nghi tranh chấp cổng broker 1883 với phiên khác; cần chạy riêng để xác nhận. **Phải nói thẳng điều này nếu bị hỏi.**
+71 test lõi và 76 test Hub qua (chạy lại 28/11/2026 sau khi đổi luật); kịch bản thực tế R01–R20 đạt 20/20 trong lần chạy 15/11/2026; e2e SC01–SC11 có test. Bộ `pytest sim` có một test đỏ khi chạy chung (`test_p100_publishes_state_on_set`), nghi tranh chấp cổng broker 1883 với phiên khác; cần chạy riêng để xác nhận. **Phải nói thẳng điều này nếu bị hỏi.**
 
 **Q5. Mô phỏng khác thực tế ở đâu?**
 Đầu vào do ta viết nên sạch hơn thật: tư thế không nhiễu như camera thật, thời gian bị nén, không có độ trễ mạng và phần cứng. Vì vậy phải kiểm lại bằng video thật và phần cứng thật.
@@ -817,17 +859,17 @@ Chưa. Toàn bộ kiểm chứng bằng mô phỏng và test; chưa có video th
 **Q2. Độ chính xác của hệ thống là bao nhiêu?**
 Chưa có số. Test qua chứng minh logic với đầu vào giả. Độ chính xác nhận diện cần video thật có nhãn; sẽ báo tỷ lệ dương tính giả và âm tính giả.
 
-**Q3. Điều gì xảy ra nếu AI nhận sai tư thế?**
-Quạt có thể bật nhầm hoặc không bật. Tác hại thấp (quạt). Với cảnh báo và tự tắt, sai nghiêm trọng hơn, nên tự tắt mặc định **tắt** và Occupancy không kết luận vắng khi thiếu bằng chứng.
+**Q3. Điều gì xảy ra nếu AI nhận sai tư thế, hoặc sai vùng sofa?**
+Tư thế không còn dùng để quyết định nên sai tư thế không ảnh hưởng thiết bị. Nếu AI đặt sai vùng (người ngồi sofa bị tính ngoài vùng), quạt có thể bật chậm hoặc tắt nhầm sau 2 phút sofa "trống"; tác hại thấp (quạt, đèn ngủ). Với cảnh báo và tự tắt, sai nghiêm trọng hơn, nên tự tắt mặc định **tắt** và Occupancy không kết luận vắng khi thiếu bằng chứng.
 
-**Q4. Nếu hệ thống báo vắng sai khi đang có người nằm sofa?**
+**Q4. Nếu hệ thống báo vắng sai khi đang có người nằm hoặc ngồi trên sofa?**
 Lớp phòng vệ: cần bằng chứng rời nhà (cửa chính) cộng 30 giây xác minh; người nằm vẫn trong hình sẽ `Occupied`. Rủi ro còn lại: khuất khỏi hình ở vùng `other_exit` (đã ghi nhận, chưa đo).
 
 **Q5. Một camera có đủ không?**
 Không đủ để biết người ở phòng khác. Vì vậy hệ thống chỉ kết luận vắng khi đủ chuỗi bằng chứng, và để trạng thái `Unknown` hoặc `OtherArea` khi thiếu. Muốn tốt hơn cần thêm cảm biến hoặc camera.
 
 **Q6. Vì sao không dùng cảm biến PIR rẻ hơn camera?**
-PIR chỉ báo chuyển động, không biết người ngồi hay nằm yên (sẽ "mất" người đang nằm), và không cho tư thế. Camera cho vùng và tư thế, đổi lại phức tạp và nhạy riêng tư. [Có thể nêu: kết hợp PIR là hướng cải thiện.]
+PIR chỉ báo chuyển động, không biết người ngồi hay nằm yên (sẽ "mất" người đang nằm), và không cho vị trí vùng. Camera cho vùng (ghế sofa hay lối đi), đổi lại phức tạp và nhạy riêng tư. [Có thể nêu: kết hợp PIR là hướng cải thiện.]
 
 **Q7. Quyền riêng tư: camera trong nhà có an toàn không?**
 Hình chỉ đi vào máy chủ trong nhà, không lưu hình, không gửi lên đám mây, API Production nghe `127.0.0.1`. Hạn chế: máy chủ hình MJPEG của AI nghe `0.0.0.0` theo mặc định (`StreamServer`), nên cần giới hạn mạng. Cần kiểm lại trước khi triển khai.
@@ -841,20 +883,20 @@ Phương án dự phòng: relay điều khiển qua ESP32. Vì vậy có lớp a
 **Q10. Hệ thống khác gì các sản phẩm thương mại (Google Home, Home Assistant)?**
 Home Assistant cũng có tự động hóa theo hiện diện nhưng thường dựa vào cảm biến sẵn có; đề tài tập trung vào **suy luận từ camera và chuỗi bằng chứng đi vắng**, bảo vệ rơ-le và học thói quen có duyệt. Không nên khẳng định tốt hơn khi chưa đo.
 
-**Q11. Vì sao chọn giá trị 28 °C, 50 lux, 30 giây, 2 phút?**
+**Q11. Vì sao chọn giá trị 50 lux, 30 giây (ngồi ghế), 2 phút (ghế trống), đêm 22h–6h?**
 Là giá trị tạm, từ kinh nghiệm thông thường; đã ghi rõ phải chỉnh theo dữ liệu thật và nêu lý do trong luận văn. Luật thích nghi (Phần 7) là cách thay ngưỡng cố định bằng thói quen.
 
 **Q12. Nếu có nhiều người dùng với thói quen khác nhau?**
 Hiện chưa phân biệt người. Tracker chỉ gán số hiệu theo khung; luật học là chung cho cả nhà. Phân biệt người là giới hạn và hướng phát triển.
 
 **Q13. Hệ thống có thể gây nguy hiểm không (cháy, hỏng thiết bị)?**
-Rủi ro chính là bật tắt rơ-le dồn dập; đã có nhiều lớp (Phần 5). Quạt bật khi không có người chỉ xảy ra khi Occupancy sai; tự tắt khi vắng mặc định tắt. Chưa thử độ bền rơ-le thật.
+Rủi ro chính là bật tắt rơ-le dồn dập; đã có nhiều lớp (Phần 5). Quạt bật khi không có người chỉ xảy ra khi Occupancy sai; tự tắt khi vắng mặc định tắt. Với rò ga: quạt hút thường có thể phát tia lửa, nên bản thật phải dùng quạt chống nổ hoặc van ga (Phần 2 Q23); còi và quạt hút vẫn chạy khi mất Hub nhờ ESP32 tự xử lý, nhưng khi mất cả ESP32 thì không có báo động nào. Chưa thử độ bền rơ-le thật và chưa hiệu chuẩn MQ-2.
 
 **Q14. Bạn làm gì nếu mất mạng nội bộ hoặc Wi-Fi?**
 Thiết bị mất kết nối thì LWT báo offline; Hub coi là mất dữ liệu và không suy ra gì; không gửi lệnh được (bị bỏ với cảnh báo). Khi về lại, thiết bị đồng bộ trạng thái và Hub không coi đó là lệnh tay (cửa sổ đồng bộ 5 giây).
 
 **Q15. Điểm yếu lớn nhất của đề tài?**
-Độ chính xác nhận diện nằm sofa và nhà vắng chưa đo trên dữ liệu thật; mọi kết luận về độ chính xác phụ thuộc video thật. Đó là rủi ro lớn nhất và là việc ưu tiên tiếp theo.
+Độ chính xác nhận diện người ở vùng sofa và nhà vắng chưa đo trên dữ liệu thật; mọi kết luận về độ chính xác phụ thuộc video thật. Đó là rủi ro lớn nhất và là việc ưu tiên tiếp theo.
 
 **Q16. Nếu làm lại, bạn sẽ đổi gì?**
 Quay video thật từ sớm để đo AI trước khi hoàn thiện các tầng trên; thêm cảm biến phụ cho phòng khác; ghi log từ đầu để có nhiều tuần dữ liệu; đưa Habit vào Hub sớm.

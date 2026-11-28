@@ -24,10 +24,10 @@ cp config/zones.example.json config/zones.json   # vẽ lại đa giác theo gó
 Xem tin: `mosquitto_sub -t 'home/ai/#' -v`.
 
 ## Luồng hình cho Dashboard
-Cùng tiến trình mở HTTP ở `--stream-port` (mặc định 8090, `0` = tắt): `GET /stream.mjpg` (multipart/x-mixed-replace, ~8 fps), `GET /snapshot.jpg`, kèm `Access-Control-Allow-Origin: *`; nhúng bằng `<img src="http://host:8090/stream.mjpg">`. Khung có vùng (tô nhạt), hộp, xương COCO-17, `#track_id posture conf [zone]` (chữ ASCII). Chưa có khung hoặc camera mất >5 s thì trả ảnh "Dang cho camera". Server nghe 0.0.0.0, không xác thực: chỉ dùng trong LAN.
+Cùng tiến trình mở HTTP ở `--stream-port` (mặc định 8090, `0` = tắt): `GET /stream.mjpg` (multipart/x-mixed-replace, ~8 fps), `GET /snapshot.jpg`, kèm `Access-Control-Allow-Origin: *`; nhúng bằng `<img src="http://host:8090/stream.mjpg">`. Khung có vùng (tô nhạt), hộp, `#track_id conf [zone]` (chữ ASCII, không còn tư thế), xương COCO-17 chỉ khi bật (mặc định ẩn). Chưa có khung hoặc camera mất >5 s thì trả ảnh "Dang cho camera". Server nghe 0.0.0.0, không xác thực: chỉ dùng trong LAN.
 
 ### API cấu hình (cùng cổng, CORS GET/POST/PUT/OPTIONS, thân tối đa 64 KB)
-- `GET /config` -> `{"skeleton":true,"boxes":true,"zones":true,"labels":true,"sofa_lying":false}`; `POST /config` nhận một phần các khóa đó (bool; khóa lạ/sai kiểu = 400), đổi lớp phủ stream + snapshot ngay, trả config mới. `--no-skeleton` đặt mặc định ban đầu. `sofa_lying` (mặc định theo `--sofa-lying`): cam soi từ trên cao, người đứng yên có tâm hộp trong vùng sofa thì coi là `lying`.
+- `GET /config` -> `{"skeleton":false,"boxes":true,"zones":true,"labels":true,"sofa_lying":false}`; `POST /config` nhận một phần các khóa đó (bool; khóa lạ/sai kiểu = 400), đổi lớp phủ stream + snapshot ngay, trả config mới. `--skeleton` đặt mặc định ban đầu là vẽ xương (không có cờ thì ẩn). `sofa_lying` (mặc định theo `--sofa-lying`): cam soi từ trên cao, người đứng yên có tâm hộp trong vùng sofa thì coi là `lying`.
 - `GET /frame.jpg`: khung mới nhất KHÔNG lớp phủ (nền cho trình vẽ vùng; ảnh chờ nếu chưa có khung), `Cache-Control: no-store`.
 - `GET /zones` -> `{"zones": {...}}` (định dạng như `zones.example.json`); `PUT /zones` cùng định dạng: chỉ tên `livingroom, sofa, door, other_exit`, bắt buộc `livingroom`, mỗi vùng 3..20 điểm `[x,y]` trong 0..1; sai = 400 kèm `error`, không đổi gì. Hợp lệ thì dùng ngay từ khung kế (giữ tracker) và ghi nguyên tử `zones.json` cạnh tệp `--zones` (hoặc `config/zones.json`). `livingroom` luôn được xếp cuối (ưu tiên thấp nhất); các vùng khác giữ thứ tự gửi. `GET /zones/default` -> vùng ví dụ.
 
@@ -36,7 +36,7 @@ Cùng tiến trình mở HTTP ở `--stream-port` (mặc định 8090, `0` = t�
 
 ## Quyết định và giới hạn
 - Detector mặc định vẫn là HOG của OpenCV (không thêm phụ thuộc nặng; ultralytics kéo torch cỡ GB). Kém YOLO, nhất là người nằm. Cắm detector khác qua giao diện `Detector.detect(frame) -> [Detection]` (hộp chuẩn hóa, keypoints COCO-17 tùy chọn).
-- Posture là quy tắc hình học (keypoints nếu có: thân nằm ngang hoặc đầu-vai-hông cùng độ cao = lying, hông ngang gối = sitting, còn lại standing; thiếu khớp thì dùng tỉ lệ hộp; moving theo tốc độ tâm), ngưỡng đoán trong `posture.py`: BASELINE, phải đo bằng video thật.
+- Posture vẫn được tính và publish trong `state`, nhưng Hub và Dashboard không dùng để quyết định hay hiển thị (luật quạt chỉ xét vùng ghế). Posture là quy tắc hình học (keypoints nếu có: thân nằm ngang hoặc đầu-vai-hông cùng độ cao = lying, hông ngang gối = sitting, còn lại standing; thiếu khớp thì dùng tỉ lệ hộp; moving theo tốc độ tâm), ngưỡng đoán trong `posture.py`: BASELINE, phải đo bằng video thật.
 - Vùng: đa giác chuẩn hóa 0-1, thứ tự trong file là ưu tiên; điểm xét theo tư thế: lying/sitting dùng tâm hộp, còn lại dùng chân người (giữa cạnh dưới hộp), dự phòng tâm hộp.
 - Chống nhiễu: tư thế bỏ phiếu số đông `--posture-window` khung (mặc định 8 ≈ 2 s ở 4 fps); track mới phát `unknown` cho tới khi đủ 4 khung; hòa phiếu giữ tư thế đang phát (chưa có thì `unknown`). Track mất tạm (≤ 8 khung ≈ 2 s) vẫn nằm trong `persons` với tư thế/vùng cuối, hết hạn mới biến mất.
 - Transition phát khi vùng mới ổn định `--zone-stable` khung (mặc định 6 ≈ 1,5 s); `direction` suy từ cặp vùng (phòng -> door/other_exit = out, ngược lại = in).
