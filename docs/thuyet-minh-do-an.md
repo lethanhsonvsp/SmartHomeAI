@@ -78,6 +78,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 - Lời cảm ơn
 - Tóm tắt đồ án
 - Danh mục từ viết tắt
+- Danh mục thuật ngữ
 - Danh mục bảng
 - Danh mục hình
 - Mở đầu
@@ -93,20 +94,107 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 
 | Từ viết tắt | Tiếng Anh | Ý nghĩa |
 |---|---|---|
+| AC | Alternating Current | Dòng điện xoay chiều (điện lưới 220 V) |
+| ADC | Analog-to-Digital Converter | Bộ chuyển tín hiệu tương tự sang số; trên ESP32 có độ phân giải 12 bit (0 đến 4095) |
 | AI | Artificial Intelligence | Trí tuệ nhân tạo |
+| AO | Analog Output | Chân ra tương tự của mô-đun MQ-2 |
 | API | Application Programming Interface | Giao diện lập trình ứng dụng |
-| CSDL | | Cơ sở dữ liệu |
+| COCO | Common Objects in Context | Bộ dữ liệu ảnh; quy ước 17 khớp xương người dùng trong đồ án |
+| COM | Common | Chân chung của tiếp điểm rơ-le |
+| CPU | Central Processing Unit | Bộ xử lý trung tâm của máy tính |
+| CRC | Cyclic Redundancy Check | Mã kiểm tra lỗi dữ liệu (SHT30 gửi kèm mỗi số đo) |
+| CSDL |  | Cơ sở dữ liệu |
+| DC | Direct Current | Dòng điện một chiều |
+| DO | Digital Output | Chân ra số của mô-đun MQ-2 (không dùng) |
+| GND | Ground | Mát, điểm 0 V của mạch |
 | GPIO | General Purpose Input/Output | Chân vào/ra đa dụng |
-| I2C | Inter-Integrated Circuit | Chuẩn giao tiếp nối tiếp hai dây |
+| GVHD |  | Giảng viên hướng dẫn |
+| HOG | Histogram of Oriented Gradients | Đặc trưng biểu đồ hướng gradient, dùng phát hiện người kiểu truyền thống |
+| HTTP | Hypertext Transfer Protocol | Giao thức truyền dữ liệu web, dùng giữa Dashboard và Hub |
+| I2C | Inter-Integrated Circuit | Chuẩn giao tiếp nối tiếp hai dây (SDA, SCL) |
+| IN | Input | Chân điều khiển của mỗi kênh rơ-le (IN1 đến IN4) |
 | IoT | Internet of Things | Internet vạn vật |
+| IoU | Intersection over Union | Tỉ số diện tích giao trên diện tích hợp của hai hộp bao |
+| IP | Internet Protocol | Giao thức mạng; camera IP là camera truyền hình qua mạng |
+| JD-VCC |  | Chân nguồn cấp cho cuộn hút của mô-đun rơ-le |
 | JSON | JavaScript Object Notation | Định dạng trao đổi dữ liệu |
 | k-NN | k-Nearest Neighbors | k láng giềng gần nhất |
+| KLAP |  | Giao thức có mã hóa mà ổ cắm Tapo dùng để nhận lệnh |
 | LAN | Local Area Network | Mạng cục bộ |
-| LWT | Last Will and Testament | Tin "di chúc" của MQTT |
+| LED | Light-Emitting Diode | Điốt phát quang |
+| LPG | Liquefied Petroleum Gas | Khí dầu mỏ hóa lỏng (ga dùng trong bếp) |
+| LTS | Long-Term Support | Phiên bản phần mềm được hỗ trợ dài hạn |
+| LWT | Last Will and Testament | Tin "di chúc" của MQTT, broker tự phát khi thiết bị mất kết nối |
 | MQTT | Message Queuing Telemetry Transport | Giao thức nhắn tin cho IoT |
+| MSSV |  | Mã số sinh viên |
+| NC | Normally Closed | Tiếp điểm thường đóng |
 | NMS | Non-Maximum Suppression | Loại bỏ hộp trùng |
+| NO | Normally Open | Tiếp điểm thường hở của rơ-le |
+| NTP | Network Time Protocol | Giao thức lấy giờ chuẩn qua mạng |
 | ONNX | Open Neural Network Exchange | Định dạng mô hình mạng nơ-ron |
+| PIR | Passive Infrared | Cảm biến chuyển động hồng ngoại thụ động |
+| PNP |  | Loại transistor lưỡng cực dẫn khi cực gốc thấp hơn cực phát |
+| ppm | parts per million | Phần triệu, đơn vị nồng độ khí |
+| PWM | Pulse Width Modulation | Điều chế độ rộng xung; dùng phát tiếng cho còi thụ động |
+| QoS | Quality of Service | Mức bảo đảm chuyển tin của MQTT (0, 1, 2) |
+| RAM | Random Access Memory | Bộ nhớ truy cập ngẫu nhiên |
+| RH | Relative Humidity | Độ ẩm tương đối (%RH) |
 | RTSP | Real Time Streaming Protocol | Giao thức truyền hình ảnh thời gian thực |
+| SCL | Serial Clock | Dây xung nhịp của bus I2C |
+| SDA | Serial Data | Dây dữ liệu của bus I2C |
+| SDK | Software Development Kit | Bộ công cụ phát triển phần mềm |
+| SHA-256 | Secure Hash Algorithm 256-bit | Hàm băm dùng kiểm tra tệp mô hình tải về |
+| SPI | Serial Peripheral Interface | Chuẩn giao tiếp nối tiếp bốn dây |
+| STT |  | Số thứ tự |
+| SVM | Support Vector Machine | Máy vectơ hỗ trợ, bộ phân loại dùng cùng HOG |
+| TPAP |  | Giao thức đăng nhập mới của Tapo, thư viện chưa hỗ trợ |
+| UART | Universal Asynchronous Receiver-Transmitter | Giao tiếp nối tiếp không đồng bộ |
+| USB | Universal Serial Bus | Cổng nối tiếp đa năng, dùng nạp firmware cho ESP32 |
+| UTC | Coordinated Universal Time | Giờ quốc tế; mọi thời gian ts trong tin MQTT theo UTC |
+| VCC |  | Chân cấp nguồn dương của mô-đun |
+| VIN | Voltage Input | Chân nhận nguồn 5 V của bo ESP32 |
+
+## DANH MỤC THUẬT NGỮ
+
+| Thuật ngữ | Tiếng Anh | Ý nghĩa trong đồ án |
+|---|---|---|
+| Broker | Broker | Máy chủ trung gian của MQTT, nhận tin từ bên gửi và chuyển cho các bên đã đăng ký |
+| Bộ đếm thời gian | Timer | Biến lưu một điều kiện đã đúng liên tục bao lâu, ví dụ sofa đã trống bao nhiêu giây |
+| Chế độ Auto / Manual | Auto / Manual mode | Auto: Hub tự điều khiển thiết bị; Manual: chỉ người dùng bật tắt |
+| Chế độ đêm | Night mode | Khung giờ (mặc định 22 giờ đến 6 giờ) đèn chính không tự bật, dùng đèn ngủ thay |
+| Chống dội | Debounce | Chỉ nhận trạng thái công tắc khi đã ổn định một khoảng (50 ms) để bỏ rung tiếp điểm |
+| Chủ đề | Topic | Tên kênh của tin MQTT, ví dụ home/sensor/esp1/env |
+| Cuộn hút | Relay coil | Cuộn dây trong rơ-le, có điện thì hút tiếp điểm đóng lại |
+| Còi thụ động | Passive buzzer | Còi không tự dao động, phải cấp xung PWM mới kêu |
+| Docker | Docker | Công cụ đóng gói và chạy phần mềm trong container, giúp cài hệ thống trên máy mới nhanh |
+| Firmware | Firmware | Chương trình nạp vào vi điều khiển ESP32 |
+| Hub | Hub | Bộ xử lý trung tâm của hệ thống (C#), ra mọi quyết định điều khiển |
+| Hộp bao | Bounding box | Hình chữ nhật bao quanh một người trong ảnh |
+| Jumper | Jumper | Miếng nối tắt hai chân trên mô-đun; tháo ra để tách nguồn |
+| Khớp xương | Keypoint | Điểm đặc trưng trên cơ thể (vai, hông, gối...), mô hình trả 17 khớp mỗi người |
+| Kiểm thử đơn vị | Unit test | Chương trình tự động kiểm tra từng hàm, từng luật riêng lẻ |
+| Kích mức thấp | Active-low | Thiết bị hoạt động khi chân điều khiển ở mức 0 V |
+| Kịch bản | Scenario | Chuỗi sự kiện mô phỏng tình huống thực tế để kiểm tra cả hệ thống |
+| Luồng hình | Video stream | Dãy khung hình camera gửi liên tục qua RTSP |
+| Lưu đồ | Flowchart | Hình mô tả thuật toán bằng các khối và mũi tên |
+| Lớp bảo vệ | Guard | Các giới hạn chặn lệnh tự động dồn dập (Bảng 2.6) |
+| Máy trạng thái hữu hạn | Finite State Machine | Mô hình hệ thống chỉ ở một trong số ít trạng thái và chuyển theo điều kiện |
+| Mô phỏng | Simulation | Chương trình giả lập camera, ESP32, ổ cắm để thử hệ thống khi chưa có phần cứng |
+| Mạch hạ áp | Buck converter | Mạch đổi điện áp một chiều cao xuống thấp (LM2596) |
+| Ngưỡng | Threshold | Giá trị giới hạn để quyết định, ví dụ 50 lux, 1800 mức ADC |
+| Nhật ký quyết định | Decision log | Bản ghi mỗi quyết định của Hub kèm lý do |
+| Optocoupler | Optocoupler | Linh kiện ghép quang, truyền tín hiệu qua ánh sáng để cách ly hai mạch |
+| Publish / Subscribe | Publish / Subscribe | Gửi tin lên một chủ đề / đăng ký nhận tin của một chủ đề |
+| Retained | Retained message | Tin MQTT được broker lưu lại và gửi ngay cho bên mới đăng ký |
+| Rơ-le | Relay | Công tắc điện cơ, dùng tín hiệu nhỏ để đóng cắt tải |
+| Sợi đốt | Heater | Dây nung bên trong MQ-2, làm nóng lớp cảm biến |
+| Theo dõi đối tượng | Tracking | Giữ cùng một số hiệu cho một người qua các khung hình |
+| Tiếp điểm | Contact | Phần đóng/mở mạch của rơ-le (COM, NO, NC) |
+| Đa giác vùng | Zone polygon | Vùng do người dùng vẽ trên ảnh camera: livingroom, sofa, door, other_exit |
+| Điện trở kéo lên | Pull-up resistor | Điện trở nối chân tín hiệu lên nguồn để chân có mức cao khi không có tác động |
+| Độ tin cậy | Confidence | Số từ 0 đến 1 mô hình AI gán cho mỗi kết quả, càng lớn càng chắc chắn |
+| Độ trễ (ngưỡng) | Hysteresis | Dùng hai ngưỡng khác nhau cho bật và tắt để không bật tắt liên tục quanh một ngưỡng |
+| Ước lượng tư thế | Pose estimation | Bài toán tìm vị trí các khớp xương người trong ảnh |
 
 ## DANH MỤC BẢNG
 
