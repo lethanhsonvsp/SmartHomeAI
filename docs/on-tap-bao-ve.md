@@ -180,8 +180,8 @@ Với cấu hình dev (ẩn danh), được. Với `mosquitto.secure.conf` thì 
 **Q16. Làm sao kiểm tra các tin đúng định dạng khi ESP32 thật gửi lên?**
 Xem bằng `mosquitto_sub`, đối chiếu schema; sim và test pytest kiểm schema (`sim/tests`). Với phần cứng thật, chạy kịch bản thật rồi đối chiếu và cập nhật sim bằng dữ liệu đã ghi.
 
-**Q17. Vì sao đo ga bằng MQ-2, và tại sao AO phải qua cầu chia áp 10k/20k trước khi vào GPIO34?**
-MQ-2 là cảm biến khí loại điện trở hóa học (có sợi đốt, xem `docs/kien-thuc-nen-tang.md` Mục 5), rẻ, nhạy với LPG và khói. Mô-đun cấp nguồn 5 V nên chân AO có thể ra tới 5 V, trong khi chân ESP32 chỉ chịu 3,3 V; nối thẳng có thể làm hỏng chân. Cầu chia áp AO → 10k → GPIO34 → 20k → GND giữ lại 2/3 điện áp, tối đa khoảng 3,3 V. Chân DO (đầu ra số so sánh) bỏ trống vì ngưỡng được đặt bằng phần mềm. **[CHƯA CHẠY THẬT]**: chưa đo trên mạch thật.
+**Q17. Vì sao đo ga bằng MQ-2, và tại sao AO nối thẳng GPIO34 được?**
+MQ-2 là cảm biến khí loại điện trở hóa học (có sợi đốt, xem `docs/kien-thuc-nen-tang.md` Mục 5), rẻ, nhạy với LPG và khói. Mô-đun được cấp nguồn 3,3 V từ chân 3V3 của ESP32 nên chân AO không vượt 3,3 V, đúng mức chân ESP32 chịu được, không cần cầu chia áp. Nếu cấp 5 V thì AO có thể ra tới 5 V và phải thêm cầu chia áp. Chân DO (đầu ra số so sánh) bỏ trống vì ngưỡng được đặt bằng phần mềm. **[CHƯA CHẠY THẬT]**: chưa đo trên mạch thật.
 
 **Q18. Vì sao chọn GPIO34 mà không phải chân bất kỳ?**
 GPIO34 thuộc bộ ADC1. ESP32 có hai bộ ADC; ADC2 bị Wi-Fi chiếm dụng nên không đọc được khi đang bật Wi-Fi, còn ADC1 vẫn dùng bình thường. GPIO34 chỉ làm đầu vào nên hợp với việc đọc cảm biến. Firmware đặt suy hao `ADC_11db` để đo được dải điện áp tới khoảng 3,1 V.
@@ -202,7 +202,7 @@ Số đo ADC dao động quanh một mức. Nếu bật và tắt cùng một ng
 Không hoàn toàn: quạt thường có chổi than hoặc rơ-le đóng ngắt có thể phát tia lửa, và nếu nồng độ ga đã trong ngưỡng cháy nổ thì có nguy cơ nổ. Đề tài làm mô hình thử nghiệm; lắp thật phải dùng quạt chống nổ hoặc van ga tự đóng, không dựa vào quạt thường.
 
 **Q24. Vì sao relay kích mức thấp (active LOW), và vì sao phải đặt mức chân trước khi `pinMode(OUTPUT)`?**
-Mô-đun relay phổ biến đóng khi chân IN kéo xuống LOW (`RELAY_ON = LOW`). Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp LOW ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32; tải 220 V đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
+Mô-đun relay phổ biến đóng khi chân IN kéo xuống LOW (`RELAY_ON = LOW`). Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp LOW ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32; tải (quạt, đèn DC 12 V của mô hình nhà) đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
 
 ### 2.4 Mã liên quan
 `infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`, `firmware/esp32/src/main.cpp`.

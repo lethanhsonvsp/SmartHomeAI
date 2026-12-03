@@ -128,9 +128,15 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 
 ## DANH MỤC HÌNH
 
-- Hình 2.1. Sơ đồ khối tổng quát của hệ thống
-- Hình 2.2. Chuỗi xử lý của khối AI
-- Hình 2.3. Sơ đồ chuyển trạng thái hiện diện
+- Hình 2.1. Mô hình hóa bài toán điều khiển
+- Hình 2.2. Sơ đồ khối tổng quát của hệ thống
+- Hình 2.3. Sơ đồ kết nối phần cứng
+- Hình 2.4. Lưu đồ thuật toán của khối AI
+- Hình 2.5. Sơ đồ chuyển trạng thái hiện diện
+- Hình 2.6. Lưu đồ xử lý chung của Hub
+- Hình 2.7. Lưu đồ luật điều khiển đèn chính
+- Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ
+- Hình 2.9. Lưu đồ cảnh báo đi vắng và cảnh báo rò ga
 - Hình 3.1. Lưu đồ thuật toán firmware ESP32
 - Hình 3.2. Giao diện trang chính
 - Hình 3.3. Giao diện trang cài đặt
@@ -182,7 +188,7 @@ Cụ thể:
 Phạm vi nghiên cứu:
 
 - Hệ thống áp dụng cho một phòng với một camera.
-- Thiết bị được điều khiển là thiết bị bật/tắt: đèn qua ổ cắm, quạt và đèn ngủ qua mô-đun rơ-le 4 kênh.
+- Thiết bị được điều khiển là thiết bị bật/tắt: đèn qua ổ cắm, quạt và đèn ngủ (quạt, đèn DC 12 V trong mô hình nhà) qua mô-đun rơ-le 4 kênh.
 - Hệ thống không nhận dạng danh tính của từng người.
 - Phần học thói quen của người dùng mới dừng ở mức thuật toán, chưa được tích hợp vào Hub; luật bật quạt hiện
   tại không còn dùng đến thói quen.
@@ -340,24 +346,28 @@ MC-38 là công tắc từ, gồm một công tắc lưỡi gà và một nam ch
 tắc (cửa đóng) thì hai tiếp điểm chạm vào nhau, mạch kín. Khi nam châm rời xa (cửa mở) thì mạch hở. Cảm biến
 chỉ cần nối vào một chân GPIO có điện trở kéo lên.
 
-### 1.3.5. Còi Buzzer 5V
+### 1.3.5. Mô-đun còi buzzer MH-FMD
 
-Đồ án sử dụng còi loại chủ động, chỉ cần cấp điện áp 5 V là còi kêu. Do dòng tiêu thụ của còi lớn hơn dòng mà
-chân GPIO của ESP32 cấp được nên còi được điều khiển thông qua một transistor NPN.
+Đồ án sử dụng mô-đun còi MH-FMD (điện áp 3,3 đến 5 V). Còi trên mô-đun là loại thụ động nên cần cấp xung PWM
+(khoảng 2,7 kHz) thì mới kêu; giữ mức điện áp cố định chỉ nghe một tiếng "tách". Mô-đun có sẵn transistor PNP
+đóng cắt và kích ở mức thấp, nên chân I/O nối thẳng vào GPIO của ESP32, không cần thêm linh kiện bên ngoài. Mô-đun
+được cấp nguồn 3,3 V: nếu cấp 5 V thì mức cao 3,3 V của GPIO không đủ để khóa transistor PNP và còi kêu liên tục.
 
 ### 1.3.6. Cảm biến khí ga MQ-2
 
 MQ-2 là cảm biến khí dạng bán dẫn oxit kim loại, nhạy với khí ga (LPG), khói và một số khí cháy khác. Cảm biến
-có một sợi đốt cần cấp nguồn 5 V (dòng khoảng 150 mA) và cần khoảng vài chục giây để nóng lên; trong thời gian
-này số đo cao giả. Chân AO cho điện áp tăng theo nồng độ khí. Do chân AO có thể ra tới 5 V trong khi chân GPIO của ESP32 chỉ chịu được
-3,3 V nên AO được nối qua bộ chia áp 10 kΩ / 20 kΩ. Chân đọc là GPIO34 thuộc bộ ADC1 (bộ ADC2 không dùng được
+có một sợi đốt (dòng khoảng 150 mA) và cần khoảng vài chục giây để nóng lên; trong thời gian
+này số đo cao giả. Chân AO cho điện áp tăng theo nồng độ khí. Đồ án cấp nguồn 3,3 V cho MQ-2 từ chân 3V3 của ESP32
+nên chân AO không vượt quá 3,3 V và được nối thẳng vào GPIO, không cần bộ chia áp. Chân đọc là GPIO34 thuộc bộ ADC1 (bộ ADC2 không dùng được
 khi bật Wi-Fi). Đồ án chỉ dùng giá trị ADC thô từ 0 đến 4095 để so với ngưỡng, chưa hiệu chuẩn ra ppm.
 
 ### 1.3.7. Mô-đun rơ-le 4 kênh
 
 Mô-đun rơ-le 4 kênh cho phép ESP32 đóng cắt 4 tải điện qua các chân IN1 đến IN4. Loại mô-đun phổ biến kích
-hoạt ở mức thấp (chân IN ở mức thấp thì rơ-le đóng) và được cấp nguồn 5 V. Nên cấp nguồn 5 V riêng cho cuộn
-rơ-le (chân JD-VCC) để tránh làm sụt áp của ESP32 khi rơ-le đóng.
+hoạt ở mức thấp (chân IN ở mức thấp thì rơ-le đóng), cuộn rơ-le dùng 5 V. Mô-đun có jumper nối chân VCC (nguồn
+cho đầu vào optocoupler) với chân JD-VCC (nguồn cho cuộn rơ-le). Đồ án bỏ jumper này, cấp VCC bằng 3,3 V để mức cao
+3,3 V của GPIO tắt hẳn được optocoupler, và cấp JD-VCC bằng 5 V cho cuộn rơ-le. Nếu để jumper và cấp VCC 5 V thì
+mức cao 3,3 V vẫn còn chênh khoảng 1,7 V so với VCC, optocoupler có thể vẫn dẫn và rơ-le không nhả.
 
 ## 1.4. Camera IP và giao thức RTSP
 
@@ -460,23 +470,125 @@ Chương này trình bày yêu cầu của hệ thống, sơ đồ khối tổng
 - Hệ thống chạy được trên máy tính không có card đồ họa rời.
 - Việc cài đặt hệ thống trên máy tính mới phải đơn giản.
 
+### 2.1.3. Mô hình hóa bài toán
+
+Bài toán được mô hình hóa như một hệ điều khiển rời rạc theo thời gian (Hình 2.1). Tại mỗi thời điểm t (khi có
+tin mới hoặc theo nhịp 1 giây), hệ thống nhận vector đầu vào x(t), cập nhật trạng thái hiện diện S(t) rồi tính
+vector điều khiển u(t).
+
+![Hình 2.1. Mô hình hóa bài toán điều khiển](hinh/hinh-mo-hinh-bai-toan.png)
+
+**Hình 2.1. Mô hình hóa bài toán điều khiển**
+
+*Hình thể hiện gì.* Hình 2.1 tóm tắt toàn bộ bài toán dưới dạng một hệ điều khiển: những gì hệ thống biết (đầu
+vào), những gì hệ thống suy ra (trạng thái hiện diện) và những gì hệ thống làm (đầu ra). Hình không gắn với một
+linh kiện hay phần mềm cụ thể nào mà mô tả bài toán ở mức tổng quát.
+
+*Hoạt động thế nào.* Dữ liệu đi theo chiều mũi tên. Dữ liệu người và cửa vào khối ước lượng trạng thái để trả lời
+câu hỏi "trong nhà đang thế nào": có người trong phòng, người ở khu khác, đang ra khỏi nhà, đã đi vắng, hay không đủ
+dữ liệu để biết. Kết quả S(t) cùng với ánh sáng, ga và trạng thái thiết bị đi vào khối luật điều khiển; khối này
+tính ra lệnh cho từng thiết bị rồi chuyển sang khối đầu ra.
+
+*Tại sao thiết kế như vậy.* Bài toán được tách làm hai bước (ước lượng trạng thái rồi mới điều khiển) vì kết luận
+"nhà vắng" không thể rút ra từ một khung hình: cần kết hợp camera, cảm biến cửa và thời gian chờ. Khi đã có S(t)
+đáng tin, mỗi luật điều khiển trở nên ngắn và dễ kiểm tra, có thể thử từng luật riêng bằng kiểm thử đơn vị. Hàm bảo
+vệ B được đặt ở cuối, dùng chung cho mọi luật, để dù luật nào sai thì thiết bị cũng không bị bật tắt dồn dập.
+
+Giải thích Hình 2.1 (đọc từ trái sang phải):
+
+- Khối màu vàng là đầu vào x(t). Chữ t là thời điểm đánh giá, đo bằng giây. Hai lần đánh giá liên tiếp cách nhau
+  Δt, không quá 1 giây vì Hub luôn đánh giá lại theo nhịp 1 giây kể cả khi không có tin mới.
+- P(t) là tập người: mỗi phần tử gồm số hiệu (id, số nguyên do khối AI gán), vùng và tư thế. Mũi tên "P, d"
+  cho biết chỉ dữ liệu người và cửa được đưa vào khối ước lượng trạng thái.
+- d(t) chỉ có 2 giá trị: 0 là cửa đóng, 1 là cửa mở.
+- E(t) là cường độ ánh sáng, đơn vị lux (lx). 1 lux là độ rọi khi quang thông 1 lumen chiếu đều lên 1 m².
+  Để dễ hình dung: phòng ở buổi tối chỉ bật đèn ngủ khoảng 5 đến 30 lux, phòng bật đèn trần khoảng 100 đến 300 lux,
+  cạnh cửa sổ ban ngày từ 500 lux trở lên. BH1750 đo với độ phân giải 1 lux.
+- T(t) là nhiệt độ, đơn vị độ C (°C); H(t) là độ ẩm tương đối, đơn vị phần trăm (%RH).
+- g(t) là số đo khí ga dạng thô, là một số nguyên từ 0 đến 4095. Bộ ADC (bộ chuyển tương tự sang số) của ESP32 có
+  độ phân giải 12 bit, tức chia dải điện áp đo thành 2¹² = 4096 mức, đánh số 0 đến 4095. Với dải đo khoảng
+  0 đến 3,1 V thì mỗi mức ứng với khoảng 3,1 V / 4096 ≈ 0,76 mV. Số càng lớn thì điện áp chân AO của MQ-2 càng cao,
+  tức nồng độ khí cháy càng lớn. Đồ án dùng trực tiếp số này, chưa đổi ra đơn vị nồng độ ppm (phần triệu).
+- z(t) gồm trạng thái bật/tắt hiện tại của từng thiết bị, thời điểm lệnh tay gần nhất và giờ địa phương (dùng cho
+  chế độ đêm).
+- Khối màu xanh dương là bộ ước lượng trạng thái F. Ký hiệu S(t − Δt) là trạng thái ở lần đánh giá trước; τ (tau)
+  là các bộ đếm thời gian, ví dụ "đã không có người bao nhiêu giây". Kết quả S(t) là 1 trong 5 trạng thái.
+- Khối màu xanh lá là các luật điều khiển. Chỉ số k chạy từ 1 đến 5 vì có 5 đầu ra. Gk là luật của đầu ra thứ k;
+  B là hàm bảo vệ, có thể chặn hoặc hoãn lệnh dựa trên lịch sử lệnh của thiết bị đó.
+- Khối màu hồng là đầu ra u(t): u1 đến u4 là lệnh bật/tắt 4 thiết bị, u5 là còi và thông báo cảnh báo.
+
+**Đầu vào** x(t) gồm:
+
+- P(t) = {(i, z_i, p_i)}: tập người do khối AI phát hiện, mỗi người có số hiệu i, vùng z_i thuộc {livingroom,
+  sofa, door, other_exit, none} và tư thế p_i.
+- d(t) thuộc {0, 1}: trạng thái cửa từ MC-38 (1 là cửa mở).
+- E(t) (lux), T(t) (°C), H(t) (%): ánh sáng, nhiệt độ, độ ẩm từ BH1750 và SHT30.
+- g(t) thuộc [0, 4095]: giá trị ADC thô của MQ-2.
+- z(t): trạng thái hiện tại của các thiết bị, thời điểm của lệnh tay gần nhất và giờ địa phương.
+
+**Trạng thái** S(t) thuộc tập 5 trạng thái {Occupied, OtherArea, ExitPending, AwayConfirmed, Unknown} (mục 2.6).
+Trạng thái mới phụ thuộc trạng thái cũ, dữ liệu mới và các bộ đếm thời gian τ:
+
+- S(t) = F(S(t − Δt), P(t), d(t), τ)
+
+Hàm F được mô tả bằng máy trạng thái hữu hạn (Hình 2.5). Bộ đếm thời gian cần thiết vì một khung hình không có
+người chưa đủ để kết luận nhà vắng; phải có bằng chứng ra cửa và 30 giây liên tục không có người.
+
+**Đầu ra** u(t) = (u1, u2, u3, u4, u5), mỗi thành phần thuộc {bật, tắt, giữ nguyên}: u1 đèn chính (ổ cắm P100),
+u2 quạt phòng khách (rơ-le kênh 2), u3 đèn ngủ (rơ-le kênh 3), u4 quạt hút (rơ-le kênh 1), u5 còi và thông báo
+cảnh báo. Mỗi thành phần được tính bằng một luật riêng:
+
+- uk(t) = Gk(S(t), P(t), E(t), g(t), z(t), τ), với k = 1..5
+
+Ví dụ với đèn chính (ban ngày): G1 = bật khi S(t) = Occupied, đèn đang tắt và E(t) < E_bật (50 lux); G1 = tắt khi
+đèn do hệ thống bật và E(t) ≥ E_tắt (400 lux) liên tục 10 phút. Với cảnh báo rò ga dùng ngưỡng có trễ:
+rò ga bắt đầu khi g(t) ≥ g_ng và chỉ kết thúc khi g(t) < 0,8 × g_ng, với g_ng mặc định 1800. Hai ngưỡng tách xa
+nhau (E_tắt lớn hơn nhiều E_bật, ngưỡng hết ga thấp hơn ngưỡng báo) để thiết bị không bật tắt liên tục quanh một
+ngưỡng.
+
+Cuối cùng, mọi lệnh tự động đi qua hàm bảo vệ B (Bảng 2.6), giới hạn tần suất đổi trạng thái của thiết bị:
+
+- uk(t) = B(Gk(...), lịch sử lệnh của thiết bị k)
+
+Mục tiêu của bài toán là chọn F, Gk và B sao cho u(t) đúng với hoàn cảnh thực tế (có người hay không, ở vùng
+nào, đã đi vắng chưa, có rò ga không), không kết luận nhà vắng khi thiếu dữ liệu, và số lần đóng cắt rơ-le nhỏ.
+
 ## 2.2. Sơ đồ khối của hệ thống
 
 Dựa trên các yêu cầu đã nêu, sơ đồ khối của hệ thống được xây dựng như sau:
 
-```
- Camera Tapo C222 ──RTSP──► Khối AI (Python) ──┐
-                                               │
- ESP32 + SHT30, BH1750, MC-38, MQ-2 ───────────┤   MQTT (broker Mosquitto)
-        ▲ lệnh còi, rơ-le 4 kênh               │
-        └──────────────────────────────────────┼──► HUB (C#) ──► PostgreSQL
-                                               │      ▲  │
- Ổ cắm Tapo P100 ◄── bộ nối P100 ◄─────────────┘      │  └─ lệnh bật/tắt
-                                                      │
-                                   Trang web Dashboard (Blazor) ⇄ HTTP
-```
+![Hình 2.2. Sơ đồ khối tổng quát của hệ thống](hinh/hinh-so-do-khoi.png)
 
-**Hình 2.1. Sơ đồ khối tổng quát của hệ thống**
+**Hình 2.2. Sơ đồ khối tổng quát của hệ thống**
+
+*Hình thể hiện gì.* Hình 2.2 cho thấy hệ thống gồm những thiết bị và khối phần mềm nào, đặt ở đâu và nói chuyện với
+nhau bằng giao thức gì.
+
+*Hoạt động thế nào.* Camera phát hình qua Wi-Fi; khối AI trên máy tính đọc luồng hình qua router, nhận diện người
+rồi gửi kết quả lên MQTT broker. ESP32 gửi số đo cảm biến lên broker và nhận lệnh còi, lệnh rơ-le từ broker. Hub
+nhận mọi tin từ broker, ra quyết định, gửi lệnh ngược lại broker; bộ nối P100 chuyển lệnh thành giao thức KLAP để
+bật tắt ổ cắm. Hub lưu dữ liệu vào PostgreSQL và cung cấp HTTP API cho trang Dashboard.
+
+*Tại sao thiết kế như vậy.* Đặt MQTT broker ở giữa giúp các khối không cần biết địa chỉ của nhau: thêm hoặc thay một
+thiết bị chỉ cần gửi đúng chủ đề. Khi chưa có camera hoặc ESP32, có thể thay bằng chương trình mô phỏng gửi tin
+giống hệt. Toàn bộ xử lý hình ảnh nằm trên máy tính trong mạng nội bộ nên hình ảnh không ra Internet. Quạt và đèn
+ngủ dùng rơ-le thay vì ổ cắm Wi-Fi vì rẻ hơn và cho phép ESP32 tự bật quạt hút khi rò ga kể cả lúc mất mạng.
+
+Giải thích Hình 2.2:
+
+- Cột bên trái là thiết bị đặt trong phòng. Camera Tapo C222 có độ phân giải 4MP (4 megapixel, khoảng 4 triệu
+  điểm ảnh, tức 2560 × 1440 điểm ảnh).
+- Mỗi mũi tên hai chiều ghi giao thức truyền: RTSP (Real Time Streaming Protocol) để lấy luồng hình, MQTT để ESP32
+  gửi số đo và nhận lệnh, KLAP là giao thức có mã hóa mà ổ cắm Tapo P100 dùng để nhận lệnh bật/tắt. Ba thiết bị
+  này đều nối Wi-Fi vào cùng một router, nên cùng một mạng LAN với máy tính.
+- Mũi tên "đóng cắt qua rơ-le" chỉ ra rằng quạt, đèn ngủ và quạt hút không nối mạng; chúng được ESP32 bật tắt
+  qua mô-đun rơ-le và chạy bằng điện 12 V DC (một chiều).
+- Khung nét đứt là máy tính i7-10610U (vi xử lý Intel thế hệ 10, 4 nhân 8 luồng, xung nhịp cơ bản 1,8 GHz), chạy
+  các khối phần mềm trong Docker. Mọi khối chỉ nói chuyện với nhau qua MQTT broker Mosquitto ở giữa, trừ Hub ghi
+  dữ liệu thẳng vào PostgreSQL.
+- Nhãn "state, transition" là 2 loại tin khối AI gửi: state mỗi 1 giây (số người, vùng), transition khi có người
+  đổi vùng. Nhãn "set / state" là lệnh bật/tắt gửi tới ổ cắm và trạng thái ổ cắm báo về.
+- Dashboard là trang web; trình duyệt trên máy tính hoặc điện thoại gọi Hub qua HTTP API để xem dữ liệu và gửi lệnh.
 
 Chức năng của từng khối:
 
@@ -514,13 +626,66 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | 4 | SHT30 I2C dạng đầu dò | 1 | Đo nhiệt độ, độ ẩm |
 | 5 | BH1750 GY-302 | 1 | Đo cường độ ánh sáng |
 | 6 | MC-38 loại NC | 1 | Phát hiện cửa mở/đóng |
-| 7 | Buzzer 5V | 1 | Phát âm thanh cảnh báo |
+| 7 | Mô-đun còi buzzer MH-FMD (thụ động, kích mức thấp) | 1 | Phát âm thanh cảnh báo |
 | 8 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO34) |
-| 9 | Điện trở 10 kΩ và 20 kΩ | mỗi loại 1 | Chia áp chân AO của MQ-2 xuống dưới 3,3 V |
-| 10 | Mô-đun rơ-le 4 kênh 5V (kích mức thấp) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
-| 11 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
+| 9 | Mô-đun rơ-le 4 kênh 5V (kích mức thấp) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
+| 10 | Quạt DC 12 V (quạt phòng khách) | 1 | Tải nối kênh rơ-le 2, bật khi có người ngồi ở ghế đủ lâu |
+| 11 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
+| 12 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
+| 13 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
+| 14 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho ESP32 và cuộn rơ-le |
+| 15 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
 
 ### 2.3.2. Sơ đồ kết nối
+
+Hình 2.3 thể hiện cách nối dây giữa ESP32, các mô-đun và nguồn; Bảng 2.3 liệt kê chi tiết từng chân.
+
+![Hình 2.3. Sơ đồ kết nối phần cứng](hinh/hinh-ket-noi-phan-cung.png)
+
+**Hình 2.3. Sơ đồ kết nối phần cứng**
+
+*Hình thể hiện gì.* Hình 2.3 là sơ đồ đi dây thực tế của khối cảm biến và chấp hành: mỗi chân của từng mô-đun nối
+vào chân nào của ESP32 hoặc của nguồn. Đây là hình dùng khi lắp mạch.
+
+*Hoạt động thế nào.* Điện đi từ nguồn tổ ong 24 V (góc trên bên phải) qua hai mạch hạ áp: một mạch tạo 5 V nuôi ESP32
+và cuộn hút rơ-le, một mạch tạo 12 V nuôi quạt và đèn. ESP32 tạo tiếp 3,3 V cho các cảm biến. Về tín hiệu: MQ-2 đưa
+điện áp tương tự vào GPIO34; ESP32 điều khiển còi qua GPIO25; MC-38 báo cửa qua GPIO27; SHT30 và BH1750 trả số đo
+qua bus I2C (GPIO21, GPIO22); ESP32 điều khiển 4 rơ-le qua GPIO16 đến GPIO19. Khi một rơ-le hút, +12 V đi qua tiếp
+điểm COM–NO tới tải.
+
+*Tại sao thiết kế như vậy.* Các mô-đun gửi tín hiệu vào ESP32 đều cấp 3,3 V vì chân ESP32 chỉ chịu 3,3 V; cấp 5 V có
+thể làm hỏng chân hoặc làm còi, rơ-le không tắt được. Hai cảm biến I2C dùng chung hai dây để tiết kiệm chân. GPIO34
+được chọn cho MQ-2 vì thuộc bộ ADC1, đọc được khi Wi-Fi đang bật. Tải chạy 12 V một chiều, tách khỏi mạch điều khiển
+qua tiếp điểm rơ-le, nên an toàn khi làm mô hình và dòng tải không đi qua bo ESP32. Dùng một nguồn 24 V với hai mạch
+hạ áp giúp cả mô hình chỉ cần một ổ cắm điện.
+
+Giải thích Hình 2.3:
+
+- Quy ước màu dây: đỏ là 3,3 V, cam là 5 V, đen là GND (mát, 0 V của phần điều khiển), đỏ sẫm là +12 V, xanh đậm
+  là 0 V của phần tải. Các dây tín hiệu có màu riêng để dễ lần theo. Dấu chấm tròn đặc tại chỗ hai dây gặp nhau
+  là điểm nối; hai dây cắt nhau không có chấm là không nối. Dấu "×" ở chân DO của MQ-2 và chân ADDR của BH1750
+  nghĩa là chân đó để trống.
+- V (vôn) là đơn vị điện áp, A (ampe) là đơn vị dòng điện, mA = 1/1000 A, W (oát) là đơn vị công suất,
+  W = V × A.
+- Nguồn tổ ong 24 V DC, 300 W cấp được dòng tối đa 300 W / 24 V = 12,5 A. Đầu vào của nguồn là điện lưới 220 V AC
+  (xoay chiều).
+- LM2596 là mạch hạ áp kiểu xung (buck), nhận 4 đến 35 V và cho ra điện áp chỉnh được từ 1 đến 30 V bằng biến trở,
+  dòng ra tối đa 3 A. Mạch #2 chỉnh ra 5 V, mạch #1 chỉnh ra 12 V.
+- Đường 5 V (cam) cấp cho chân VIN của ESP32 và chân JD-VCC (nguồn cuộn hút) của mô-đun rơ-le. Dòng tiêu thụ ước
+  tính: ESP32 khi phát Wi-Fi có lúc lên khoảng 250 mA, mỗi cuộn rơ-le 5 V khoảng 70 mA nên 4 kênh khoảng 280 mA,
+  cộng các phần khác còn dưới 1 A, nhỏ so với 3 A của LM2596.
+- Đường 3,3 V (đỏ) do ổn áp trên bo ESP32 tạo ra từ 5 V. Đây là điện áp làm việc của ESP32: chân GPIO chỉ chịu tối
+  đa 3,3 V (BH1750 cũng chỉ chịu tối đa 3,6 V), nên mọi mô-đun gửi tín hiệu vào ESP32 đều được cấp 3,3 V. MQ-2 có
+  sợi đốt tiêu thụ khoảng 150 mA, là tải lớn nhất trên đường 3,3 V.
+- GPIO (General Purpose Input/Output) là chân vào/ra đa năng; số đi kèm là số hiệu chân của chip ESP32, không
+  phải thứ tự chân trên bo. GPIO34 chỉ đọc vào được và thuộc bộ ADC1, nên vẫn đọc tương tự được khi bật Wi-Fi.
+- SDA (dữ liệu) và SCL (xung nhịp) là hai dây của bus I2C. SHT30 và BH1750 nối chung hai dây này và được phân biệt
+  bằng địa chỉ viết dạng thập lục phân: 0x44 (= 68) cho SHT30, 0x23 (= 35) cho BH1750 khi chân ADDR để trống.
+- Mô-đun rơ-le có 4 kênh, mỗi kênh có chân điều khiển INx và hai tiếp điểm: COM (chân chung) và NO (Normally Open,
+  thường hở). Khi IN ở mức thấp (0 V), rơ-le hút và COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1, NO2, NO3
+  nối cực + của quạt hút, quạt phòng khách, đèn ngủ; cực − của tải về 0 V của nguồn 12 V. Kênh 4 để trống.
+- Bỏ jumper JD-VCC nghĩa là tách nguồn phần đầu vào (VCC, cấp 3,3 V) khỏi nguồn cuộn hút (JD-VCC, cấp 5 V), để mức
+  cao 3,3 V của GPIO tắt hẳn được rơ-le.
 
 **Bảng 2.3. Sơ đồ nối chân ESP32**
 
@@ -532,13 +697,19 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | SHT30, BH1750 | SCL | GPIO22 |
 | MC-38 | Dây 1 | GPIO27 (kéo lên bên trong) |
 | MC-38 | Dây 2 | GND |
-| Buzzer | Cực (+) | VIN (5V) |
-| Buzzer | Cực (−) | Cực C của transistor NPN; cực B qua điện trở 1 kΩ về GPIO25; cực E về GND |
-| MQ-2 | VCC | VIN (5V) |
+| Mô-đun buzzer | VCC | 3V3 |
+| Mô-đun buzzer | GND | GND |
+| Mô-đun buzzer | I/O | GPIO25 |
+| MQ-2 | VCC | 3V3 |
 | MQ-2 | GND | GND |
-| MQ-2 | AO | Điện trở 10 kΩ nối vào GPIO34; GPIO34 nối tiếp điện trở 20 kΩ về GND (chân DO để trống) |
-| Mô-đun rơ-le 4 kênh | VCC, GND | VIN (5V), GND (nên cấp nguồn 5 V riêng cho cuộn rơ-le, chân JD-VCC) |
+| MQ-2 | AO | GPIO34 (chân DO để trống) |
+| Mô-đun rơ-le 4 kênh | VCC, GND | 3V3, GND |
+| Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 (chung đường VIN) |
 | Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO16, GPIO17, GPIO18, GPIO19 |
+| Tiếp điểm rơ-le kênh 1, 2, 3 | COM | OUT+ của LM2596 #1 (12 V) |
+| Tiếp điểm rơ-le kênh 1, 2, 3 | NO | Cực + của quạt hút, quạt phòng khách, đèn ngủ (cực − của tải về OUT− của LM2596 #1) |
+| LM2596 #2 (5 V) | OUT+, OUT− | VIN của ESP32 và JD-VCC của rơ-le; GND |
+| LM2596 #1, #2 | IN+, IN− | +24 V, 0 V của nguồn tổ ong |
 
 Giải thích sơ đồ kết nối:
 
@@ -546,20 +717,38 @@ Giải thích sơ đồ kết nối:
 - Cảm biến cửa MC-38 nối giữa GPIO27 và GND, chân GPIO27 được cấu hình điện trở kéo lên. Khi cửa đóng chân
   GPIO27 ở mức thấp, khi cửa mở chân GPIO27 ở mức cao. Với cách nối này nếu dây cảm biến bị đứt thì hệ thống
   hiểu là cửa đang mở.
-- Còi được cấp nguồn 5 V từ chân VIN và được đóng cắt bằng transistor NPN, chân B của transistor nối với GPIO25
-  qua điện trở 1 kΩ.
-- Chân AO của MQ-2 có thể ra tới 5 V nên được hạ áp bằng cầu chia 10 kΩ / 20 kΩ trước khi vào GPIO34. GPIO34 thuộc
+- Mô-đun còi được cấp nguồn 3,3 V, chân I/O nối thẳng GPIO25. ESP32 phát xung PWM 2,7 kHz để còi kêu và giữ mức
+  cao để tắt còi (mô-đun kích mức thấp).
+- MQ-2 được cấp nguồn 3,3 V nên chân AO không vượt quá 3,3 V và nối thẳng vào GPIO34. GPIO34 thuộc
   bộ ADC1 nên vẫn đọc được khi bật Wi-Fi.
 - Mô-đun rơ-le kích ở mức thấp (chân IN ở mức thấp thì rơ-le đóng). Khi khởi động, ESP32 đặt mức tắt cho các chân
   này trước khi chuyển sang chế độ xuất để không làm rơ-le đóng nhầm.
 - Bốn kênh rơ-le có vai trò: kênh 1 (`relay1`) là quạt hút, kênh 2 (`fan`) là quạt phòng khách, kênh 3
   (`nightlight`) là đèn ngủ, kênh 4 (`relay4`) chỉ dùng điều khiển bằng tay.
+- Trong mô hình nhà, các tải là quạt và đèn DC 12 V lấy điện từ LM2596 #1. Chân COM nối 12 V, chân NO nối cực +
+  của tải, cực − của tải về 0 V.
 
 Lưu ý an toàn: quạt hút thông thường có thể phát tia lửa ở cổng đóng cắt hoặc chổi than trong lúc đang có ga
 rò rỉ. Chỉ nên coi cách bật quạt hút khi rò ga trong đồ án là minh họa; lắp đặt thực tế cần quạt chống nổ hoặc
 van cắt ga, và không thay thế thiết bị báo rò ga chuyên dụng.
 
 Camera được gắn ở góc trần của căn phòng để quan sát được toàn bộ phòng.
+
+### 2.3.3. Nguồn cấp
+
+Toàn bộ mô hình dùng một nguồn tổ ong 24 V DC (300 W) và hai mô-đun hạ áp LM2596:
+
+- LM2596 #1 chỉnh ra 12 V, cấp cho quạt hút, quạt phòng khách và đèn ngủ qua tiếp điểm rơ-le.
+- LM2596 #2 chỉnh ra 5 V, cấp cho chân VIN của ESP32 và chân JD-VCC của mô-đun rơ-le.
+
+Ước tính công suất: phía 5 V dưới 1 A (khoảng 5 W), phía 12 V gồm 2 quạt nhỏ và 1 đèn LED, mỗi thiết bị thường
+dưới 0,3 A, tổng dưới 1 A (khoảng 12 W). Cả hai nằm trong mức 3 A của LM2596 và rất nhỏ so với 300 W của nguồn, nên
+nguồn và mạch hạ áp làm việc nhẹ, ít nóng.
+
+Phải chỉnh điện áp ra của hai mô-đun LM2596 bằng đồng hồ đo trước khi nối tải, vì mô-đun mới có thể đang ở mức ra
+bất kỳ (tới gần 24 V), nối vào chân VIN sẽ làm hỏng ESP32. LM2596 không cách ly nên 0 V của nguồn 24 V, 0 V của
+đường 12 V và GND của ESP32 là chung một điểm. Khi cắm cáp USB để nạp firmware thì nên tháo dây VIN để hai nguồn
+5 V không nối vào nhau.
 
 ## 2.4. Thiết kế giao thức truyền dữ liệu
 
@@ -600,11 +789,42 @@ Ví dụ một tin môi trường do ESP32 gửi:
 
 Quá trình xử lý của khối AI được thực hiện theo các bước sau:
 
-```
-khung hình → phát hiện người + khớp xương → theo dõi (gán số hiệu) → tư thế → vùng → chuyển vùng → gửi tin
-```
+![Hình 2.4. Lưu đồ thuật toán của khối AI](hinh/hinh-luu-do-ai.png)
 
-**Hình 2.2. Chuỗi xử lý của khối AI**
+**Hình 2.4. Lưu đồ thuật toán của khối AI**
+
+*Hình thể hiện gì.* Hình 2.4 mô tả từng bước khối AI xử lý một khung hình, từ lúc đọc ảnh tới lúc gửi kết quả lên MQTT.
+
+*Hoạt động thế nào.* Khối AI lặp liên tục: đọc một khung hình; nếu camera lỗi thì báo lỗi và thử mở lại. Nếu đọc
+được, mô hình YOLO-pose tìm người và khớp xương; bước theo dõi gán số hiệu để biết người ở khung này là ai ở khung
+trước; bước tư thế xác định đứng, ngồi, nằm hay di chuyển; bước vùng xác định người đang ở vùng nào trong các đa giác
+người dùng vẽ. Nếu có người đổi vùng ổn định thì gửi tin transition; cứ đủ 1 giây thì gửi tin state, rồi quay lại
+đọc khung tiếp theo.
+
+*Tại sao thiết kế như vậy.* Phải theo dõi số hiệu vì Hub cần biết chính người vừa ra cửa có quay lại hay không.
+Tư thế và vùng được lấy theo đa số hoặc phải ổn định qua nhiều khung để một khung nhận sai không làm đổi kết quả.
+Tin state được gửi đều đặn 1 giây một lần kể cả khi không có gì thay đổi, để Hub phát hiện được khi khối AI bị dừng
+(không còn tin tới).
+
+Giải thích Hình 2.4. Quy ước hình khối dùng cho mọi lưu đồ trong đồ án: hình chữ nhật bo tròn là bắt đầu/kết
+thúc, hình chữ nhật là bước xử lý, hình bình hành là đọc vào hoặc gửi ra, hình thoi là câu hỏi có hai nhánh
+"Có" và "Không".
+
+- Vòng lặp chạy khoảng 4 khung/giây (cứ 0,25 giây xử lý 1 khung hình), đủ để theo dõi người đi lại trong phòng mà
+  vẫn chạy được trên CPU không có card đồ họa.
+- Nếu không đọc được khung hình, khối AI gửi tin state với camera_ok = false để Hub biết camera đang lỗi, rồi chờ
+  2 giây và mở lại luồng RTSP.
+- Mô hình YOLO-pose nhận ảnh thu nhỏ về 640 × 640 điểm ảnh, trả về với mỗi người một hộp bao và 17 khớp xương theo
+  chuẩn COCO (mũi, 2 mắt, 2 tai, 2 vai, 2 khuỷu tay, 2 cổ tay, 2 hông, 2 đầu gối, 2 cổ chân). Mỗi kết quả có độ tin
+  cậy từ 0 đến 1; kết quả dưới 0,3 bị bỏ. Ngưỡng 0,3 khá thấp vì camera đặt trên cao nhìn xuống, người đang ngồi
+  hoặc nằm thường chỉ đạt 0,3 đến 0,5.
+- IoU (Intersection over Union) là tỉ số giữa diện tích phần giao và diện tích phần hợp của hai hộp, có giá trị từ
+  0 (không chồng nhau) đến 1 (trùng khít). Khi loại các hộp trùng nhau (NMS), hai hộp có IoU trên 0,5 được coi là
+  cùng một người. Khi theo dõi, hộp ở khung mới được gán cùng số hiệu với hộp ở khung trước nếu IoU từ 0,2 trở
+  lên; một người mất dấu quá 8 khung liên tiếp (khoảng 2 giây) thì bị xóa.
+- Tư thế được chọn theo đa số trong 8 khung gần nhất (khoảng 2 giây) để không bị nhảy liên tục do một khung sai.
+- Một người được coi là đã đổi vùng khi đứng ở vùng mới đủ 6 khung liên tiếp (khoảng 1,5 giây); khi đó gửi tin
+  transition. Tin state được gửi đều 1 giây một lần.
 
 - Bước 1 - Phát hiện người: khung hình được đưa vào mô hình ước lượng tư thế, kết quả là hộp bao và 17 khớp của
   từng người. Những kết quả có độ tin cậy nhỏ hơn 0,3 bị loại bỏ.
@@ -637,20 +857,36 @@ Trạng thái hiện diện của căn phòng được mô tả bằng một má
 
 Sơ đồ chuyển trạng thái:
 
-```
-            có người                      hết người, có bằng chứng rời nhà
- OtherArea ◄────────► Occupied ─────────────────────────────► ExitPending
-     ▲                    ▲                                        │ đủ 30 giây
-     │                    └──────────── người quay lại ────────────┤
-     │                                                             ▼
-     └─────────────────── người quay lại ──────────────────── AwayConfirmed
+![Hình 2.5. Sơ đồ chuyển trạng thái hiện diện](hinh/hinh-may-trang-thai.png)
 
- Mất dữ liệu ở bất kỳ trạng thái nào ───► Unknown ───► trở lại khi có dữ liệu mới
-```
+**Hình 2.5. Sơ đồ chuyển trạng thái hiện diện**
 
-**Hình 2.3. Sơ đồ chuyển trạng thái hiện diện**
+*Hình thể hiện gì.* Hình 2.5 là máy trạng thái hữu hạn mô tả tình trạng có người của căn phòng: mỗi khung bo tròn là
+một trạng thái, mỗi mũi tên là một lần chuyển trạng thái kèm điều kiện ghi trên mũi tên.
 
-Giải thích sơ đồ:
+*Hoạt động thế nào.* Tại mỗi thời điểm hệ thống ở đúng một trạng thái. Khi có người ở vùng phòng khách hoặc sofa thì
+là Occupied. Hết người mà chưa có bằng chứng ra cửa thì là OtherArea (người sang khu khác trong nhà). Hết người và có
+bằng chứng ra cửa (cửa mở, hoặc AI thấy người đi ra cửa chính) thì là ExitPending; nếu giữ được liên tục 30 giây thì
+thành AwayConfirmed. Người quay lại thì về Occupied. Mất dữ liệu camera ở bất kỳ lúc nào thì là Unknown.
+
+*Tại sao thiết kế như vậy.* Có trạng thái trung gian ExitPending để không kết luận đi vắng ngay khi người vừa ra cửa:
+nhiều trường hợp chỉ ra lấy đồ rồi vào lại. Tách OtherArea khỏi AwayConfirmed để người sang bếp hay phòng ngủ không
+bị coi là đã ra khỏi nhà. Có riêng trạng thái Unknown để khi camera lỗi, hệ thống nói "không biết" thay vì kết luận
+sai là nhà vắng; đây là yêu cầu an toàn quan trọng nhất của khối hiện diện.
+
+Giải thích các con số trong Hình 2.5:
+
+- 10 giây (dữ liệu cũ): nếu quá 10 giây Hub không nhận được tin state nào từ khối AI thì dữ liệu được coi là mất và
+  trạng thái chuyển sang Unknown. Khối AI gửi tin 1 giây một lần, nên 10 giây tương ứng mất liền khoảng 10 tin.
+- 10 giây (chờ khi hết người): khi người đang ngồi mà camera bỏ sót 1 đến 2 khung, phòng vẫn được giữ là Occupied
+  thêm tối đa 10 giây rồi mới chuyển sang OtherArea. Nếu có bằng chứng ra cửa thì không chờ.
+- 30 giây (xác minh đi vắng): ExitPending phải kéo dài liên tục 30 giây mới thành AwayConfirmed. Thời gian này đủ
+  để một người ra cửa rồi quay vào lấy đồ mà không gây cảnh báo nhầm.
+- 60 giây (giữ AwayConfirmed): nếu đang AwayConfirmed mà mất dữ liệu không quá 60 giây, khi có dữ liệu lại và vẫn
+  không có người thì quay lại thẳng AwayConfirmed, không phải xác minh lại 30 giây.
+- Mũi tên nét đứt màu đỏ "mất dữ liệu" đại diện cho việc chuyển sang Unknown từ bất kỳ trạng thái nào.
+
+Chi tiết từng lần chuyển trạng thái:
 
 - Khi có người ở khu vực phòng khách hoặc vùng ghế sofa thì trạng thái là `Occupied`.
 - Khi không còn người trong phòng và chưa có bằng chứng người rời khỏi nhà thì trạng thái là `OtherArea`.
@@ -669,7 +905,36 @@ trong khoảng 10 giây sau khi không còn phát hiện người.
 
 Hub điều khiển 3 thiết bị tự động: đèn chính (`light`, ổ cắm P100), quạt phòng khách (`fan`, kênh rơ-le 2) và đèn ngủ
 (`nightlight`, kênh rơ-le 3). Kênh rơ-le 1 (quạt hút) và kênh 4 chỉ bật tắt bằng tay, riêng kênh 1 còn được bật
-khi rò ga (mục 2.8). Các luật tự động như sau (các ngưỡng và thời gian sửa được trên trang cài đặt):
+khi rò ga (mục 2.8). Hình 2.6 là lưu đồ xử lý chung của Hub: mỗi khi có tin MQTT mới hoặc đến nhịp 1 giây, Hub
+cập nhật dữ liệu, tính lại trạng thái hiện diện, áp dụng các luật điều khiển và luật cảnh báo.
+
+![Hình 2.6. Lưu đồ xử lý chung của Hub](hinh/hinh-luu-do-hub.png)
+
+**Hình 2.6. Lưu đồ xử lý chung của Hub**
+
+*Hình thể hiện gì.* Hình 2.6 là vòng lặp chính của Hub, bộ xử lý trung tâm ra mọi quyết định của hệ thống.
+
+*Hoạt động thế nào.* Sau khi khởi động và nối MQTT, Hub chờ sự kiện. Có tin MQTT mới thì kiểm tra định dạng, cập nhật
+dữ liệu và lưu vào cơ sở dữ liệu; đến nhịp 1 giây thì bỏ qua bước này. Sau đó Hub lần lượt tính trạng thái hiện
+diện, chạy các luật tự động, chạy các luật cảnh báo và gửi lệnh ra, rồi quay lại chờ.
+
+*Tại sao thiết kế như vậy.* Mọi quyết định đều đi qua một vòng lặp duy nhất theo thứ tự cố định nên kết quả dễ dự
+đoán và dễ kiểm thử. Nhịp 1 giây cần thiết vì nhiều điều kiện là điều kiện thời gian, có thể trở thành đúng mà không
+có tin mới nào. Tin sai định dạng bị bỏ ngay ở đầu vào để dữ liệu lỗi không lan sang các luật phía sau.
+
+Giải thích Hình 2.6:
+
+- home/# là chủ đề MQTT có ký tự đại diện #, nghĩa là nhận mọi tin có chủ đề bắt đầu bằng home/ (cảm biến, AI,
+  thiết bị).
+- Nhịp định kỳ 1 giây: kể cả khi không có tin mới, Hub vẫn chạy lại máy trạng thái và các luật mỗi 1 giây, vì nhiều
+  điều kiện phụ thuộc thời gian (ví dụ "đủ 30 giây", "đủ 2 phút") chỉ thành đúng khi thời gian trôi qua. Nhánh
+  "Không (nhịp 1 giây)" vì vậy đi thẳng tới bước tính trạng thái, bỏ qua bước kiểm tra và cập nhật tin.
+- Tin sai định dạng (thiếu trường, sai kiểu dữ liệu) bị bỏ và ghi vào nhật ký lỗi, không làm dừng Hub.
+- Các bước tiếp theo theo thứ tự: tính trạng thái hiện diện (Hình 2.5), chạy luật đèn, quạt, đèn ngủ (Hình 2.7 và
+  2.8) qua các lớp bảo vệ ở Bảng 2.6, chạy luật cảnh báo (Hình 2.9), cuối cùng gửi các lệnh lên MQTT rồi quay lại
+  chờ sự kiện tiếp theo.
+
+Các luật tự động như sau (các ngưỡng và thời gian sửa được trên trang cài đặt):
 
 **Đèn chính**
 
@@ -679,6 +944,38 @@ khi rò ga (mục 2.8). Các luật tự động như sau (các ngưỡng và th
 - Chế độ đêm (mặc định từ 22 giờ đến 6 giờ theo giờ của máy chạy Hub, chỉnh được theo giờ nguyên; đặt hai
   giá trị bằng nhau là tắt chế độ đêm): hệ thống không tự bật đèn chính. Nếu đèn đang bật và có người ở vùng ghế
   sofa thì đèn tự tắt.
+
+Lưu đồ luật điều khiển đèn chính được thể hiện ở Hình 2.7.
+
+![Hình 2.7. Lưu đồ luật điều khiển đèn chính](hinh/hinh-luu-do-den.png)
+
+**Hình 2.7. Lưu đồ luật điều khiển đèn chính**
+
+*Hình thể hiện gì.* Hình 2.7 mô tả cách Hub quyết định bật hoặc tắt đèn chính (đèn cắm qua ổ P100) ở mỗi lần đánh giá.
+
+*Hoạt động thế nào.* Câu hỏi đầu tiên là đèn đang bật hay tắt. Nếu đèn đang tắt, đèn chỉ được bật khi đủ 4 điều kiện
+theo thứ tự: phòng có người (Occupied), không phải giờ đêm, phòng tối (dưới 50 lux) và lệnh qua được lớp bảo vệ; thiếu
+một điều kiện là dừng, không làm gì. Nếu đèn đang bật (nhánh bên phải), đèn bị tắt khi đèn do hệ thống bật mà phòng
+đã sáng từ 400 lux trong 10 phút, hoặc khi đang ban đêm mà có người ngồi sofa.
+
+*Tại sao thiết kế như vậy.* Các điều kiện được xếp từ quan trọng nhất (có người hay không) tới chi tiết nhất để lý do
+"vì sao đèn không bật" hiển thị cho người dùng luôn là lý do chính. Ban đêm không bật đèn chính vì ánh sáng mạnh gây
+chói, đèn ngủ được dùng thay. Hệ thống chủ yếu tự bật; chỉ tự tắt trong hai trường hợp rõ ràng ở trên, còn lại để
+người dùng tắt, vì tắt đèn nhầm khi người đang ở trong phòng gây khó chịu hơn là để đèn sáng thêm một lúc.
+
+Giải thích Hình 2.7:
+
+- E là cường độ ánh sáng (lux) đo bằng BH1750. 50 lux là ngưỡng "phòng tối": dưới mức này mới tự bật đèn.
+- 400 lux liên tục 10 phút là điều kiện "trời đã đủ sáng" để tự tắt đèn. Ngưỡng tắt (400 lux) cao gấp 8 lần ngưỡng
+  bật (50 lux) vì cảm biến đo cả ánh sáng của chính bóng đèn: khi đèn bật, phòng thường đạt 100 đến 300 lux, chưa tới
+  400 lux, nên đèn không tự tắt ngay sau khi bật. Thời gian 10 phút loại bỏ trường hợp ánh sáng thay đổi thoáng qua
+  (mây che, người đi qua cảm biến).
+- Khung giờ đêm mặc định từ 22 giờ đến 6 giờ sáng hôm sau theo giờ của máy chạy Hub. Trong khung này hệ thống không
+  tự bật đèn chính (dùng đèn ngủ thay thế), và tắt đèn chính khi có người ngồi ở sofa.
+- Bước "Qua lớp bảo vệ?" dùng các giá trị ở Bảng 2.6: 3 giây giữa hai lệnh tới cùng thiết bị, giữ trạng thái tối
+  thiểu 10 giây, nghỉ 60 giây giữa hai lệnh tự động, tối đa 6 lần đổi tự động mỗi giờ (vượt thì khóa tự động 1 giờ),
+  không tự động trong 30 giây đầu sau khi khởi động, và nhường 30 phút sau mỗi lệnh tay.
+- Đánh dấu "do hệ thống bật" để luật tắt khi trời sáng chỉ tắt đèn do hệ thống bật, không tắt đèn người dùng tự bật.
 
 **Quạt phòng khách**
 
@@ -693,6 +990,36 @@ khi rò ga (mục 2.8). Các luật tự động như sau (các ngưỡng và th
 - Chỉ hoạt động trong chế độ đêm. Bật khi trong phòng có người nhưng không ở vùng ghế sofa (đang đi lại) và phòng
   tối (dưới 50 lux).
 - Tắt khi người đang ngồi ở ghế sofa, phòng không còn người (`OtherArea` hoặc `AwayConfirmed`) hoặc hết giờ đêm.
+
+Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ được thể hiện ở Hình 2.8.
+
+![Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ](hinh/hinh-luu-do-quat-den-ngu.png)
+
+**Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ**
+
+*Hình thể hiện gì.* Hình 2.8 gồm hai lưu đồ: (a) luật quạt phòng khách, (b) luật đèn ngủ. Cả hai thiết bị nối qua
+mô-đun rơ-le của ESP32.
+
+*Hoạt động thế nào.* (a) Khi quạt đang tắt: phòng có người và có người ngồi sofa liên tục đủ lâu thì bật quạt. Khi
+quạt đang bật hoặc phòng không còn người: nếu sofa trống đủ lâu thì tắt quạt. (b) Ngoài giờ đêm, đèn ngủ không bao giờ
+bật (đang bật thì tắt). Trong giờ đêm: có người đi lại trong phòng (không ngồi sofa) và phòng tối thì bật; người ngồi
+xuống sofa hoặc rời phòng thì tắt.
+
+*Tại sao thiết kế như vậy.* Quạt gắn với vùng sofa vì đó là nơi người ngồi lâu và cần quạt; điều kiện thời gian ở cả
+hai chiều bật và tắt tránh quạt chạy dừng liên tục. Luật không dùng tư thế vì camera gắn trần dễ nhầm ngồi với nằm
+(Bảng 3.2), dùng vùng sofa thì không phụ thuộc vào độ chính xác này. Đèn ngủ chỉ bật khi người đang đi lại ban đêm để soi đường, và tắt khi người đã
+ngồi hoặc đã rời phòng để không lãng phí điện và không gây chói.
+
+Giải thích Hình 2.8:
+
+- (a) 30 giây: người phải ở vùng sofa liên tục ít nhất 30 giây thì quạt mới bật, để người chỉ đi ngang qua ghế
+  không làm quạt bật.
+- (a) 2 phút: quạt chỉ tắt khi vùng sofa trống liên tục 2 phút, để người đứng dậy lấy đồ rồi ngồi lại không làm quạt
+  tắt bật liên tục. Khi trạng thái là Unknown (mất dữ liệu camera) thì giữ nguyên quạt, vì không biết chắc sofa có
+  trống hay không.
+- (b) Đèn ngủ chỉ hoạt động trong khung giờ đêm (mặc định 22 giờ đến 6 giờ). Điều kiện bật: phòng có người nhưng
+  không ai ngồi sofa (đang đi lại) và phòng tối, dùng chung ngưỡng 50 lux với đèn chính.
+- Cả lệnh bật và lệnh tắt đều qua các lớp bảo vệ như đèn chính (Bảng 2.6).
 
 **Quy tắc chung**
 
@@ -753,6 +1080,38 @@ Ngoài cảnh báo đi vắng, hệ thống có cảnh báo rò ga dựa trên c
 
 Giá trị ngưỡng 1800 chưa được hiệu chuẩn bằng khí ga thật. Như đã nêu ở mục 2.3.2, quạt hút thông thường có thể phát tia
 lửa nên cách xử lý này chỉ mang tính minh họa.
+
+Lưu đồ của cảnh báo đi vắng và cảnh báo rò ga được thể hiện ở Hình 2.9.
+
+![Hình 2.9. Lưu đồ cảnh báo đi vắng và cảnh báo rò ga](hinh/hinh-luu-do-canh-bao.png)
+
+**Hình 2.9. Lưu đồ cảnh báo đi vắng và cảnh báo rò ga**
+
+*Hình thể hiện gì.* Hình 2.9 gồm hai lưu đồ cảnh báo: (a) cảnh báo quên tắt thiết bị khi cả nhà đi vắng, (b) cảnh báo
+rò ga.
+
+*Hoạt động thế nào.* (a) Khi trạng thái là AwayConfirmed mà đèn hoặc quạt vẫn bật, Hub đợi một khoảng rồi phát cảnh báo
+lần đầu và bật còi, sau đó nhắc lại định kỳ. Người trở về hoặc thiết bị đã tắt thì hủy cảnh báo và tắt còi.
+(b) Mỗi khi nhận số đo ga, nếu chưa báo động thì so với ngưỡng báo; vượt thì bật còi, bật quạt hút, hiện cảnh báo trên
+web. Nếu đang báo động thì so với ngưỡng hết (thấp hơn); xuống dưới thì tắt còi và quạt hút.
+
+*Tại sao thiết kế như vậy.* Cảnh báo đi vắng có thời gian chờ trước lần đầu để tránh báo khi người vừa ra rồi quay vào
+ngay, và chỉ nhắc lại định kỳ thay vì kêu liên tục. Hai cảnh báo dùng chung một còi nhưng được theo dõi độc lập, nên
+hủy cảnh báo này không làm tắt còi của cảnh báo kia. Cảnh báo rò ga dùng hai ngưỡng (báo và hết) khác nhau để còi
+không bật tắt liên tục khi số đo dao động quanh ngưỡng; ESP32 tự xử lý song song với Hub để vẫn báo động khi mất mạng.
+
+Giải thích Hình 2.9:
+
+- (a) 2 phút: sau khi trạng thái là AwayConfirmed mà đèn hoặc quạt vẫn bật đủ 2 phút thì phát cảnh báo lần đầu.
+  Cộng với 30 giây xác minh ở Hình 2.5, cảnh báo đầu tiên đến khoảng 2,5 phút sau khi người rời nhà.
+- (a) 5 phút: nếu vẫn chưa ai xử lý, cứ 5 phút nhắc lại một lần.
+- (a) 60 giây: mất dữ liệu camera dưới 60 giây thì giữ nguyên cảnh báo và tạm dừng đếm giờ; quá 60 giây thì hủy cảnh
+  báo với lý do mất dữ liệu, vì hệ thống không còn chắc nhà đang vắng.
+- (b) raw là số đo ADC thô của MQ-2 (0 đến 4095, xem giải thích Hình 2.1). Ngưỡng mặc định 1800 ứng với điện áp chân
+  AO khoảng 1800 / 4095 × 3,1 V ≈ 1,4 V. 80% ngưỡng là 0,8 × 1800 = 1440, ứng với khoảng 1,1 V. Khoảng cách giữa hai
+  mức (gọi là độ trễ) giúp còi không bật tắt liên tục khi số đo dao động quanh ngưỡng.
+- (b) Kênh 1 là kênh rơ-le của quạt hút. Còi chỉ tắt khi không còn cả cảnh báo rò ga lẫn cảnh báo đi vắng.
+- ESP32 đo ga mỗi 2 giây và tự so ngưỡng, nên vẫn báo động được khi mất Wi-Fi hoặc Hub bị dừng.
 
 ## 2.9. Thiết kế cơ sở dữ liệu
 
@@ -822,30 +1181,37 @@ diện), `firmware/esp32` (chương trình cho ESP32), `sim` (chương trình m�
 
 Chương trình cho ESP32 được viết bằng ngôn ngữ C++ trên PlatformIO. Lưu đồ thuật toán như sau:
 
-```
-                 ┌───────────────────────┐
-                 │ Khởi tạo GPIO, I2C,   │
-                 │ Wi-Fi, lấy giờ NTP    │
-                 └──────────┬────────────┘
-                            ▼
-                 ┌───────────────────────┐   chưa
-        ┌───────►│ Đã kết nối MQTT?      ├────────► tắt còi, thử nối lại mỗi 5 giây ──┐
-        │        └──────────┬────────────┘                                            │
-        │                   │ rồi                                                     │
-        │                   ▼                                                         │
-        │        Nhận lệnh còi, lệnh rơ-le (nếu có) → bật/tắt còi, rơ-le              │
-        │                   ▼                                                         │
-        │        Cửa đổi trạng thái (ổn định 50 ms)? → gửi tin door                   │
-        │                   ▼                                                         │
-        │        Đủ 10 giây? → đọc SHT30, BH1750 → gửi tin env                        │
-        │                   ▼                                                         │
-        │        Đủ 2 giây và qua 60 giây sấy? → đọc MQ-2 → gửi tin gas               │
-        └───────────────────┴─────────────────────────────────────────────────────────┘
-```
+![Hình 3.1. Lưu đồ thuật toán firmware ESP32](hinh/hinh-luu-do-esp32.png)
 
 **Hình 3.1. Lưu đồ thuật toán firmware ESP32**
 
-Giải thích lưu đồ:
+*Hình thể hiện gì.* Hình 3.1 là vòng lặp chính của chương trình nạp trong ESP32.
+
+*Hoạt động thế nào.* Khi cấp nguồn, ESP32 đặt các chân rơ-le và còi về mức tắt, khởi tạo cảm biến, nối Wi-Fi và lấy
+giờ. Sau đó lặp liên tục: đến lượt thì đọc ga, so ngưỡng và tự bật còi, quạt hút nếu vượt; kiểm tra kết nối MQTT, nếu
+mất thì thử nối lại; nếu có kết nối thì xử lý lệnh từ Hub, báo trạng thái cửa khi cửa đổi, và đến chu kỳ thì đọc nhiệt
+độ, độ ẩm, ánh sáng rồi gửi lên.
+
+*Tại sao thiết kế như vậy.* Bước đo ga được đặt trước bước kiểm tra MQTT để vẫn chạy khi mất mạng: báo động rò ga không
+được phụ thuộc vào Hub. Vòng lặp không dùng lệnh chờ (delay) dài mà so thời gian từng việc, nhờ đó ESP32 vẫn phản hồi
+nhanh lệnh từ Hub trong lúc chờ các chu kỳ đo. Còi do Hub bật được tắt khi mất kết nối, vì lúc đó không còn ai gửi được
+lệnh tắt.
+
+Giải thích các con số trong Hình 3.1:
+
+- 60 giây sấy: sau khi cấp nguồn, sợi đốt của MQ-2 cần thời gian nóng lên; trong khoảng này số đo cao giả nên bị bỏ.
+- 2 giây: chu kỳ đọc MQ-2 và gửi tin gas. Chu kỳ ngắn để phát hiện rò ga sớm.
+- 80%: ngưỡng hết rò ga bằng 80% ngưỡng báo (độ trễ, xem Hình 2.9).
+- 5 giây: khi mất kết nối MQTT, ESP32 thử nối lại 5 giây một lần.
+- 50 ms (mili giây, 1 ms = 1/1000 giây): trạng thái chân cửa phải giữ nguyên 50 ms mới được tính là đổi, để bỏ qua
+  hiện tượng tiếp điểm bị rung (dội) lúc đóng mở cửa.
+- 10 giây: chu kỳ đọc SHT30, BH1750 và gửi tin env; chỉnh được từ 2 đến 3600 giây trên trang Cài đặt.
+- NTP (Network Time Protocol) là giao thức lấy giờ chuẩn qua mạng; mỗi tin gửi đi phải có thời gian (ts) nên ESP32
+  phải lấy giờ trước khi gửi.
+- Bước "đặt mức tắt cho 4 chân rơ-le, còi" thực hiện trước khi bật chế độ xuất, để lúc khởi động rơ-le và còi không
+  bị kích nhầm.
+
+Chi tiết từng bước:
 
 - ESP32 khởi tạo các chân GPIO (đặt mức tắt cho 4 chân rơ-le trước khi chuyển sang chế độ xuất), đường I2C, kết
   nối Wi-Fi và lấy thời gian từ máy chủ NTP.
@@ -997,7 +1363,7 @@ Sau khi máy tính khởi động lại, các container tự chạy lại, khố
 | 9 | Ổ cắm cập nhật firmware từ chối đăng nhập dù đúng mật khẩu | Bật Third-Party Compatibility trong ứng dụng Tapo; phân loại mã lỗi để báo đúng nguyên nhân |
 | 10 | Mỗi lần chỉnh ngưỡng, thời gian phải sửa mã hoặc tệp cấu hình | Đưa các thông số lên trang cài đặt, áp dụng ngay và lưu lại |
 | 11 | Chỉnh chu kỳ gửi, hiệu chỉnh cảm biến phải nạp lại firmware | Hub gửi cấu hình xuống ESP32 qua MQTT (tin giữ lại) |
-| 12 | Chân AO của MQ-2 ra tới 5 V, vượt mức chịu của GPIO ESP32 | Chia áp 10 kΩ / 20 kΩ, dùng GPIO34 thuộc ADC1 |
+| 12 | Chân AO của MQ-2 cấp 5 V ra tới 5 V, vượt mức chịu của GPIO ESP32 | Cấp nguồn 3,3 V cho MQ-2 để AO không vượt 3,3 V, dùng GPIO34 thuộc ADC1 |
 | 13 | MQ-2 mới cấp nguồn đọc cao giả | Bỏ qua 60 giây đầu để sợi đốt nóng lên |
 | 14 | Rò ga mà mất Wi-Fi hoặc Hub thì không có cảnh báo | ESP32 tự bật còi và quạt hút khi vượt ngưỡng; Hub dùng trễ 80% ngưỡng để không bật tắt liên tục |
 | 15 | Luật bật quạt theo tư thế nằm và nhiệt độ phụ thuộc vào việc nhận tư thế chính xác | Đổi sang luật theo vị trí, không xét tư thế và nhiệt độ (ngồi ở ghế đủ lâu thì bật, rời ghế thì tắt) |

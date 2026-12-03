@@ -181,17 +181,17 @@ Giải nghĩa: `ts` là thời điểm (ISO 8601, múi giờ UTC); `seq` là s�
 - **SHT30**: đo **nhiệt độ** (°C) và **độ ẩm** (%).
 - **BH1750**: đo **ánh sáng** theo đơn vị **lux** (50 lux ≈ phòng khá tối; ngưỡng "tối" mặc định của dự án).
 - **MC-38**: **công tắc từ** báo cửa. Một nam châm gắn cánh cửa, một cảm biến gắn khung; khi cửa mở, nam châm rời ra và mạch hở, ESP32 gửi `{"open":true}`.
-- **MQ-2**: cảm biến **khí gas và khói** (xem bên dưới). Gắn vào chân GPIO34 của `esp1` qua cầu chia áp.
+- **MQ-2**: cảm biến **khí gas và khói** (xem bên dưới). Cấp nguồn 3,3 V, chân AO nối thẳng GPIO34 của `esp1`.
 - **Buzzer**: loa nhỏ kêu bíp, Hub bật khi có cảnh báo rời phòng hoặc rò ga; ESP32 cũng tự bật khi tự đo thấy rò ga.
 
 **Ổ cắm thông minh Tapo P100.** Cắm đèn chính vào ổ; ổ có Wi-Fi và nhận lệnh bật/tắt. Bên trong là một **rơ-le**.
 
 **Rơ-le** là công tắc **cơ khí** điều khiển bằng điện: cuộn dây hút một tiếp điểm để đóng hoặc ngắt mạch. Đóng ngắt tạo tia lửa nhỏ và mài mòn tiếp điểm, nên **bật tắt dồn dập làm hỏng rơ-le nhanh** và có thể nguy hiểm với tải như quạt. Đó là lý do Mục 9 có nhiều lớp bảo vệ.
 
-**Mô-đun relay 4 kênh (trên `esp1`).** Là một bảng mạch gồm bốn rơ-le, mỗi rơ-le có một chân điều khiển `IN1`..`IN4` nối vào GPIO16, 17, 18, 19 của ESP32. Tải điện lưới (220 V) đi qua tiếp điểm của rơ-le (chân `COM` và `NO`), **không đi qua mạch điều khiển**. Ba điểm cần hiểu:
+**Mô-đun relay 4 kênh (trên `esp1`).** Là một bảng mạch gồm bốn rơ-le, mỗi rơ-le có một chân điều khiển `IN1`..`IN4` nối vào GPIO16, 17, 18, 19 của ESP32. Tải (quạt và đèn DC 12 V của mô hình nhà) đi qua tiếp điểm của rơ-le (chân `COM` và `NO`), **không đi qua mạch điều khiển**. Ba điểm cần hiểu:
 - **Kích mức thấp (active LOW).** Mô-đun phổ biến đóng rơ-le khi chân IN bị kéo xuống **LOW** (mức 0), mở khi HIGH. Vì vậy trong firmware "bật" là ghi LOW (`RELAY_ON = LOW`).
 - **Đặt mức tắt trước khi chuyển chân sang OUTPUT.** Lúc mới cấp điện, chân của chip chưa có mức xác định; nếu cho thành ngõ ra trước rồi mới ghi giá trị thì có thể có một nhịp LOW ngắn làm rơ-le "tách" một tiếng, bật nhầm thiết bị. Firmware ghi mức tắt rồi mới `pinMode(OUTPUT)` để khởi động êm.
-- **Cách ly và nguồn.** Cuộn rơ-le cần dòng khá lớn so với chân ESP32, nên mô-đun thường có transistor và **optocoupler** (linh kiện ghép quang: tín hiệu đi qua ánh sáng nên mạch điều khiển và mạch cuộn rơ-le cách ly điện với nhau). Nên cấp nguồn 5 V riêng cho cuộn (chân `JD-VCC`, bỏ jumper nối với `VCC`) để cuộn không làm sụt áp ESP32. Dự án nối `VCC` của mô-đun vào `VIN` 5 V; nguồn riêng chỉ là khuyến nghị.
+- **Cách ly và nguồn.** Cuộn rơ-le cần dòng khá lớn so với chân ESP32, nên mô-đun thường có transistor và **optocoupler** (linh kiện ghép quang: tín hiệu đi qua ánh sáng nên mạch điều khiển và mạch cuộn rơ-le cách ly điện với nhau). Nên cấp nguồn 5 V riêng cho cuộn (chân `JD-VCC`, bỏ jumper nối với `VCC`) để cuộn không làm sụt áp ESP32. Dự án bỏ jumper, nối `VCC` vào 3V3 (để mức cao 3,3 V của GPIO tắt hẳn optocoupler) và `JD-VCC` vào 5 V.
 
 Bốn kênh dùng id thiết bị trên MQTT: kênh 1 `relay1` (quạt hút, bật tay bất kỳ lúc nào và tự bật khi rò ga), kênh 2 `fan` (quạt phòng khách, tự động), kênh 3 `nightlight` (đèn ngủ, tự động), kênh 4 `relay4` (chỉ bật tay). ESP32 nhận `home/device/{id}/set` và báo lại `home/device/{id}/state`, nên với Hub nó trông giống ổ P100 (tái dùng nguyên chống dồn lệnh, ưu tiên lệnh tay, nhật ký).
 
@@ -199,7 +199,7 @@ Bốn kênh dùng id thiết bị trên MQTT: kênh 1 `relay1` (quạt hút, b�
 - Phải **sấy nóng** mới ổn định: vài chục giây đầu sau khi cấp điện số đo cao giả. Firmware bỏ qua 60 giây đầu.
 - Số đo chỉ là mức tương đối, **chưa quy ra ppm** nếu không hiệu chuẩn với khí chuẩn; dự án gửi số ADC thô (`raw`, 0..4095).
 
-**ADC trên ESP32.** ADC (Analog-to-Digital Converter) là bộ chuyển điện áp (liên tục) thành số nguyên. ESP32 có độ phân giải 12 bit nên cho giá trị 0..4095. Hai điều cần nhớ: (1) ESP32 có hai bộ ADC, **ADC2 không dùng được khi Wi-Fi đang bật**, nên cảm biến phải nối vào chân thuộc **ADC1** (như GPIO34); (2) chân ESP32 chỉ chịu tối đa **3,3 V**, trong khi `AO` của MQ-2 (cấp 5 V) có thể ra gần 5 V, nên phải qua **cầu chia áp** hai điện trở: AO → 10 kΩ → GPIO34 → 20 kΩ → GND, điện áp tới chân bằng 2/3 điện áp `AO`, tối đa khoảng 3,3 V. Firmware đặt suy hao `ADC_11db` để đo được dải điện áp tới khoảng 3,1 V.
+**ADC trên ESP32.** ADC (Analog-to-Digital Converter) là bộ chuyển điện áp (liên tục) thành số nguyên. ESP32 có độ phân giải 12 bit nên cho giá trị 0..4095. Hai điều cần nhớ: (1) ESP32 có hai bộ ADC, **ADC2 không dùng được khi Wi-Fi đang bật**, nên cảm biến phải nối vào chân thuộc **ADC1** (như GPIO34); (2) chân ESP32 chỉ chịu tối đa **3,3 V**; dự án cấp nguồn 3,3 V cho MQ-2 nên `AO` không vượt 3,3 V và nối thẳng GPIO34 (nếu cấp 5 V thì `AO` có thể ra gần 5 V, khi đó phải thêm cầu chia áp). Firmware đặt suy hao `ADC_11db` để đo được dải điện áp tới khoảng 3,1 V.
 
 **Hysteresis (trễ) khi báo động.** Số đo luôn dao động quanh một mức. Nếu bật và tắt báo động cùng một ngưỡng thì khi giá trị chạm ngưỡng còi và quạt hút sẽ bật tắt liên tục. Giải pháp là dùng **hai ngưỡng**: bật khi `raw ≥ ngưỡng` (mặc định 1800), chỉ tắt khi `raw` xuống dưới **80% ngưỡng**. Cùng nguyên lý với vùng đệm 50–400 lux ở Mục 9.
 

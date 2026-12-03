@@ -189,17 +189,26 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO21, SCL → GPIO22 |
 | BH1750 GY-302 (ánh sáng) | chung bốn chân trên với SHT30 |
 | MC-38 (cửa) | một dây → GPIO27, dây kia → GND |
-| Buzzer 5V | GPIO25 → điện trở 1k → cực B transistor NPN; E → GND; buzzer (+) → VIN, (−) → cực C |
-| MQ-2 (khí ga) | VCC → VIN (5V), GND → GND, AO → điện trở 10k → GPIO34 → điện trở 20k → GND; chân DO bỏ trống |
-| Relay 4 kênh | VCC → VIN (5V), GND → GND, IN1, IN2, IN3, IN4 → GPIO16, 17, 18, 19 |
+| Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO25 |
+| MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO34; chân DO bỏ trống |
+| Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO16, 17, 18, 19 |
+| Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của cả hai LM2596 |
+| LM2596 #2 (chỉnh 5V) | OUT+ → VIN của ESP32 và JD-VCC; OUT− → GND |
+| LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3; OUT− → cực − của quạt, đèn |
 
-Không nối buzzer 5V thẳng vào chân GPIO: chân ESP32 chỉ ra 3,3 V và không đủ dòng.
+Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO25. Còi thụ động nên firmware phát xung PWM 2,7 kHz
+(`BUZZER_HZ`). Phải cấp VCC từ 3V3: cấp 5V thì GPIO không tắt được còi.
 
-MQ-2 cấp 5V nên chân AO có thể ra tới 5V, trong khi GPIO chỉ chịu 3,3 V: bắt buộc có cầu chia áp 10k/20k như bảng.
+MQ-2 cấp 3,3 V nên chân AO không vượt 3,3 V, nối thẳng GPIO34 không cần chia áp. Không cấp MQ-2 từ VIN (5V) khi AO
+nối thẳng GPIO: AO có thể ra tới 5 V và làm hỏng chân.
 Mô-đun relay phổ biến kích mức thấp (firmware đặt `RELAY_ON = LOW`); nếu mô-đun của bạn kích mức cao thì đổi
-thành `HIGH` trong `src/main.cpp`. Nên cấp nguồn riêng cho relay (bỏ jumper JD-VCC); chạy tất cả qua cổng USB, dòng
-tổng khoảng 450 mA, mạch có thể sụt áp và tự khởi động lại. Tải 220V đi qua tiếp điểm COM và NO của relay,
-không đi qua board.
+thành `HIGH` trong `src/main.cpp`. Phải bỏ jumper JD-VCC và cấp VCC của mô-đun bằng 3V3: để jumper với VCC 5V thì
+mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt và đèn DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
+NO ra cực + của tải, cực − của tải về OUT− của LM2596 #1. Dòng tải không đi qua board.
+
+**Chỉnh LM2596 trước khi nối.** Cấp 24V vào từng mô-đun, vặn biến trở và đo bằng đồng hồ cho tới khi ra đúng 5,0V
+(mô-đun #2) và 12V (mô-đun #1), rồi mới nối ra tải. Mô-đun mới mua có thể đang ra gần 24V: nối thẳng vào VIN sẽ
+cháy ESP32. Khi cắm USB để nạp firmware thì tháo dây VIN.
 
 Bốn kênh relay: kênh 1 quạt hút (`relay1`: bấm tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 quạt phòng khách (`fan`),
 kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 và 3 chạy tự động; bấm tay cần chuyển sang Manual.
@@ -228,7 +237,7 @@ mục "Khí ga (MQ-2)"). Hub gửi xuống topic
 vẫn phải sửa `secrets.h` rồi nạp lại.
 
 **Nếu không được.** Monitor báo "SHT30 không trả lời": xem lại dây SDA/SCL. Cửa báo ngược: đổi `DOOR_OPEN`
-thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem lại cầu chia áp và chân GPIO34. Relay đảo ngược (bật là tắt): đổi `RELAY_ON`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
+thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem lại dây AO và chân GPIO34. Relay đảo ngược (bật là tắt): đổi `RELAY_ON`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
 
 ---
 
