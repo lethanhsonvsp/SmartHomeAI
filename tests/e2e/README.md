@@ -1,6 +1,6 @@
 # E2E SC01-SC11
 
-Mosquitto thật + Hub thật (`dotnet run --no-build`, cổng 5099, không Postgres) + sim phát kịch bản; kiểm qua bus `home/#` và `/api/state`.
+Mosquitto thật + Hub thật (`dotnet run --no-build`, cổng 5099, không ghi SQLite) + sim phát kịch bản; kiểm qua bus `home/#` và `/api/state`.
 
 ```
 docker compose up -d mosquitto

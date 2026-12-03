@@ -20,7 +20,7 @@ Quy ước: những chỗ ghi **[chưa chạy thật]** nghĩa là lúc viết, 
 10. Lập trình đồng thời và tranh chấp luồng
 11. Thời gian, kiểm thử và mô phỏng
 12. Máy chủ Hub: HTTP, API, khóa API, Blazor
-13. Cơ sở dữ liệu PostgreSQL và ghi log
+13. Cơ sở dữ liệu SQLite và ghi log
 14. Triển khai: Docker, systemd, môi trường
 15. Thống kê cơ bản dùng trong đồ án
 16. MATLAB và phân tích thực nghiệm
@@ -48,13 +48,13 @@ Các khối và đường đi của thông tin:
 ```
  Camera ──RTSP──► AI (Python) ──┐
                                 │  MQTT (qua broker Mosquitto)
- ESP32 (nhiệt, sáng, cửa, ga) ───┼────────────► HUB (C#) ──► PostgreSQL (lưu log)
+ ESP32 (nhiệt, sáng, cửa, ga) ───┼────────────► HUB (C#) ──► SQLite (lưu log)    
                                 │                │  ▲
  Ổ cắm P100 (đèn) và relay ◄─────┘  MQTT          │  └── Dashboard (Blazor, trình duyệt)
   trên ESP32 (quạt, đèn ngủ, quạt hút, còi)
         ▲                                        │
         └────────── lệnh bật/tắt ◄───────────────┘
-                                       MATLAB đọc CSV xuất từ PostgreSQL để phân tích
+                                       MATLAB đọc CSV xuất từ SQLite để phân tích
 ```
 
 Nguyên tắc quan trọng nhất của thiết kế: **AI chỉ nhìn và báo cáo; Hub mới là bộ não ra quyết định.** Lý do ở Mục 8.
@@ -80,7 +80,7 @@ Khi chưa có phần cứng, mọi thứ chạy với **mô phỏng** (thư mụ
 
 ## 2. Mạng máy tính tối thiểu cần biết
 
-**Địa chỉ IP và cổng (port).** Mỗi máy trong mạng có một địa chỉ IP (ví dụ `192.168.1.10`). Trên một máy có nhiều chương trình cùng nhận kết nối, nên mỗi chương trình nghe ở một **cổng** (số từ 0–65535). Địa chỉ đầy đủ là `IP:cổng`. Trong dự án: broker MQTT nghe cổng `1883`, Hub nghe `5080` (Production), PostgreSQL `5432`, luồng hình của AI `8090`.
+**Địa chỉ IP và cổng (port).** Mỗi máy trong mạng có một địa chỉ IP (ví dụ `192.168.1.10`). Trên một máy có nhiều chương trình cùng nhận kết nối, nên mỗi chương trình nghe ở một **cổng** (số từ 0–65535). Địa chỉ đầy đủ là `IP:cổng`. Trong dự án: broker MQTT nghe cổng `1883`, Hub nghe `5080` (Production), luồng hình của AI `8090`.
 
 **LAN và `localhost`.** LAN là mạng nội bộ trong nhà. `localhost` (hay `127.0.0.1`) nghĩa là "chính máy này", chỉ chương trình trên cùng máy mới gọi được.
 
@@ -463,15 +463,15 @@ Máy khách gửi header `X-Api-Key: <khóa>`. Hub so khóa như sau: **băm c�
 
 ---
 
-## 13. Cơ sở dữ liệu PostgreSQL và ghi log
+## 13. Cơ sở dữ liệu SQLite và ghi log
 
-**Cơ sở dữ liệu quan hệ** lưu dữ liệu thành các **bảng** (hàng và cột) và truy vấn bằng SQL. **PostgreSQL** là một hệ như vậy; dự án chạy nó bằng Docker.
+**Cơ sở dữ liệu quan hệ** lưu dữ liệu thành các **bảng** (hàng và cột) và truy vấn bằng SQL. **SQLite** là một hệ như vậy, dạng nhúng: thư viện chạy ngay trong Hub, toàn bộ dữ liệu nằm trong một file (`data/smarthome.db`), không cần máy chủ CSDL riêng.
 
 **Các bảng ghi log** (do Hub tạo từ `sql/*.sql` khi khởi động):
 - `sensor_reading`: nhiệt độ, độ ẩm, lux theo thời gian;
 - `door_event`: cửa mở/đóng;
 - `device_command_log`: mọi lệnh bật/tắt, kèm nguồn (`auto`, `manual`, `alert`);
-- `ai_event`: sự kiện từ AI (kiểu JSONB, tức JSON lưu có cấu trúc);
+- `ai_event`: sự kiện từ AI (cột `payload` lưu chuỗi JSON);
 - `occupancy_log`: mỗi lần trạng thái hiện diện đổi;
 - `alert_log`: lúc báo, lúc hủy, lý do, phản hồi.
 
@@ -487,13 +487,13 @@ Máy khách gửi header `X-Api-Key: <khóa>`. Hub so khóa như sau: **băm c�
 
 ## 14. Triển khai: Docker, systemd, môi trường
 
-**Docker.** Chạy chương trình trong "container" đóng gói sẵn. `docker compose up -d` dựng PostgreSQL và Mosquitto; profile `secure` dựng thêm broker bảo mật ở cổng 1884.
+**Docker.** Chạy chương trình trong "container" đóng gói sẵn. `docker compose up -d` dựng Mosquitto, Hub và Dashboard; profile `secure` dựng thêm broker bảo mật ở cổng 1884.
 
 **systemd.** Trình quản lý dịch vụ của Linux. File `smarthome-hub.service` mô tả cách chạy Hub: chạy khi máy khởi động, **tự khởi động lại** khi chết (`Restart=always`, chờ 5 giây), chạy dưới một tài khoản riêng. Mục tiêu: chạy 24/7. **[chưa chạy thật]**
 
-**Môi trường (Development, Production).** Cùng một chương trình có hai chế độ cấu hình. **Development:** thoải mái, có cấu hình mẫu và chuỗi kết nối DB cục bộ. **Production:** chặt chẽ, thiếu khóa hoặc tài khoản thì không khởi động, nghe `127.0.0.1`, bí mật nằm ở biến môi trường.
+**Môi trường (Development, Production).** Cùng một chương trình có hai chế độ cấu hình. **Development:** thoải mái, có cấu hình mẫu. **Production:** chặt chẽ, thiếu khóa hoặc tài khoản thì không khởi động, nghe `127.0.0.1`, bí mật nằm ở biến môi trường.
 
-**Biến môi trường và tệp bí mật.** Bí mật (khóa API, mật khẩu MQTT, mật khẩu DB) **không** ghi trong kho mã. Production đặt trong `/etc/smarthome/hub.env` (systemd đọc qua `EnvironmentFile`). Tên có dạng `Api__Key`, `Mqtt__User`, `Mqtt__Password`, `ConnectionStrings__Postgres` (hai gạch dưới thay cho dấu `:` của cấu hình).
+**Biến môi trường và tệp bí mật.** Bí mật (khóa API, mật khẩu MQTT) **không** ghi trong kho mã. Production đặt trong `/etc/smarthome/hub.env` (systemd đọc qua `EnvironmentFile`). Tên có dạng `Api__Key`, `Mqtt__User`, `Mqtt__Password` (hai gạch dưới thay cho dấu `:` của cấu hình).
 
 **Xem mã.** `infra/systemd/`, `docker-compose.yml`, `.env.example`, `docs/huong-dan-thuc-hien.md` (mục triển khai).
 
@@ -524,7 +524,7 @@ Máy khách gửi header `X-Api-Key: <khóa>`. Hub so khóa như sau: **băm c�
 **MATLAB** là phần mềm tính toán và vẽ biểu đồ, phổ biến trong nghiên cứu. Dự án dùng nó **sau khi có dữ liệu** để phân tích, không nằm trong luồng chạy thời gian thực.
 
 **Quy trình:**
-1. Hub ghi dữ liệu vào PostgreSQL.
+1. Hub ghi dữ liệu vào file SQLite.
 2. `tools/export_csv.py` xuất các bảng ra CSV.
 3. Bạn tự tạo `truth_labels.csv` (cột `ts` và `truth` = `home` hoặc `away`), mỗi dòng là lúc trạng thái thật đổi.
 4. Chạy `run_all.m` trong thư mục `matlab/`; kết quả (PNG, CSV) vào `matlab/out/`.
@@ -574,7 +574,7 @@ Tình huống: 12:00:00, bạn ngồi trên sofa đã được 30 giây, quạt 
 5. **Occupancy.** Có người ở vùng `sofa` thuộc vùng phòng nên trạng thái là `Occupied`.
 6. **Automation.** Điều kiện quạt: `Occupied`, có người ở vùng sofa liên tục đủ 30 giây (`SofaFor`). Không bị chặn bởi lệnh tay (30 phút), cooldown, giới hạn giờ hay `StartupGrace` nên chẩn đoán là `WillTurnOn`.
 7. **CommandGate.** Khoảng cách từ lệnh trước tới thiết bị này đủ 3 giây nên cho gửi (nếu chưa đủ, lệnh bị giữ và gộp).
-8. **Hub → broker.** Hub gửi `home/device/fan/set` với `{"on":true,"source":"auto"}` và ghi lệnh vào hàng đợi log PostgreSQL.
+8. **Hub → broker.** Hub gửi `home/device/fan/set` với `{"on":true,"source":"auto"}` và ghi lệnh vào hàng đợi log SQLite.
 9. **Broker → ESP32.** Firmware nhận trên topic `home/device/fan/set`, ghi mức LOW ra chân GPIO17 (kênh 2, kích mức thấp) để đóng rơ-le, rồi gửi `home/device/fan/state` với `{"on":true}` (retained).
 10. **Hub xác nhận.** Hub nhận `state=on`, thôi chờ gửi lại, ghi vào nhật ký quyết định (một dòng giải thích vì sao quạt bật, chẳng hạn do có người ngồi sofa). Dashboard hiện quạt đang bật.
 11. **Sau đó.** Nếu bạn tắt quạt bằng tay, thiết bị báo `state=off` mà Hub không vừa gửi lệnh nào, nên Hub coi đó là lệnh tay và 30 phút sau đó không tự bật lại quạt. Nếu bạn rời sofa và sofa trống 2 phút, Hub tự gửi lệnh tắt quạt theo cùng đường đi này.
@@ -629,7 +629,7 @@ Mọi bước từ 2 đến 10 đã được kiểm bằng mô phỏng; mô ph�
 | Payload | Nội dung của một tin MQTT |
 | Pixel | Điểm ảnh |
 | Pose | Tư thế, ở đây là vị trí các khớp xương |
-| PostgreSQL | Hệ cơ sở dữ liệu quan hệ |
+| SQLite | Hệ cơ sở dữ liệu quan hệ dạng nhúng, lưu trong một file |
 | Publish/Subscribe | Gửi tin lên topic / đăng ký nhận tin từ topic |
 | QoS | Mức đảm bảo giao tin MQTT (0, 1, 2) |
 | Race condition | Lỗi do hai luồng tranh nhau sửa một dữ liệu |

@@ -35,8 +35,8 @@ Mở trình duyệt: http://localhost:5037
 **Bạn sẽ thấy.** Trang SmartHomeAI, góc trên phải có chấm xanh "Hub chạy". Camera báo "Camera tắt", các
 hàng cảm biến hiện dấu gạch. Như vậy là đúng, vì chưa có nguồn dữ liệu nào.
 
-**Giải thích.** Lệnh `docker compose up` dựng bốn "hộp" (container): `postgres` (cơ sở dữ liệu),
-`mosquitto` (bưu điện MQTT), `hub` (bộ não), `dashboard` (trang web, kèm AI và mô phỏng).
+**Giải thích.** Lệnh `docker compose up` dựng ba "hộp" (container): `mosquitto` (bưu điện MQTT),
+`hub` (bộ não, kèm file cơ sở dữ liệu SQLite), `dashboard` (trang web, kèm AI và mô phỏng).
 Xem chúng bằng `docker compose ps`.
 
 **Nếu không được.**
@@ -321,7 +321,7 @@ Quy tắc làm việc trong dự án, rút từ bài này:
 - Trang Cài đặt chia tab: camera (cả tài khoản), mô hình, ổ cắm, thông số bộ cảm biến, thông số
   tự động hóa. Lưu là áp dụng ngay, không phải sửa mã hay tệp cấu hình.
 
-**Đã có, kiểm bằng mô phỏng và test.** Occupancy, Automation, Alert, Hub (MQTT, API, ghi PostgreSQL),
+**Đã có, kiểm bằng mô phỏng và test.** Occupancy, Automation, Alert, Hub (MQTT, API, ghi SQLite),
 Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa API (profile `secure`).
 
 **Đã viết nhưng chưa thử đủ.**
@@ -340,8 +340,8 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
 
 ## Phụ lục cho người triển khai
 
-- **Chạy Hub ngoài Docker:** `dotnet run` dùng cổng 5002 trong `launchSettings.json`. Máy đã có PostgreSQL
-  khác thì đặt `POSTGRES_PORT` cho compose và ghi đè `ConnectionStrings__Postgres`.
+- **Chạy Hub ngoài Docker:** `dotnet run` dùng cổng 5002 trong `launchSettings.json`. Nhật ký ghi vào file
+  SQLite `data/smarthome.db` (tính từ thư mục chạy); đổi chỗ bằng `ConnectionStrings__Sqlite`, để trống thì không ghi.
 - **Chạy Dashboard ngoài Docker với camera:** nhập IP, tài khoản, mật khẩu camera ở trang Cài đặt (`/setup`),
   lưu vào `ai/config/camera-source.txt` (không commit) và thắng cấu hình. Hoặc đặt trong `appsettings.Local.json`:
   `{ "Ai": { "Source": "rtsp://..." } }`. Dừng container dashboard trước: `docker compose stop dashboard`.

@@ -75,7 +75,7 @@ def dotnet_ok():
 def hub(dotnet_ok, tmp_path):
     bus = Bus()
     bus.clear_retained()
-    env = {**os.environ, "ConnectionStrings__Postgres": "", "Alerts__FirstAfter": "00:00:05",
+    env = {**os.environ, "ConnectionStrings__Sqlite": "", "Alerts__FirstAfter": "00:00:05",
            "Occupancy__VerifyAway": "00:00:05", "Occupancy__StateStale": "00:00:03",
            "ASPNETCORE_ENVIRONMENT": "Production", "Mqtt__Port": str(MQTT_PORT),
            # thời gian thật nén cùng speed 8; lệnh tay lưu vào tệp tạm riêng từng test

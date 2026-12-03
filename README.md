@@ -10,7 +10,7 @@ Nhà thông minh tự chủ: nhận diện hành động, theo dõi hiện diệ
 - `firmware/esp32` — firmware ESP32: SHT30, BH1750, MC-38, buzzer, MQ-2 (khí ga), relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
 - `sim/` — mô phỏng ESP32 (kể cả relay), P100, camera (chưa có phần cứng).
 - `matlab/` — phân tích thực nghiệm.
-- `infra/` — Mosquitto, unit systemd. `docker-compose.yml` chỉ chạy PostgreSQL + Mosquitto.
+- `infra/` — Mosquitto, unit systemd. `docker-compose.yml` chạy Mosquitto, Hub và Dashboard; nhật ký lưu SQLite (`data/smarthome.db`).
 
 ## Chạy nhanh trên Linux (Debian/Ubuntu)
     ./run.sh      # cài .NET 10, Python venv, Docker, mô hình pose, dựng mã, bật Mosquitto
@@ -29,6 +29,6 @@ echo 'AI_SOURCE=rtsp://user:pass@IP:554/stream2' > .env   # nguồn camera; có 
 docker compose up -d --build                              # mở http://localhost:5037
 ```
 
-Bốn container: `postgres`, `mosquitto`, `hub` (Hub + cầu nối ổ cắm P100), `dashboard` (giao diện + AI camera + mô phỏng; mô hình YOLOv8m tải sẵn lúc build). Chạy nền (`restart: unless-stopped`); dừng bằng `docker compose stop`, xóa cả dữ liệu bằng `docker compose down -v`. Thêm mô hình: `AI_MODELS="yolov8m-pose yolov8s-pose"` trong `.env` rồi build lại. Đổi cổng giao diện: `DASHBOARD_PORT`. Container `hub` đặt `TZ: Asia/Ho_Chi_Minh` để chế độ đêm (mặc định 22h–6h) tính theo giờ Việt Nam. Hub trong container ở chế độ Development (Mosquitto dev cho kết nối ẩn danh); production cần khóa API và tài khoản MQTT.
+Ba container: `mosquitto`, `hub` (Hub + cầu nối ổ cắm P100, file SQLite trong volume `hubdata`), `dashboard` (giao diện + AI camera + mô phỏng; mô hình YOLOv8m tải sẵn lúc build). Chạy nền (`restart: unless-stopped`); dừng bằng `docker compose stop`, xóa cả dữ liệu bằng `docker compose down -v`. Thêm mô hình: `AI_MODELS="yolov8m-pose yolov8s-pose"` trong `.env` rồi build lại. Đổi cổng giao diện: `DASHBOARD_PORT`. Container `hub` đặt `TZ: Asia/Ho_Chi_Minh` để chế độ đêm (mặc định 22h–6h) tính theo giờ Việt Nam. Hub trong container ở chế độ Development (Mosquitto dev cho kết nối ẩn danh); production cần khóa API và tài khoản MQTT.
 
 Phát triển trên máy vẫn như cũ (`./run.sh`, `dotnet run` Dashboard); khi đó dừng container trùng cổng: `docker compose stop dashboard hub`.

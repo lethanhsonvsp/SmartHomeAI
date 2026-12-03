@@ -4,7 +4,7 @@ namespace SmartHomeAI.Dashboard.Services;
 
 public enum HubStatus { Checking, Running, Started, Failed }
 
-/// <summary>Khi Dashboard lên: bật Mosquitto và PostgreSQL (nếu cần, qua docker compose) và Hub (nếu /health không đáp). Chỉ dừng Hub do chính nó tạo.</summary>
+/// <summary>Khi Dashboard lên: bật Mosquitto (nếu cần, qua docker compose) và Hub (nếu /health không đáp). Chỉ dừng Hub do chính nó tạo.</summary>
 public class HubLauncher(IConfiguration cfg, ILogger<HubLauncher> log) : IHostedService
 {
     Process? _child;
@@ -26,12 +26,10 @@ public class HubLauncher(IConfiguration cfg, ILogger<HubLauncher> log) : IHosted
             var root = Repo.Root(cfg);
             var url = cfg["Hub:BaseUrl"] ?? "http://localhost:5002";
             if (cfg.GetValue("Startup:StartMosquitto", true) && !Repo.PortOpen("localhost", 1883)) await Compose(root, "mosquitto");
-            if (cfg.GetValue("Hub:UsePostgres", false) && !await PostgresReady(root)) await Compose(root, "postgres");
             if (await Healthy(url)) { Status = HubStatus.Running; return; }
 
             var psi = Repo.Psi(cfg["Hub:Command"] ?? "dotnet", cfg["Hub:Args"] ?? "run --project src/SmartHomeAI.Hub --no-launch-profile", root, false);
             psi.Environment["ASPNETCORE_URLS"] = url;
-            if (!cfg.GetValue("Hub:UsePostgres", false)) psi.Environment["ConnectionStrings__Postgres"] = "";
             _child = Process.Start(psi);
             log.LogInformation("Đã khởi động Hub (pid {Pid})", _child?.Id);
             for (var i = 0; i < 90 && _child is { HasExited: false }; i++)
@@ -55,22 +53,8 @@ public class HubLauncher(IConfiguration cfg, ILogger<HubLauncher> log) : IHosted
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             await p!.WaitForExitAsync(cts.Token);
             if (p.ExitCode != 0) log.LogWarning("docker compose thoát mã {Code}", p.ExitCode);
-            else if (service == "postgres")
-                for (var i = 0; i < 30 && !await PostgresReady(root); i++) await Task.Delay(1000);
         }
         catch (Exception e) { log.LogWarning("Không bật được {Service}: {Msg}", service, e.Message); }
-    }
-
-    static async Task<bool> PostgresReady(string root)
-    {
-        try
-        {
-            using var p = Process.Start(Repo.Psi("docker", "compose exec -T postgres pg_isready -U smarthome", root, false));
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await p!.WaitForExitAsync(cts.Token);
-            return p.ExitCode == 0;
-        }
-        catch (Exception) { return false; }
     }
 
     static async Task<bool> Healthy(string url)

@@ -31,7 +31,7 @@ if ! python3 -c 'import sys,venv,ensurepip; sys.exit(sys.version_info < (3, 11))
 fi
 python3 --version
 
-say "3/6 Docker và Compose (chạy Mosquitto, PostgreSQL)"
+say "3/6 Docker và Compose (chạy Mosquitto)"
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   apt_install docker.io docker-compose-v2
 fi

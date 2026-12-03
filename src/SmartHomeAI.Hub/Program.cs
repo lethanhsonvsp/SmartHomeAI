@@ -1,4 +1,3 @@
-using Npgsql;
 using SmartHomeAI.Core.Alerts;
 using SmartHomeAI.Core.Automation;
 using SmartHomeAI.Core.Occupancy;
@@ -27,14 +26,13 @@ builder.Services.AddSingleton<IMqttPublisher>(sp => sp.GetRequiredService<MqttBu
 builder.Services.AddSingleton<MessageRouter>();
 builder.Services.AddSingleton<SettingsService>();
 
-var cs = builder.Configuration.GetConnectionString("Postgres");
+var cs = builder.Configuration.GetConnectionString("Sqlite");
 if (string.IsNullOrWhiteSpace(cs)) builder.Services.AddSingleton<IEventLog, NullEventLog>();
 else
 {
-    builder.Services.AddSingleton(NpgsqlDataSource.Create(cs));
-    builder.Services.AddSingleton<PgEventLog>();
-    builder.Services.AddSingleton<IEventLog>(sp => sp.GetRequiredService<PgEventLog>());
-    builder.Services.AddHostedService(sp => sp.GetRequiredService<PgEventLog>());
+    builder.Services.AddSingleton(sp => new SqliteEventLog(cs, sp.GetRequiredService<ILogger<SqliteEventLog>>()));
+    builder.Services.AddSingleton<IEventLog>(sp => sp.GetRequiredService<SqliteEventLog>());
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<SqliteEventLog>());
 }
 builder.Services.AddSingleton<TapoP100Adapter>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TapoP100Adapter>());
@@ -47,7 +45,7 @@ if (!app.Environment.IsDevelopment())
         throw new InvalidOperationException($"Config '{k}' is required outside Development (env {k.Replace(":", "__")}).");
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
-app.MapGet("/health", (IServiceProvider sp) => Results.Ok(new { status = "ok", dbDropped = sp.GetService<PgEventLog>()?.Dropped ?? 0 }));
+app.MapGet("/health", (IServiceProvider sp) => Results.Ok(new { status = "ok", dbDropped = sp.GetService<SqliteEventLog>()?.Dropped ?? 0 }));
 app.MapGet("/api/state", (HubState s) => Results.Json(s.Snapshot()));
 app.MapGet("/api/history", (string? minutes, HubState s) =>
     HistoryStore.ParseMinutes(minutes) is { } m ? Results.Json(s.History.Query(m))

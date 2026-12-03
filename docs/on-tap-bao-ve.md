@@ -21,7 +21,7 @@ Phần lý thuyết nền (MQTT là gì, HOG, máy trạng thái, rơ-le...) n�
 | 5 | Tự động hóa và bảo vệ rơ-le | Có: P100 và relay thật |
 | 6 | Cảnh báo quên tắt điện | Có: thiết bị thật |
 | 7 | Học thói quen | Có: dữ liệu nhiều tuần |
-| 8 | Backend, dữ liệu, bảo mật | Một phần: PostgreSQL, systemd, 48 giờ |
+| 8 | Backend, dữ liệu, bảo mật | Một phần: SQLite, systemd, 48 giờ |
 | 9 | Kiểm thử và đánh giá (SC, R, MATLAB) | Một phần: MATLAB, dữ liệu thật |
 | 10 | Câu hỏi hóc búa và hạn chế | Có |
 
@@ -38,7 +38,7 @@ Nhà thông minh thường chỉ có "hẹn giờ" hoặc "bấm điện thoại
 Chuỗi xử lý: **Camera → AI Python → (MQTT) → Hub → (MQTT) → ổ cắm đèn, quạt**; thêm ESP32 đo nhiệt độ, ánh sáng, cửa, ga, và điều khiển còi cùng relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
 - Camera Tapo C222 phát luồng hình qua RTSP.
 - AI Python phát hiện người, chia vùng, **chỉ quan sát và báo sự kiện**.
-- Hub (C#) giữ trạng thái, ra quyết định, ghi PostgreSQL.
+- Hub (C#) giữ trạng thái, ra quyết định, ghi SQLite.
 - Dashboard (Blazor) hiển thị và điều khiển.
 - MATLAB phân tích dữ liệu đã ghi.
 
@@ -48,7 +48,7 @@ Nguyên tắc thiết kế quan trọng: **AI chỉ quan sát, Hub mới quyết
 1. Viết hợp đồng dữ liệu (`docs/mqtt-topics.md`, `docs/schemas/`) trước khi viết mã.
 2. Viết mô phỏng (`sim/`) giả ESP32, ổ P100, kịch bản.
 3. Viết lõi thuần (`src/SmartHomeAI.Core`): Occupancy, Automation, Alert, Habit, kèm test.
-4. Viết Hub nối MQTT, API, PostgreSQL.
+4. Viết Hub nối MQTT, API, SQLite.
 5. Viết AI camera (`ai/`).
 6. Viết Dashboard, kiểm thử đầu-cuối, MATLAB.
 7. Ghép phần cứng thật, đo, chỉnh.
@@ -59,7 +59,7 @@ Nguyên tắc thiết kế quan trọng: **AI chỉ quan sát, Hub mới quyết
 Hẹn giờ không biết có người. Hệ thống dùng hiện diện và vị trí (vùng sofa), nên đèn chỉ bật khi có người và tối, quạt phòng khách bật khi có người ngồi ghế liên tục 30 giây và tắt khi ghế trống 2 phút, ban đêm dùng đèn ngủ thay đèn chính, và cảnh báo khi đi vắng quên tắt.
 
 **Q2. Vẽ sơ đồ khối và nói vai trò từng khối.**
-Camera → AI (quan sát) → MQTT → Hub (quyết định, lưu) → MQTT → P100 (đèn, quạt) và ESP32 (buzzer, relay quạt và đèn ngủ); ESP32 gửi nhiệt, ẩm, lux, cửa, ga lên Hub; Dashboard gọi API Hub; MATLAB đọc CSV xuất từ PostgreSQL.
+Camera → AI (quan sát) → MQTT → Hub (quyết định, lưu) → MQTT → P100 (đèn, quạt) và ESP32 (buzzer, relay quạt và đèn ngủ); ESP32 gửi nhiệt, ẩm, lux, cửa, ga lên Hub; Dashboard gọi API Hub; MATLAB đọc CSV xuất từ SQLite.
 
 **Q3. Vì sao tách AI (Python) và Hub (C#) thay vì viết chung?**
 Python có OpenCV và mô hình AI; C# phù hợp dịch vụ chạy 24/7 và test chặt. Tách bằng MQTT cho phép thay camera bằng mô phỏng, và chạy test logic mà không cần camera.
@@ -123,7 +123,7 @@ Không phần cứng riêng; số đo CPU/RAM khi chạy toàn bộ cần RTSP t
 **ESP32** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), BH1750 (ánh sáng lux), MC-38 (công tắc từ báo cửa mở), MQ-2 (khí gas), và điều khiển buzzer cùng mô-đun relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ). **Tapo P100** là ổ cắm thông minh điều khiển đèn chính.
 
 ### 2.2 Từng bước làm
-1. Chạy `docker compose up -d` để có Mosquitto và PostgreSQL.
+1. Chạy `docker compose up -d` để có Mosquitto, Hub và Dashboard.
 2. Xem tin: `mosquitto_sub -t 'home/#' -v`.
 3. Chạy mô phỏng: `python -m sim run SC07 --speed 20` và quan sát tin.
 4. Hub kết nối, đăng ký `home/#` QoS 1, tự nối lại khi mất kết nối (vòng lặp mỗi giây trong `MqttService`).
@@ -525,7 +525,7 @@ Nếu dữ liệu mất ngắn (dưới `UnknownFreeze` = 60 giây) sau khi đã
 ### 6.2 Từng bước làm
 1. Viết `AlertManager` thuần: `Evaluate(input)` trả `RaiseAlert`, `CancelAlert`, `AutoOff`.
 2. Hub gọi sau mỗi tin và mỗi giây (`RunAlerts`), publish `home/alert/{id}` và buzzer `home/sensor/esp1/buzzer/set`.
-3. Ghi lịch sử (lúc báo, lúc hủy, lý do, phản hồi) vào bộ nhớ và PostgreSQL (`alert_log`).
+3. Ghi lịch sử (lúc báo, lúc hủy, lý do, phản hồi) vào bộ nhớ và SQLite (`alert_log`).
 4. Test SC07 (quên tắt khi vắng) và SC11 (mất dữ liệu), R07, R08, R10–R12, R20.
 5. Mã cảnh báo có tiền tố theo giờ khởi động (`AlertOptions.IdPrefix`) để không trùng sau khi Hub khởi động lại.
 
@@ -568,7 +568,7 @@ Occupancy `Unknown`, không `AwayConfirmed`, không cảnh báo, không tắt qu
 Cảnh báo tự hủy khi tắt đèn quạt hoặc người quay lại. Không có tùy chọn "tắt riêng cảnh báo" trong mã mà tôi đã kiểm; nếu hội đồng hỏi, nói thẳng đây là việc chưa làm và cần kiểm lại Dashboard.
 
 **Q13. Vì sao mã cảnh báo thêm tiền tố giờ?**
-Trước đây mã đếm lại từ 1 sau khi Hub khởi động lại, nên bản ghi trong PostgreSQL có thể trùng mã, cập nhật nhầm. Tiền tố `yyMMddHHmmss` giữ mã duy nhất mà không đổi cách đếm trong một lần chạy.
+Trước đây mã đếm lại từ 1 sau khi Hub khởi động lại, nên bản ghi trong CSDL có thể trùng mã, cập nhật nhầm. Tiền tố `yyMMddHHmmss` giữ mã duy nhất mà không đổi cách đếm trong một lần chạy.
 
 **Q14. Có điểm yếu nào còn lại?**
 Cảnh báo chỉ là buzzer và thông điệp MQTT/Dashboard; chưa có thông báo đẩy ra điện thoại. Buzzer chỉ nghe được khi ở gần. Chưa đo trên phần cứng thật. **[CHƯA CHẠY THẬT]**
@@ -652,7 +652,7 @@ Chưa, và luật quạt hiện tại cũng không gọi đến nó. `HabitEngin
 Mô hình học chỉ có hai loại luật: quạt theo nhiệt độ và đèn theo lux (chỉ bật). Học theo giờ hoặc luật tắt là hướng phát triển, chưa làm.
 
 **Q13. Dữ liệu nhiều tuần thu thế nào?**
-Hub ghi log PostgreSQL liên tục (cảm biến, lệnh, hiện diện); xuất CSV bằng `tools/export_csv.py`. Vì vậy cần bật ghi log sớm.
+Hub ghi log SQLite liên tục (cảm biến, lệnh, hiện diện); xuất CSV bằng `tools/export_csv.py`. Vì vậy cần bật ghi log sớm.
 
 **Q14. Rủi ro riêng tư khi học thói quen?**
 Dữ liệu hành vi sinh hoạt nhạy cảm (khi nào có nhà). Dữ liệu chỉ ở máy chủ trong nhà; Production không mở API ra ngoài (nghe `127.0.0.1`). API đọc hiện chưa cần khóa nên cần giới hạn mạng.
@@ -678,7 +678,7 @@ Dựa trên phản hồi người dùng (số lần họ tắt tay ngay sau lệ
 - `MessageRouter`: nhận tin, cập nhật trạng thái, chạy Automation và Alert, gửi lệnh.
 - `HubState`: trạng thái tổng hợp, lịch sử, nhật ký quyết định.
 - API: `GET /health`, `/api/state`, `/api/history`, `/api/events`, `/api/alerts`; ghi: `POST /api/mode`, `/api/device/{id}`, `/api/alerts/{id}/feedback`.
-- `PgEventLog`: ghi PostgreSQL qua **hàng đợi** chạy nền để xử lý MQTT không phải chờ cơ sở dữ liệu.
+- `SqliteEventLog`: ghi SQLite qua **hàng đợi** chạy nền để xử lý MQTT không phải chờ cơ sở dữ liệu.
 
 **Bảo mật:**
 - Các API ghi cần header `X-Api-Key`; so sánh khóa bằng băm SHA-256 và hàm so sánh **hằng thời gian** (`FixedTimeEquals`) để chống tấn công đo thời gian.
@@ -686,19 +686,19 @@ Dựa trên phản hồi người dùng (số lần họ tắt tay ngay sau lệ
 - Production nghe `127.0.0.1:5080`; mật khẩu DB không nằm trong tệp cấu hình chung mà qua biến môi trường (`/etc/smarthome/hub.env`).
 - Mosquitto bản `secure`: mật khẩu và ACL theo vai trò.
 
-**Dữ liệu:** PostgreSQL các bảng `sensor_reading`, `door_event`, `device_command_log`, `ai_event`, `occupancy_log`, `alert_log`. Hàng đợi tối đa 10.000 bản ghi; đầy hoặc DB hỏng thì **bỏ bản ghi** và đếm (`dbDropped` trên `/health`).
+**Dữ liệu:** SQLite (`data/smarthome.db`) các bảng `sensor_reading`, `door_event`, `device_command_log`, `ai_event`, `occupancy_log`, `alert_log`. Hàng đợi tối đa 10.000 bản ghi; đầy hoặc DB hỏng thì **bỏ bản ghi** và đếm (`dbDropped` trên `/health`).
 
 ### 8.2 Từng bước làm
 1. Dựng Hub, đăng ký các dịch vụ trong `Program.cs`.
 2. Viết `MessageRouter` và nối các engine lõi.
-3. Viết `PgEventLog` với hàng đợi và tạo bảng từ các tệp `sql/*.sql` khi khởi động.
+3. Viết `SqliteEventLog` với hàng đợi và tạo bảng từ các tệp `sql/*.sql` khi khởi động.
 4. Bảo vệ API ghi bằng `ApiKey.Filter`; kiểm cấu hình bắt buộc ở Production.
 5. Triển khai bằng systemd: `smarthome-hub.service` (đọc `EnvironmentFile`, nghe `127.0.0.1`), `smarthome-ai.service`.
 6. Thử lỗi: mất MQTT, mất DB, khởi động lại server; xem `dbDropped`.
 
 ### 8.3 Câu hỏi hội đồng
 
-**Q1. Vì sao ghi PostgreSQL bằng hàng đợi nền?**
+**Q1. Vì sao ghi SQLite bằng hàng đợi nền?**
 Để xử lý MQTT không bị chặn khi DB chậm hoặc hỏng; nếu ghi đồng bộ, một lần DB treo sẽ làm Hub bỏ lỡ tin và có thể dồn lệnh. Đánh đổi: có thể mất log.
 
 **Q2. Mất log có chấp nhận được không?**
@@ -716,8 +716,8 @@ Chưa. `/api/state`, `/api/history`... không cần khóa, và lộ thông tin "
 **Q6. Dashboard có đăng nhập không?**
 Chưa. Dashboard tự gắn khóa API khi gọi Hub, nên ai mở được Dashboard thì điều khiển được thiết bị. Chấp nhận khi Dashboard chỉ truy cập trong mạng nội bộ; thêm đăng nhập nếu mở ra ngoài.
 
-**Q7. Mật khẩu DB được quản lý thế nào?**
-Bản dev nằm ở `appsettings.Development.json` (chỉ dùng cục bộ); Production đặt qua biến `ConnectionStrings__Postgres` trong `/etc/smarthome/hub.env`, không nằm trong kho mã.
+**Q7. CSDL có mật khẩu không, bảo vệ thế nào?**
+SQLite là file, không có tài khoản hay mật khẩu. File nằm trên máy chạy Hub (`data/smarthome.db`, trong Docker là volume `hubdata`) và chỉ được bảo vệ bằng quyền truy cập file của hệ điều hành; không mở cổng mạng nào cho CSDL.
 
 **Q8. Tranh chấp luồng là gì, hệ thống bị ở đâu?**
 Xem Phần 5 Q13: ba nguồn (MQTT, Tick, HTTP) cùng gọi `MessageRouter`. Đã sửa bằng khóa chung và có test song song 4 luồng, mỗi luồng 2000 lần.
@@ -728,8 +728,8 @@ Mỗi lần xử lý rất ngắn (tính toán trong bộ nhớ, gửi MQTT khô
 **Q10. Hub khởi động lại thì mất gì?**
 Trạng thái trong bộ nhớ (lịch sử, nhật ký quyết định). Thời điểm lệnh tay được lưu tệp (`ManualStore`) nên vẫn giữ. Cảnh báo đang mở mất; sau khởi động lại lấy lại từ tin MQTT retained và `StartupGrace`.
 
-**Q11. Vì sao dùng PostgreSQL mà không dùng SQLite hay tệp?**
-Khối lượng dữ liệu vài tuần đến vài tháng, truy vấn theo thời gian, xuất cho MATLAB; PostgreSQL có kiểu thời gian và JSONB (dùng cho `ai_event`). SQLite cũng đủ; đây là lựa chọn thiết kế. [Nói thẳng đây là cân nhắc, không phải bắt buộc.]
+**Q11. Vì sao dùng SQLite mà không dùng PostgreSQL?**
+Một nhà, một máy, chỉ Hub ghi; Hub không đọc lại CSDL để ra quyết định, CSDL chỉ để lưu lịch sử và xuất CSV cho MATLAB. SQLite chạy nhúng trong Hub, không cần máy chủ, bớt một container, sao lưu bằng cách chép một file. Đánh đổi: không truy cập từ máy khác qua mạng và chỉ một luồng ghi, cả hai đều không cần ở đây. Thời gian lưu chuỗi ISO-8601 UTC nên vẫn lọc, sắp theo thời gian được.
 
 **Q12. API `/health` để làm gì?**
 Cho giám sát (systemd, người vận hành) biết Hub sống và có bao nhiêu bản ghi log bị bỏ.
@@ -815,7 +815,7 @@ Ba script: (a) khảo sát: nhiệt độ, lux trung bình theo giờ, tương q
 Bảng 2×2: hàng là sự thật (ở nhà, vắng), cột là dự đoán. Chéo chính là đúng; ô "thật ở nhà nhưng báo vắng" là **báo vắng sai**, ô "thật vắng nhưng báo ở nhà" là **bỏ sót vắng**. Với đề tài, báo vắng sai nguy hiểm hơn.
 
 **Q11. Dữ liệu cho MATLAB lấy ở đâu?**
-Từ PostgreSQL qua `tools/export_csv.py` thành CSV; nhãn thật tự ghi vào `truth_labels.csv` (cột `ts`, `truth` = `home`|`away`).
+Từ file SQLite qua `tools/export_csv.py` thành CSV; nhãn thật tự ghi vào `truth_labels.csv` (cột `ts`, `truth` = `home`|`away`).
 
 **Q12. Các script MATLAB đã chạy thật chưa?**
 Chưa. Máy chưa có MATLAB hay Octave; script mới được viết và thử định dạng cột bằng dữ liệu giả (`tools/make_synthetic.py`, 14 ngày, thư mục `SYNTHETIC_DU_LIEU_GIA`). **Dữ liệu giả không dùng cho kết luận luận văn.** **[CHƯA CHẠY THẬT]**
@@ -840,7 +840,7 @@ Chưa. Cần chạy AI với RTSP thật; kế hoạch đo CPU/RAM khi chạy AI
 
 ### 9.5 Ghi chú chạy thật
 - Cài MATLAB hoặc Octave và chạy `run_all.m` trên dữ liệu giả để kiểm script; sau đó với dữ liệu thật.
-- Thu vài tuần log PostgreSQL và nhãn thật; quay video có nhãn.
+- Thu vài tuần log SQLite và nhãn thật; quay video có nhãn.
 - Chạy lại e2e với phần cứng thật và cập nhật mô phỏng bằng dữ liệu đã ghi.
 - Xác nhận test đỏ riêng trong `pytest sim` bằng cách chạy với broker riêng.
 

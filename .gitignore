@@ -11,6 +11,7 @@ infra/mosquitto/passwd
 infra/mosquitto/acl
 src/SmartHomeAI.Hub/data/
 data/manual.json
+data/*.db*
 
 .tapo-p100-credentials
 .tapo-p100-credentials.*

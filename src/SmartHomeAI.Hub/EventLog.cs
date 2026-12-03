@@ -1,6 +1,5 @@
 using System.Threading.Channels;
-using Npgsql;
-using NpgsqlTypes;
+using Microsoft.Data.Sqlite;
 
 namespace SmartHomeAI.Hub;
 
@@ -28,23 +27,24 @@ public class NullEventLog : IEventLog
     public void AlertFeedback(string id, bool correct) { }
 }
 
-/// <summary>Queues writes and runs them on a background loop so MQTT handling never waits on PostgreSQL.
+/// /// <summary>Queues writes and runs them on a background loop so MQTT handling never waits on the SQLite file.
 /// shortcut: queue is bounded and drops newest on overflow, upgrade when logs must be lossless.</summary>
-public class PgEventLog(NpgsqlDataSource db, ILogger<PgEventLog> logger) : BackgroundService, IEventLog
+public class SqliteEventLog(string connectionString, ILogger<SqliteEventLog> logger) : BackgroundService, IEventLog
 {
-    readonly Channel<(string Sql, NpgsqlParameter[] P)> _q = Channel.CreateBounded<(string, NpgsqlParameter[])>(10_000);
-    bool _ready;
+    readonly Channel<(string Sql, SqliteParameter[] P)> _q = Channel.CreateBounded<(string, SqliteParameter[])>(10_000);
+    SqliteConnection? _db;
     long _dropped;
-    /// <summary>Records lost because the queue was full or PostgreSQL was down (shown on /health).</summary>
+    /// <summary>Records lost because the queue was full or the database could not be written (shown on /health).</summary>
     public long Dropped => Interlocked.Read(ref _dropped);
 
-    static NpgsqlParameter P(string n, object v, NpgsqlDbType t) => new(n, t) { Value = v };
-    static NpgsqlParameter Ts(DateTimeOffset v) => P("ts", v.UtcDateTime, NpgsqlDbType.TimestampTz);
-    static NpgsqlParameter S(string n, string v) => P(n, v, NpgsqlDbType.Text);
-    static NpgsqlParameter D(string n, double v) => P(n, v, NpgsqlDbType.Double);
-    static NpgsqlParameter B(string n, bool v) => P(n, v, NpgsqlDbType.Boolean);
+    static SqliteParameter P(string n, object v) => new(n, v);
+    // ISO-8601 UTC with fixed width ("O"), so text comparison and max() follow time order
+    static SqliteParameter Ts(DateTimeOffset v) => P("ts", v.UtcDateTime.ToString("O"));
+    static SqliteParameter S(string n, string v) => P(n, v);
+    static SqliteParameter D(string n, double v) => P(n, v);
+    static SqliteParameter B(string n, bool v) => P(n, v ? 1 : 0);
 
-    void Enqueue(string sql, params NpgsqlParameter[] p)
+    void Enqueue(string sql, params SqliteParameter[] p)
     {
         if (!_q.Writer.TryWrite((sql, p))) Drop("DB log queue full, dropping a record");
     }
@@ -61,7 +61,7 @@ public class PgEventLog(NpgsqlDataSource db, ILogger<PgEventLog> logger) : Backg
     public void Command(DeviceSetMsg m) => Enqueue("INSERT INTO device_command_log(ts,device,\"on\",source) VALUES(@ts,@d,@o,@s)",
         Ts(m.Ts), S("d", m.Device), B("o", m.On), S("s", m.Source));
     public void AiEvent(DateTimeOffset ts, string kind, string json) => Enqueue("INSERT INTO ai_event(ts,kind,payload) VALUES(@ts,@k,@p)",
-        Ts(ts), S("k", kind), P("p", json, NpgsqlDbType.Jsonb));
+        Ts(ts), S("k", kind), S("p", json));
     public void Occupancy(DateTimeOffset ts, string state) => Enqueue("INSERT INTO occupancy_log(ts,state) VALUES(@ts,@s)", Ts(ts), S("s", state));
 
     // Alert ids carry a per-start prefix (AlertOptions.IdPrefix), so they stay unique across Hub restarts.
@@ -72,42 +72,55 @@ public class PgEventLog(NpgsqlDataSource db, ILogger<PgEventLog> logger) : Backg
     public void AlertFeedback(string id, bool correct) =>
         Enqueue("UPDATE alert_log SET feedback=@f" + Latest, S("i", id), S("f", correct ? "correct" : "wrong"));
 
-    async Task<bool> InitAsync(CancellationToken ct)
+    async Task<SqliteConnection?> OpenAsync(CancellationToken ct)
     {
+        SqliteConnection? c = null;
         try
         {
+            var file = new SqliteConnectionStringBuilder(connectionString).DataSource;
+            if (Path.GetDirectoryName(Path.GetFullPath(file)) is { } dir) Directory.CreateDirectory(dir);
+            c = new SqliteConnection(connectionString);
+            await c.OpenAsync(ct);
             foreach (var f in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "sql"), "*.sql").Order())
             {
-                await using var c = db.CreateCommand(await File.ReadAllTextAsync(f, ct));
-                await c.ExecuteNonQueryAsync(ct);
+                await using var cmd = c.CreateCommand();
+                cmd.CommandText = await File.ReadAllTextAsync(f, ct);
+                await cmd.ExecuteNonQueryAsync(ct);
             }
-            logger.LogInformation("PostgreSQL ready, logging enabled");
-            return true;
+            logger.LogInformation("SQLite ready ({File}), logging enabled", Path.GetFullPath(file));
+            return c;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogWarning("PostgreSQL unavailable: {Error}", ex.Message);
-            return false;
+            logger.LogWarning("SQLite unavailable: {Error}", ex.Message);
+            c?.Dispose();
+            return null;
         }
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        _ready = await InitAsync(ct);
-        await foreach (var (sql, p) in _q.Reader.ReadAllAsync(ct))
+        _db = await OpenAsync(ct);
+        try
         {
-            if (!_ready && !(_ready = await InitAsync(ct))) { Drop("PostgreSQL unavailable, record dropped"); continue; } // retried per record; one cheap failed connect each
-            try
+            await foreach (var (sql, p) in _q.Reader.ReadAllAsync(ct))
             {
-                await using var c = db.CreateCommand(sql);
-                c.Parameters.AddRange(p);
-                await c.ExecuteNonQueryAsync(ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _ready = false;
-                Drop("DB write failed: " + ex.Message);
+                if (_db is null && (_db = await OpenAsync(ct)) is null) { Drop("SQLite unavailable, record dropped"); continue; } // retried per record
+                try
+                {
+                    await using var c = _db.CreateCommand();
+                    c.CommandText = sql;
+                    c.Parameters.AddRange(p);
+                    await c.ExecuteNonQueryAsync(ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _db.Dispose();
+                    _db = null;
+                    Drop("DB write failed: " + ex.Message);
+                }
             }
         }
+        finally { _db?.Dispose(); }
     }
 }

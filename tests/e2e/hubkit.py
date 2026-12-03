@@ -99,7 +99,7 @@ def nhub(dotnet_ok, tmp_path):
 def hub_ctx(tmp_path):
     bus = Bus()
     bus.clear_retained()
-    env = {**os.environ, **HUB_ENV, "ConnectionStrings__Postgres": "", "ASPNETCORE_ENVIRONMENT": "Production",
+    env = {**os.environ, **HUB_ENV, "ConnectionStrings__Sqlite": "", "ASPNETCORE_ENVIRONMENT": "Production",
            "Automation__ManualPath": str(tmp_path / "manual.json"), "Mqtt__Port": str(MQTT_PORT)}
     p = subprocess.Popen(["dotnet", "run", "--project", "src/SmartHomeAI.Hub", "--no-build", "--urls", BASE],
                          cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

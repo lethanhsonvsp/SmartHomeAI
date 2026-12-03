@@ -1,23 +1,10 @@
-# Hạ tầng dev: PostgreSQL + Mosquitto. Chạy nền (restart: unless-stopped): tắt Dashboard/Hub không làm dừng
+# Hạ tầng dev: Mosquitto. Chạy nền (restart: unless-stopped): tắt Dashboard/Hub không làm dừng
 # container; chỉ dừng khi tự chạy `docker compose stop` hoặc `down`. Docker bật cùng máy (systemctl enable docker) thì tự lên lại.
 # Cả hệ thống: docker compose up -d --build, mở http://localhost:5037. Máy chỉ cần Docker.
 # dashboard = giao diện + AI camera + mô phỏng (Dashboard bật/tắt chúng như tiến trình con); hub = Hub + cầu nối P100.
 # Dev vẫn dùng được `dotnet run` Dashboard trên máy: dừng container dashboard trước (docker compose stop dashboard).
-# Bảng PostgreSQL do Hub tự tạo khi khởi động (infra/sql/*.sql).
+# Nhật ký lưu SQLite trong volume hubdata (/app/data/smarthome.db); Hub tự tạo bảng khi khởi động (infra/sql/*.sql).
 services:
-  postgres:
-    image: postgres:17
-    environment:
-      POSTGRES_DB: smarthome
-      POSTGRES_USER: smarthome
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smarthome_dev}
-    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U smarthome -d smarthome"]
-      interval: 5s
-      retries: 12
-    restart: unless-stopped
   mosquitto:
     image: eclipse-mosquitto:2
     ports: ["1883:1883"]
@@ -32,14 +19,12 @@ services:
   hub:
     build: { context: ., dockerfile: src/SmartHomeAI.Hub/Dockerfile }
     depends_on:
-      postgres: { condition: service_healthy }
       mosquitto: { condition: service_healthy }
     environment:
       # Development: Mosquitto dev ở trên cho kết nối ẩn danh, chưa có khóa API. Chỉ nghe loopback ở máy chủ.
       ASPNETCORE_ENVIRONMENT: Development
       Mqtt__Host: mosquitto
       TZ: Asia/Ho_Chi_Minh # chế độ đêm 22h-6h tính theo giờ địa phương; container mặc định UTC
-      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=smarthome;Username=smarthome;Password=${POSTGRES_PASSWORD:-smarthome_dev}"
     ports: ["127.0.0.1:5002:5002"]
     volumes: [hubdata:/app/data]
     restart: unless-stopped
@@ -52,7 +37,6 @@ services:
       hub: { condition: service_healthy }
     environment:
       Hub__BaseUrl: http://hub:5002
-      Hub__UsePostgres: "false"        # hạ tầng do compose lo, Dashboard không tự gọi docker
       Startup__StartMosquitto: "false"
       Ai__Host: mosquitto
       Ai__Source: "${AI_SOURCE:-0}"    # rtsp://user:pass@IP:554/stream2 trong .env
@@ -74,6 +58,5 @@ services:
 volumes:
   aiconfig:
   hubdata:
-  pgdata:
   mqttdata:
   mqttdata-secure:

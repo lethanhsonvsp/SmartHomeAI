@@ -8,7 +8,7 @@
 
 # ĐỒ ÁN TỐT NGHIỆP
 
-## NGHIÊN CỨU, THIẾT KẾ HỆ THỐNG NHÀ THÔNG MINH TỰ ĐỘNG ĐIỀU KHIỂN THIẾT BỊ THEO HIỆN DIỆN VÀ TƯ THẾ CỦA NGƯỜI SỬ DỤNG CAMERA AI
+## NGHIÊN CỨU, THIẾT KẾ HỆ THỐNG NHÀ THÔNG MINH TỰ ĐỘNG ĐIỀU KHIỂN THIẾT BỊ VÀ CẢNH BÁO DỰA TRÊN NHẬN DIỆN HIỆN DIỆN, VỊ TRÍ NGƯỜI BẰNG CAMERA AI
 
 Giảng viên hướng dẫn: **[Học hàm, học vị, họ tên GVHD]**
 
@@ -26,8 +26,8 @@ Lớp: **[Lớp]** — Ngành: **[Ngành học]**
 
 ## LỜI CAM ĐOAN
 
-Đồ án tốt nghiệp với đề tài "Nghiên cứu, thiết kế hệ thống nhà thông minh tự động điều khiển thiết bị theo hiện
-diện và tư thế của người sử dụng camera AI" là công trình được thực hiện dưới sự hướng dẫn của thầy/cô
+Đồ án tốt nghiệp với đề tài "Nghiên cứu, thiết kế hệ thống nhà thông minh tự động điều khiển thiết bị và cảnh báo dựa trên nhận diện
+hiện diện, vị trí người bằng camera AI" là công trình được thực hiện dưới sự hướng dẫn của thầy/cô
 [họ tên GVHD]. Các số liệu và kết quả nêu trong đồ án là trung thực, được ghi lại trong quá trình thực hiện đề
 tài. Các tài liệu được sử dụng trong quá trình thực hiện được liệt kê ở phần Tài liệu tham khảo.
 
@@ -146,6 +146,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | SDK | Software Development Kit | Bộ công cụ phát triển phần mềm |
 | SHA-256 | Secure Hash Algorithm 256-bit | Hàm băm dùng kiểm tra tệp mô hình tải về |
 | SPI | Serial Peripheral Interface | Chuẩn giao tiếp nối tiếp bốn dây |
+| SQL | Structured Query Language | Ngôn ngữ truy vấn có cấu trúc, dùng để tạo bảng, ghi và đọc dữ liệu trong CSDL |
 | STT |  | Số thứ tự |
 | SVM | Support Vector Machine | Máy vectơ hỗ trợ, bộ phân loại dùng cùng HOG |
 | TPAP |  | Giao thức đăng nhập mới của Tapo, thư viện chưa hỗ trợ |
@@ -188,6 +189,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | Publish / Subscribe | Publish / Subscribe | Gửi tin lên một chủ đề / đăng ký nhận tin của một chủ đề |
 | Retained | Retained message | Tin MQTT được broker lưu lại và gửi ngay cho bên mới đăng ký |
 | Rơ-le | Relay | Công tắc điện cơ, dùng tín hiệu nhỏ để đóng cắt tải |
+| SQLite | SQLite | Hệ CSDL nhúng: chạy ngay trong chương trình Hub, lưu toàn bộ dữ liệu trong một file, không cần máy chủ CSDL riêng |
 | Sợi đốt | Heater | Dây nung bên trong MQ-2, làm nóng lớp cảm biến |
 | Theo dõi đối tượng | Tracking | Giữ cùng một số hiệu cho một người qua các khung hình |
 | Tiếp điểm | Contact | Phần đóng/mở mạch của rơ-le (COM, NO, NC) |
@@ -247,7 +249,7 @@ thể cung cấp thêm thông tin về vị trí và tư thế của người tr
 phù hợp hơn.
 
 Từ ý tưởng đó, em lựa chọn đề tài "Nghiên cứu, thiết kế hệ thống nhà thông minh tự động điều khiển thiết bị
-theo hiện diện và tư thế của người sử dụng camera AI". Đồ án tập trung xây dựng và thử nghiệm hệ thống trong
+và cảnh báo dựa trên nhận diện hiện diện, vị trí người bằng camera AI". Đồ án tập trung xây dựng và thử nghiệm hệ thống trong
 phạm vi một phòng, sử dụng camera IP và máy tính xử lý không có card đồ họa rời.
 
 Trong quá trình thực hiện, phần xác định tư thế được nghiên cứu, xây dựng và đánh giá trên camera thật. Kết quả
@@ -525,7 +527,8 @@ thống được rõ ràng.
 - Blazor: dùng để xây dựng giao diện web bằng ngôn ngữ C#.
 - Python và OpenCV [14]: dùng để xây dựng khối AI, đọc hình từ camera và xử lý ảnh.
 - Mosquitto [10]: phần mềm MQTT broker mã nguồn mở.
-- PostgreSQL [11]: hệ quản trị cơ sở dữ liệu, dùng để lưu lịch sử hoạt động.
+- SQLite [11]: cơ sở dữ liệu nhúng, lưu toàn bộ dữ liệu trong một file, không cần chạy máy chủ cơ sở dữ liệu
+  riêng; dùng để lưu lịch sử hoạt động.
 - Docker: dùng để đóng gói và triển khai hệ thống.
 - PlatformIO: môi trường lập trình cho ESP32.
 
@@ -1306,7 +1309,22 @@ khi có rò khí ga.
 
 ## 2.9. Thiết kế cơ sở dữ liệu
 
-Cơ sở dữ liệu dùng để lưu lịch sử hoạt động của hệ thống, gồm các bảng sau:
+Cơ sở dữ liệu dùng để lưu lịch sử hoạt động của hệ thống. Đồ án dùng SQLite, một cơ sở dữ liệu nhúng: thư viện
+SQLite chạy ngay bên trong Hub và ghi toàn bộ dữ liệu vào một file duy nhất (`data/smarthome.db`), không cần cài
+và chạy một máy chủ cơ sở dữ liệu riêng.
+
+Lý do chọn SQLite:
+
+- Hệ thống chạy cho một nhà, trên một máy tính, và chỉ có Hub ghi dữ liệu. Không cần nhiều máy cùng truy cập qua
+  mạng như các hệ quản trị cơ sở dữ liệu dạng máy chủ.
+- Triển khai đơn giản, tốn ít bộ nhớ: bớt được một container. Sao lưu chỉ cần chép một file.
+- Hub không đọc lại cơ sở dữ liệu để ra quyết định (trạng thái đang chạy nằm trong bộ nhớ), cơ sở dữ liệu chỉ dùng
+  để lưu lịch sử và xuất ra CSV phân tích (công cụ `tools/export_csv.py`).
+
+Hub ghi dữ liệu qua một hàng đợi chạy nền (tối đa 10.000 bản ghi), nên việc xử lý tin MQTT không phải chờ ghi file.
+Các bảng do Hub tự tạo khi khởi động từ các file `infra/sql/*.sql`. Thời gian được lưu dạng chuỗi ISO-8601 theo giờ
+UTC, ví dụ `2026-12-03T10:00:00.0000000Z`, nên sắp xếp theo chuỗi cũng là sắp xếp theo thời gian. Giá trị đúng/sai
+lưu là 1/0. Các bảng gồm:
 
 **Bảng 2.7. Các bảng trong cơ sở dữ liệu**
 
@@ -1359,7 +1377,7 @@ thống và các khó khăn gặp phải trong quá trình thực hiện.
 | Python | 3.14 |
 | ONNX Runtime | 1.32 |
 | OpenCV | 4.14 |
-| PostgreSQL | 17 |
+| SQLite (thư viện Microsoft.Data.Sqlite) | 3 (thư viện 10.0) |
 | Eclipse Mosquitto | 2 |
 | Docker | 29 |
 | PlatformIO (ESP32, khung Arduino) | bo `esp32doit-devkit-v1` |
@@ -1491,7 +1509,7 @@ Hub được viết bằng C# trên nền ASP.NET Core. Hoạt động của Hub
 - Khi nhận được tin, Hub kiểm tra định dạng của tin. Tin sai định dạng bị bỏ qua.
 - Dữ liệu được đưa vào khối xác định trạng thái hiện diện, khối tự động điều khiển và khối cảnh báo.
 - Nếu có lệnh điều khiển thì Hub gửi lệnh lên MQTT broker.
-- Các sự kiện được lưu vào cơ sở dữ liệu PostgreSQL.
+- Các sự kiện được lưu vào cơ sở dữ liệu SQLite (file `data/smarthome.db`).
 
 Mỗi quyết định của Hub đều được ghi lại kèm lý do, ví dụ "Quạt chưa bật: người chưa ở vùng sofa". Lý do này
 được hiển thị trong phần nhật ký trên giao diện. Các sự kiện rò ga (bắt đầu và hết) cũng được ghi vào nhật ký.
@@ -1531,11 +1549,11 @@ tạo sẵn một đa giác, sau đó kéo các đỉnh đến vị trí mong mu
 
 ## 3.7. Triển khai hệ thống
 
-Hệ thống được đóng gói bằng Docker, gồm 4 container:
+Hệ thống được đóng gói bằng Docker, gồm 3 container:
 
-- `postgres`: cơ sở dữ liệu.
 - `mosquitto`: MQTT broker.
-- `hub`: bộ xử lý trung tâm (đặt múi giờ `Asia/Ho_Chi_Minh` để chế độ đêm tính theo giờ Việt Nam).
+- `hub`: bộ xử lý trung tâm (đặt múi giờ `Asia/Ho_Chi_Minh` để chế độ đêm tính theo giờ Việt Nam). File cơ sở dữ
+  liệu SQLite nằm trong ổ dữ liệu (volume) `hubdata` của container này nên không mất khi cập nhật hay dựng lại container.
 - `dashboard`: giao diện, khối AI và chương trình mô phỏng.
 
 Để cài đặt trên máy tính mới chỉ cần cài Docker, tải mã nguồn và chạy lệnh `docker compose up -d --build`, sau
@@ -1837,7 +1855,7 @@ Trong thời gian tới, đề tài có thể được phát triển theo các h
 
 [10] Eclipse Foundation, "Eclipse Mosquitto: An open source MQTT broker." [Trực tuyến]. Địa chỉ: https://mosquitto.org
 
-[11] The PostgreSQL Global Development Group, "PostgreSQL Documentation." [Trực tuyến]. Địa chỉ: https://www.postgresql.org/docs
+[11] SQLite Consortium, "SQLite Documentation." [Trực tuyến]. Địa chỉ: https://www.sqlite.org/docs.html
 
 [12] Microsoft, "ONNX Runtime." [Trực tuyến]. Địa chỉ: https://onnxruntime.ai
 

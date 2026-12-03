@@ -27,3 +27,14 @@ def test_generate_and_write(tmp_path):
         assert r[0] == hdr and len(r) > 1 and all(len(x) == len(hdr) for x in r)
     assert len(rows["sensor_reading"]) == 3 * 1440
     assert any(r[3] == "manual" for r in rows["device_command_log"])
+
+def test_export_from_sqlite(tmp_path):
+    import sqlite3
+    db = tmp_path / "t.db"
+    with sqlite3.connect(db) as c:
+        c.executescript(SQL)
+        c.execute("INSERT INTO door_event(ts,node,open) VALUES('2026-11-02T08:00:00.1234567Z','esp1',1)")
+        c.execute("INSERT INTO door_event(ts,node,open) VALUES('2026-11-05T08:00:00.0000000Z','esp1',0)")
+    e.main(["--from", "2026-11-01", "--to", "2026-11-03", "--out", str(tmp_path / "o"), "--db", str(db)])
+    r = list(csv.reader(open(tmp_path / "o" / "door_event.csv", encoding="utf-8")))
+    assert r == [["ts", "node", "open"], ["2026-11-02T08:00:00Z", "esp1", "1"]]
