@@ -519,38 +519,37 @@ def fig_fsm():
 
 
 def fig_model():
-    fig, ax = canvas(12, 6.0, (-0.5, 25.5), (-0.4, 12.4))
-    # đầu vào
-    box(ax, 0, 1.0, 6.2, 11.6, "", fc="#fff3cd")
-    ax.text(3.1, 11.3, "Đầu vào x(t)", ha="center", va="top", fontsize=10, weight="bold")
-    ax.text(0.3, 10.4, "P(t) = {(id, vùng, tư thế)}\n  người do camera + AI\n\n"
-                       "d(t) ∈ {đóng, mở}\n  cửa MC-38\n\n"
-                       "E(t) lux, T(t) °C, H(t) %\n  BH1750, SHT30\n\n"
-                       "g(t) ∈ [0, 4095]\n  MQ-2 (ADC thô)\n\n"
-                       "z(t): trạng thái thiết bị,\n  lệnh tay, giờ hiện tại",
-            fontsize=8, va="top", linespacing=1.25)
-    # bộ xử lý
-    box(ax, 8.6, 6.6, 16.4, 11.6, "", fc="#e8f0fe")
-    ax.text(12.5, 11.3, "Ước lượng trạng thái", ha="center", va="top", fontsize=10, weight="bold")
-    ax.text(12.5, 10.3, "S(t) = F( S(t−Δt), P(t), d(t), τ )\n\nS ∈ {Occupied, OtherArea,\nExitPending, AwayConfirmed,\nUnknown}\nτ: các bộ đếm thời gian",
-            ha="center", va="top", fontsize=8, linespacing=1.25)
-    box(ax, 8.6, 1.0, 16.4, 5.6, "", fc="#dff0d8")
-    ax.text(12.5, 5.3, "Luật điều khiển", ha="center", va="top", fontsize=10, weight="bold")
-    ax.text(12.5, 4.4, "uₖ(t) = Gₖ( S(t), P(t), E(t),\n  g(t), z(t), τ ),  k = 1..5\n\nqua lớp bảo vệ:\nuₖ = B( uₖ, lịch sử lệnh )",
-            ha="center", va="top", fontsize=8, linespacing=1.25)
-    # đầu ra
-    box(ax, 18.8, 1.0, 25, 11.6, "", fc="#fde2e1")
-    ax.text(21.9, 11.3, "Đầu ra u(t)", ha="center", va="top", fontsize=10, weight="bold")
-    ax.text(19.1, 10.4, "u₁: đèn chính (P100)\n\nu₂: quạt phòng khách\n  (rơ-le 2)\n\nu₃: đèn ngủ (rơ-le 3)\n\n"
-                        "u₄: quạt hút (rơ-le 1)\n\nu₅: còi + thông báo\n  cảnh báo", fontsize=8, va="top", linespacing=1.25)
-    arrow(ax, [(6.2, 9.1), (8.6, 9.1)], "P, d")
-    arrow(ax, [(6.2, 3.3), (8.6, 3.3)], "E, g, z")
-    arrow(ax, [(12.5, 6.6), (12.5, 5.6)], "S(t)", lpos=(13.3, 5.95))
-    arrow(ax, [(16.4, 3.3), (18.8, 3.3)], "u(t)")
-    ax.text(12.5, 0.2, "Mục tiêu: u(t) đúng với hoàn cảnh (có người, ở đâu, đã đi vắng chưa, có rò ga không) "
-                       "và không bật tắt dồn dập.", ha="center", fontsize=7.5, color="#333")
+    fig, ax = canvas(13, 5.6, (-0.3, 30.3), (-1.4, 11.6))
+    cols = [
+        ("1. THU THẬP", "Hệ thống thấy gì?", "#fff3cd", [
+            "Camera + AI:", "  có mấy người, ở vùng nào", "Cảm biến cửa:", "  cửa đang mở hay đóng",
+            "BH1750: phòng sáng hay tối", "SHT30: nhiệt độ, độ ẩm", "MQ-2: có khí ga không",
+            "Đồng hồ: mấy giờ, ngày/đêm", "Thiết bị nào đang bật"]),
+        ("2. HIỂU TÌNH HUỐNG", "Trong nhà đang thế nào?", "#e8f0fe", [
+            "Chọn 1 trong 5 trạng thái:", "", "• Có người trong phòng", "• Người ở khu khác",
+            "• Có người vừa ra cửa,", "   đang chờ xác minh", "• Cả nhà đã đi vắng", "• Không đủ dữ liệu", "   (camera lỗi)"]),
+        ("3. QUYẾT ĐỊNH", "Nên làm gì?", "#dff0d8", [
+            "Áp dụng luật, ví dụ:", "", "Có người + phòng tối", "  → bật đèn",
+            "Ngồi sofa đủ 30 giây", "  → bật quạt", "Đi vắng mà quên tắt đèn", "  → bật còi cảnh báo",
+            "Ga vượt ngưỡng → còi, quạt hút"]),
+        ("4. THỰC HIỆN", "Điều khiển thiết bị", "#fde2e1", [
+            "Đèn chính (ổ cắm P100)", "Quạt phòng khách", "Đèn ngủ", "Quạt hút", "Còi + thông báo", "  trên web", "",
+            "Kiểm tra an toàn trước", "khi gửi lệnh: không bật", "tắt dồn dập (Bảng 2.6)"]),
+    ]
+    w, gap = 6.6, 1.2
+    for i, (title, q, fc, lines) in enumerate(cols):
+        x0 = i * (w + gap)
+        ax.add_patch(FancyBboxPatch((x0, 0), w, 10.4, boxstyle="round,pad=0,rounding_size=0.4", fc=fc, ec="black", lw=1.3))
+        ax.text(x0 + w / 2, 9.9, title, ha="center", va="top", fontsize=11, weight="bold")
+        ax.text(x0 + w / 2, 9.0, q, ha="center", va="top", fontsize=9, style="italic", color="#333")
+        ax.text(x0 + 0.35, 7.9, "\n".join(lines), ha="left", va="top", fontsize=8.6, linespacing=1.45)
+        if i < 3:
+            ax.annotate("", xy=(x0 + w + gap - 0.05, 5.2), xytext=(x0 + w + 0.05, 5.2),
+                        arrowprops=dict(arrowstyle="-|>", lw=2, mutation_scale=18))
+    ax.annotate("", xy=(0.6, 0), xytext=(4 * w + 3 * gap - 0.6, 0),
+                arrowprops=dict(arrowstyle="-|>", lw=1.2, ls="--", connectionstyle="arc3,rad=-0.12", color="#555"))
+    ax.text(15, -1.2, "Lặp lại mỗi khi có dữ liệu mới, và ít nhất mỗi 1 giây", ha="center", fontsize=8.5, color="#333")
     save(fig, "hinh-mo-hinh-bai-toan.png")
-
 
 FIGS = {k[4:]: v for k, v in dict(globals()).items() if k.startswith("fig_")}
 
