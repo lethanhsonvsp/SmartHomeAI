@@ -9,6 +9,9 @@ user sensor
 topic write home/sensor/#
 topic read home/sensor/+/buzzer/set
 topic read home/sensor/config
+# relay 4 kênh trên ESP32: nhận lệnh, báo trạng thái
+topic read home/device/+/set
+topic write home/device/#
 
 user device
 topic write home/device/#

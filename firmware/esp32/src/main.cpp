@@ -11,14 +11,14 @@
 // Nối dây (ESP32 DevKit V1 30 chân):
 //   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22 (chung một bus I2C)
 //   MC-38:         một dây -> GPIO27, dây kia -> GND (dùng điện trở kéo lên bên trong)
-//   Buzzer 5V:     GPIO25 -> điện trở 1k -> cực B transistor NPN (S8050/2N2222); E -> GND;
-//                  buzzer (+) -> VIN (5V), buzzer (-) -> cực C. Không nối buzzer 5V thẳng vào GPIO.
-//                  Mô-đun buzzer 3 chân (có sẵn transistor): I/O -> GPIO25, thường kích mức thấp: đặt BUZZER_ON = LOW.
-//   MQ-2:          VCC -> VIN (5V, sợi đốt ~150 mA), GND -> GND, AO -> chia áp 10k/20k -> GPIO34 (AO ra tới 5V, GPIO chỉ chịu 3.3V:
-//                  AO -> 10k -> GPIO34 -> 20k -> GND). Chân DO bỏ trống. GPIO34 thuộc ADC1, dùng được khi bật WiFi (ADC2 thì không).
-//   Relay 4 kênh:  VCC -> VIN (5V), GND -> GND, IN1..IN4 -> GPIO16, 17, 18, 19. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
+//   Mô-đun buzzer MH-FMD (còi thụ động, kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO25.
+//                  Phải cấp 3V3: cấp 5V thì mức cao 3.3V của GPIO không tắt được PNP, còi kêu mãi.
+//   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO34 (cấp 3.3V nên AO không vượt 3.3V,
+//                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO34 thuộc ADC1, dùng được khi bật WiFi (ADC2 thì không).
+//   Nguồn:         tổ ong 24V -> LM2596 #2 chỉnh 5V -> VIN, JD-VCC; LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
+//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO16, 17, 18, 19. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
 //                  IN1 quạt hút (Hub và ESP32 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
-//                  Tải 220V đi qua tiếp điểm COM/NO, không đi qua board.
+//                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 #include <Arduino.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
@@ -33,14 +33,14 @@ const int PIN_RELAY[4] = {16, 17, 18, 19};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
 const int RELAY_ON = LOW;
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở
-const int BUZZER_ON = HIGH;
+const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700;  // MH-FMD kích mức thấp: mức cao là tắt
 const uint8_t SHT30_ADDR = 0x44, BH1750_ADDR = 0x23;  // SHT30 0x45 hoặc BH1750 0x5C nếu chân ADDR nối VCC
 const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000, GAS_MS = 2000, GAS_WARMUP_MS = 60000;
 // Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
 uint32_t envMs = ENV_MS;
 float tempOffset = 0, humOffset = 0, luxScale = 1;
 int gasAlarm = 1800;  // cùng mặc định với Hub (Sensor:GasAlarm)
-bool hubBuzz = false, gasHigh = false, relayOn[4] = {};
+bool hubBuzz = false, gasHigh = false, buzzing = false, relayOn[4] = {};
 
 const char *T_ENV = "home/sensor/" NODE "/env", *T_DOOR = "home/sensor/" NODE "/door",
            *T_STATUS = "home/sensor/" NODE "/status", *T_BUZZER = "home/sensor/" NODE "/buzzer/set",
@@ -50,9 +50,19 @@ WiFiClient net;
 PubSubClient mqtt(net);
 
 // Còi kêu khi Hub yêu cầu hoặc khi chính ESP32 đo thấy rò ga (vẫn kêu khi mất WiFi/Hub).
+// Còi thụ động nên phải phát xung PWM; giữ mức thấp cố định chỉ nghe một tiếng "tách".
 void buzzer(bool on) {
   hubBuzz = on;
-  digitalWrite(PIN_BUZZER, hubBuzz || gasHigh ? BUZZER_ON : !BUZZER_ON);
+  bool want = hubBuzz || gasHigh;
+  if (want == buzzing) return;  // gọi mỗi 2 giây khi đọc ga: không khởi động lại PWM
+  buzzing = want;
+  if (want) {
+    tone(PIN_BUZZER, BUZZER_HZ);
+  } else {
+    noTone(PIN_BUZZER);
+    pinMode(PIN_BUZZER, OUTPUT);  // noTone tách chân khỏi PWM; đặt lại mức tắt
+    digitalWrite(PIN_BUZZER, BUZZER_OFF);
+  }
 }
 
 // Giờ UTC dạng ISO 8601 (schema bắt buộc ts); false khi NTP chưa đồng bộ.
@@ -220,7 +230,7 @@ bool connectMqtt() {
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_BUZZER, OUTPUT);
-  buzzer(false);
+  digitalWrite(PIN_BUZZER, BUZZER_OFF);
   pinMode(PIN_DOOR, INPUT_PULLUP);
   for (int i = 0; i < 4; i++) {
     digitalWrite(PIN_RELAY[i], !RELAY_ON);  // đặt mức tắt trước khi thành OUTPUT: không đóng relay lúc khởi động
