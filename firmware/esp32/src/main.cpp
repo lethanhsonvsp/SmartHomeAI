@@ -6,7 +6,7 @@
 //   home/sensor/esp1/buzzer/set  {ts,on}                   Hub gửi xuống
 //   home/device/{id}/set         {ts,on,source}            Hub gửi xuống; id theo kênh relay: relay1 (quạt hút), fan, nightlight, relay4
 //   home/device/{id}/state       {ts,on}                   retained, khi relay đổi và khi nối MQTT
-//   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm}  Hub gửi, retained (trang Cài đặt)
+//   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm,buzzer_hz}  Hub gửi, retained (trang Cài đặt)
 //
 // Nối dây (ESP32-S3 DevKitC-1 N16R8: flash 16 MB, PSRAM octal 8 MB). Số GPIO là số chân chip in trên bo.
 //   SDA, SCL chọn GPIO9, GPIO10 vì nằm liền nhau trên header trái.
@@ -36,12 +36,13 @@ const int PIN_RELAY[4] = {18, 17, 16, 15};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
 const int RELAY_ON = HIGH;  // jumper kích mức trên mô-đun đặt ở H: 3.3V là bật, 0V là tắt
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở
-const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700, BUZZER_CH = 0;  // BUZZER_CH: kênh LEDC  // MH-FMD kích mức thấp: mức cao là tắt
+const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700, BUZZER_CH = 0;  // BUZZER_HZ: mặc định, sửa được trên trang Cài đặt; BUZZER_CH: kênh LEDC  // MH-FMD kích mức thấp: mức cao là tắt
 const uint8_t SHT30_ADDR = 0x44, BH1750_ADDR = 0x23;  // SHT30 0x45 hoặc BH1750 0x5C nếu chân ADDR nối VCC
 const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000, GAS_MS = 2000, GAS_WARMUP_MS = 60000;
 // Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
 uint32_t envMs = ENV_MS;
 float tempOffset = 0, humOffset = 0, luxScale = 1;
+int buzzerHz = BUZZER_HZ;
 int gasAlarm = 1800;  // cùng mặc định với Hub (Sensor:GasAlarm)
 bool hubBuzz = false, gasHigh = false, buzzing = false, relayOn[4] = {};
 
@@ -186,7 +187,12 @@ void applyConfig(const char *buf) {
   if (jsonNum(buf, "hum_offset", v) && fabsf(v) <= 20) humOffset = v;
   if (jsonNum(buf, "lux_scale", v) && v >= 0.1f && v <= 10) luxScale = v;
   if (jsonNum(buf, "gas_alarm", v) && v >= 200 && v <= 4095) gasAlarm = (int)v;
-  Serial.printf("config: chu kỳ %u ms, nhiệt %+.1f, ẩm %+.1f, lux x%.2f, ngưỡng ga %d\n", envMs, tempOffset, humOffset, luxScale, gasAlarm);
+  if (jsonNum(buf, "buzzer_hz", v) && v >= 500 && v <= 5000 && (int)v != buzzerHz) {
+    buzzerHz = (int)v;
+    ledcSetup(BUZZER_CH, buzzerHz, 8);  // đổi tần số; đang kêu thì ghi lại độ rộng xung
+    if (buzzing) ledcWrite(BUZZER_CH, 128);
+  }
+  Serial.printf("config: chu kỳ %u ms, nhiệt %+.1f, ẩm %+.1f, lux x%.2f, ngưỡng ga %d, còi %d Hz\n", envMs, tempOffset, humOffset, luxScale, gasAlarm, buzzerHz);
 }
 
 void onMessage(char *topic, byte *payload, unsigned int len) {

@@ -34,6 +34,14 @@ else
         </fieldset>
 
         <fieldset class="pane">
+            <legend>Còi</legend>
+            <label class="field">Tần số xung (Hz, 500–5000)
+                <input type="number" min="500" max="5000" step="100" @bind="_s.BuzzerHz" />
+            </label>
+            <small>Còi thụ động kêu to nhất ở tần số cộng hưởng (thường 2000–4000 Hz, mặc định 2700). Lưu xong bấm Bật còi ở trang chính để nghe thử; bộ cảm biến áp dụng ngay, không cần nạp lại.</small>
+        </fieldset>
+
+        <fieldset class="pane">
             <legend>Khí ga (MQ-2)</legend>
             <label class="field">Báo rò ga khi mức đo từ (0–4095)
                 <input type="number" min="200" max="4095" @bind="_s.GasAlarm" />

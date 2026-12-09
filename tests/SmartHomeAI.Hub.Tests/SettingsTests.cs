@@ -63,7 +63,7 @@ public class SettingsTests : IDisposable
     public void Sensor_config_is_published_retained_and_kept_on_restart()
     {
         var (s, _, _, _, _) = Make();
-        Assert.Null(s.Update(s.Current with { SensorEnvSec = 30, TempOffset = -1.5, LuxScale = 2 }));
+        Assert.Null(s.Update(s.Current with { SensorEnvSec = 30, TempOffset = -1.5, LuxScale = 2, BuzzerHz = 3200 }));
         var (topic, payload) = Bus.Sent[^1];
         Assert.Equal(SettingsService.SensorTopic, topic);
         Assert.Contains(SettingsService.SensorTopic, Bus.Retained);
@@ -71,11 +71,14 @@ public class SettingsTests : IDisposable
         Assert.Equal(30, doc.RootElement.GetProperty("env_sec").GetInt32());
         Assert.Equal(-1.5, doc.RootElement.GetProperty("temp_offset").GetDouble());
         Assert.Equal(2, doc.RootElement.GetProperty("lux_scale").GetDouble());
+        Assert.Equal(3200, doc.RootElement.GetProperty("buzzer_hz").GetInt32());
 
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Settings:Path"] = FilePath }).AddJsonFile(FilePath).Build();
         var again = Make(cfg).S.Current;
         Assert.Equal(30, again.SensorEnvSec);
         Assert.Equal(-1.5, again.TempOffset);
+        Assert.Equal(3200, again.BuzzerHz);
+        Assert.NotNull(s.Update(s.Current with { BuzzerHz = 100 })); // ngoài 500..5000: từ chối
         Assert.NotNull(s.Update(s.Current with { SensorEnvSec = 1 })); // dưới 2 giây: từ chối
     }
 

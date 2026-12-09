@@ -32,7 +32,7 @@ public class HubSettings
     public int MinHoldOnSec { get; set; } public int MinHoldOffSec { get; set; } public int MaxAutoChangesPerHour { get; set; } public int AutoLockMin { get; set; }
     public int VerifyAwaySec { get; set; } public int AlertFirstMin { get; set; } public int AlertRemindMin { get; set; }
     public bool AutoOffEnabled { get; set; } public string[] AutoOffAllowed { get; set; } = []; public int AutoOffMin { get; set; }
-    public int SensorEnvSec { get; set; } public double TempOffset { get; set; } public double HumOffset { get; set; } public double LuxScale { get; set; } public int GasAlarm { get; set; }
+    public int SensorEnvSec { get; set; } public double TempOffset { get; set; } public double HumOffset { get; set; } public double LuxScale { get; set; } public int GasAlarm { get; set; } public int BuzzerHz { get; set; } = 2700;
 }
 public record History(List<EnvPt> Env, List<OccPt> Occupancy, List<PersonPt> Persons);
 
