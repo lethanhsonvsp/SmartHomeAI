@@ -4,7 +4,7 @@ using SmartHomeAI.Core.Occupancy;
 
 namespace SmartHomeAI.Hub;
 
-public record EnvReading(DateTimeOffset Ts, double TempC, double Humidity, double Lux);
+public record EnvReading(DateTimeOffset Ts, double TempC, double Humidity, double? Lux);
 public record DeviceReading(DateTimeOffset Ts, bool On);
 public record GasReading(DateTimeOffset Ts, int Raw);
 

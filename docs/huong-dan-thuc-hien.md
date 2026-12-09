@@ -201,8 +201,9 @@ Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO5. Còi t
 
 MQ-2 cấp 3,3 V nên chân AO không vượt 3,3 V, nối thẳng GPIO4 không cần chia áp. Không cấp MQ-2 từ chân 5V khi AO
 nối thẳng GPIO: AO có thể ra tới 5 V và làm hỏng chân.
-Mô-đun relay phổ biến kích mức thấp (firmware đặt `RELAY_ON = LOW`); nếu mô-đun của bạn kích mức cao thì đổi
-thành `HIGH` trong `src/main.cpp`. Phải bỏ jumper JD-VCC và cấp VCC của mô-đun bằng 3V3: để jumper với VCC 5V thì
+Đặt jumper chọn mức kích của mô-đun relay ở H (firmware đặt `RELAY_ON = HIGH`): 3,3 V là bật, 0 V là tắt. Để
+jumper ở L thì mức cao 3,3 V có thể không tắt được relay (bật nguồn lên cả 4 đèn kênh sáng); khi đó đổi
+`RELAY_ON` thành `LOW` trong `src/main.cpp`. Phải bỏ jumper JD-VCC và cấp VCC của mô-đun bằng 3V3: để jumper với VCC 5V thì
 mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt và đèn DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
 NO ra cực + của tải, cực − của tải về OUT− của LM2596 #1. Dòng tải không đi qua board.
 

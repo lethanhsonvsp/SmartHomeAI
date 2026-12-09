@@ -1,5 +1,5 @@
 // Nút cảm biến esp1 của SmartHomeAI. Hợp đồng MQTT: docs/mqtt-topics.md, docs/schemas/.
-//   home/sensor/esp1/env         {ts,temp_c,humidity,lux}  mỗi 10 giây
+//   home/sensor/esp1/env         {ts,temp_c,humidity,lux}  mỗi 10 giây; không có lux khi BH1750 lỗi
 //   home/sensor/esp1/door        {ts,open}                 retained, khi cửa đổi trạng thái
 //   home/sensor/esp1/status      {ts,online}               retained, LWT báo offline
 //   home/sensor/esp1/gas         {ts,raw}                  mỗi 2 giây (MQ-2, ADC thô 0..4095), sau 60 giây sấy nóng
@@ -18,7 +18,7 @@
 //   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO4 (cấp 3.3V nên AO không vượt 3.3V,
 //                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO4 là ADC1_CH3, dùng được khi bật WiFi (ADC2 = GPIO11..20 thì không).
 //   Nguồn:         tổ ong 24V -> LM2596 #2 chỉnh 5V -> chân 5V của bo, JD-VCC; LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
-//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
+//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Jumper chọn mức kích của mô-đun đặt ở H (RELAY_ON = HIGH): 3.3V là bật, 0V (cả lúc khởi động) là tắt.
 //                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
 //                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 #include <Arduino.h>
@@ -31,11 +31,12 @@
 
 #define NODE "esp1"
 const int PIN_SDA = 9, PIN_SCL = 10, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
+const bool HAS_GAS = false;  // chưa lắp MQ-2: GPIO4 bỏ trống đọc số ngẫu nhiên, gây báo ga giả; lắp MQ-2 thì đặt true
 const int PIN_RELAY[4] = {18, 17, 16, 15};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
-const int RELAY_ON = LOW;
+const int RELAY_ON = HIGH;  // jumper kích mức trên mô-đun đặt ở H: 3.3V là bật, 0V là tắt
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở
-const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700;  // MH-FMD kích mức thấp: mức cao là tắt
+const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700, BUZZER_CH = 0;  // BUZZER_CH: kênh LEDC  // MH-FMD kích mức thấp: mức cao là tắt
 const uint8_t SHT30_ADDR = 0x44, BH1750_ADDR = 0x23;  // SHT30 0x45 hoặc BH1750 0x5C nếu chân ADDR nối VCC
 const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000, GAS_MS = 2000, GAS_WARMUP_MS = 60000;
 // Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
@@ -58,11 +59,14 @@ void buzzer(bool on) {
   bool want = hubBuzz || gasHigh;
   if (want == buzzing) return;  // gọi mỗi 2 giây khi đọc ga: không khởi động lại PWM
   buzzing = want;
+  // LEDC trực tiếp thay cho tone(): tone() của core 2.x chạy qua task riêng, trên S3 chỉ kêu một tiếng rồi tắt.
   if (want) {
-    tone(PIN_BUZZER, BUZZER_HZ);
+    ledcAttachPin(PIN_BUZZER, BUZZER_CH);
+    ledcWrite(BUZZER_CH, 128);  // độ rộng xung 50% (8 bit)
   } else {
-    noTone(PIN_BUZZER);
-    pinMode(PIN_BUZZER, OUTPUT);  // noTone tách chân khỏi PWM; đặt lại mức tắt
+    ledcWrite(BUZZER_CH, 0);
+    ledcDetachPin(PIN_BUZZER);
+    pinMode(PIN_BUZZER, OUTPUT);  // tách chân khỏi PWM rồi giữ mức tắt
     digitalWrite(PIN_BUZZER, BUZZER_OFF);
   }
 }
@@ -148,11 +152,13 @@ void checkGas(bool publish) {
 void pubEnv() {
   char ts[24], msg[128];
   float t, h, lux;
-  // Thiếu một cảm biến thì không gửi: Hub tự coi là mất dữ liệu, không nhận số giả.
+  // Không gửi số giả: SHT30 lỗi thì bỏ cả tin; BH1750 lỗi thì vẫn gửi nhiệt độ, độ ẩm và bỏ trường lux (Hub coi là không có dữ liệu lux).
   if (!readSht30(t, h)) { Serial.println("SHT30 không trả lời (kiểm tra dây, địa chỉ 0x44)"); return; }
-  if (!readBh1750(lux)) { Serial.println("BH1750 không trả lời (kiểm tra dây, địa chỉ 0x23)"); return; }
+  bool hasLux = readBh1750(lux);
+  if (!hasLux) Serial.println("BH1750 không trả lời (kiểm tra dây, địa chỉ 0x23), gửi tin không có lux");
   if (!isoNow(ts, sizeof ts)) return;
-  snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"temp_c\":%.1f,\"humidity\":%.1f,\"lux\":%.0f}", ts, t + tempOffset, constrain(h + humOffset, 0.0f, 100.0f), lux);
+  int n = snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"temp_c\":%.1f,\"humidity\":%.1f", ts, t + tempOffset, constrain(h + humOffset, 0.0f, 100.0f));
+  snprintf(msg + n, sizeof msg - n, hasLux ? ",\"lux\":%.0f}" : "}", lux);
   mqtt.publish(T_ENV, msg);
   Serial.printf("env %s\n", msg);
 }
@@ -233,6 +239,7 @@ void setup() {
   Serial.begin(115200);
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, BUZZER_OFF);
+  ledcSetup(BUZZER_CH, BUZZER_HZ, 8);
   pinMode(PIN_DOOR, INPUT_PULLUP);
   for (int i = 0; i < 4; i++) {
     digitalWrite(PIN_RELAY[i], !RELAY_ON);  // đặt mức tắt trước khi thành OUTPUT: không đóng relay lúc khởi động
@@ -257,7 +264,7 @@ void loop() {
   uint32_t now = millis();
 
   // Ga đo cả khi mất mạng; 60 giây đầu sợi đốt MQ-2 chưa nóng, số đo cao giả nên bỏ qua.
-  if (now >= GAS_WARMUP_MS && now - lastGas >= GAS_MS) {
+  if (HAS_GAS && now >= GAS_WARMUP_MS && now - lastGas >= GAS_MS) {
     lastGas = now;
     checkGas(mqtt.connected());
   }

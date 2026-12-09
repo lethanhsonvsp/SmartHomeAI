@@ -53,6 +53,7 @@ public class ParserTests
         Assert.False(Assert.IsType<StatusMsg>(MqttParser.Parse("home/ai/status", "{" + Ts + ",\"online\":false}")).Status.Online);
         Assert.True(Assert.IsType<DoorMsg>(MqttParser.Parse("home/sensor/esp1/door", "{" + Ts + ",\"open\":true}")).Door.Open);
         Assert.Equal(18, Assert.IsType<EnvMsg>(MqttParser.Parse("home/sensor/esp1/env", "{" + Ts + ",\"temp_c\":31.4,\"humidity\":62,\"lux\":18}")).Lux);
+        Assert.Null(Assert.IsType<EnvMsg>(MqttParser.Parse("home/sensor/esp1/env", "{" + Ts + ",\"temp_c\":31.4,\"humidity\":62}")).Lux); // BH1750 hỏng
         Assert.Equal("manual", Assert.IsType<DeviceSetMsg>(MqttParser.Parse("home/device/fan/set", "{" + Ts + ",\"on\":true,\"source\":\"manual\"}")).Source);
     }
 
@@ -282,6 +283,21 @@ public class AlertWiringTests
             r.Handle("home/ai/livingroom/state", "{" + Ts + ",\"seq\":3,\"camera_ok\":true,\"persons\":[]}");
             r.Tick();
         }
+    }
+
+    [Fact]
+    public void Test_buzzer_on_off_and_alert_end_keeps_test_on()
+    {
+        var r = Make();
+        string Buzz() => bus.Sent.Last(s => s.Topic == "home/sensor/esp1/buzzer/set").Payload;
+        r.TestBuzzer(true);
+        Assert.Contains("\"on\":true", Buzz());
+        Away(r);
+        Run(r, 200);
+        r.Handle("home/ai/livingroom/state", "{" + Ts + ",\"seq\":9,\"camera_ok\":true,\"persons\":[{\"track_id\":2,\"zone\":\"livingroom\",\"posture\":\"standing\",\"conf\":0.9}]}");
+        Assert.Contains("\"on\":true", Buzz()); // hết cảnh báo nhưng còn bật thử
+        r.TestBuzzer(false);
+        Assert.Contains("\"on\":false", Buzz());
     }
 
     [Fact]

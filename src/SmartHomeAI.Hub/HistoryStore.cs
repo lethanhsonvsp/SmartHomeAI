@@ -56,7 +56,7 @@ public class HistoryStore(TimeProvider time, int maxSamples = 5000, TimeSpan? ma
 }
 
 public interface IPoint { DateTime Ts { get; } }
-public record EnvPoint(DateTime Ts, double TempC, double Humidity, double Lux) : IPoint;
+public record EnvPoint(DateTime Ts, double TempC, double Humidity, double? Lux) : IPoint;
 public record OccPoint(DateTime Ts, string State) : IPoint;
 public record PersonsPoint(DateTime Ts, int Count) : IPoint;
 public record HistoryResult(IReadOnlyList<EnvPoint> Env, IReadOnlyList<OccPoint> Occupancy, IReadOnlyList<PersonsPoint> Persons);

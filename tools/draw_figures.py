@@ -133,7 +133,7 @@ def fig_wiring():
 
     box(ax, 7, -10.2, 11.5, -0.4, "Rơ-le\n4 kênh\n5 V", sub=None, tx=10.3)
     ax.texts[-1].set_position((10.3, -0.9)); ax.texts[-1].set_va("top")
-    ax.text(10.3, -2.6, "bỏ jumper\nJD-VCC,\nkích mức\nthấp", ha="center", va="top", fontsize=7, zorder=5)
+    ax.text(10.3, -2.6, "bỏ jumper\nJD-VCC,\njumper mức\nkích ở H", ha="center", va="top", fontsize=7, zorder=5)
     for n, y in [("VCC", -1.0), ("JD-VCC", -1.6), ("GND", -2.2), ("IN1", -3.0), ("IN2", -3.6), ("IN3", -4.2), ("IN4", -4.8)]:
         pin(ax, 7, y, n, "L")
     tap(-1.0, 7, R3, C3V3)

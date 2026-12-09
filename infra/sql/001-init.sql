@@ -3,7 +3,7 @@
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS sensor_reading (
   id INTEGER PRIMARY KEY, ts TEXT NOT NULL, node TEXT NOT NULL,
-  temp_c REAL NOT NULL, humidity REAL NOT NULL, lux REAL NOT NULL);
+  temp_c REAL NOT NULL, humidity REAL NOT NULL, lux REAL);  -- lux NULL khi BH1750 hỏng/chưa lắp
 CREATE INDEX IF NOT EXISTS sensor_reading_ts ON sensor_reading (ts);
 CREATE TABLE IF NOT EXISTS ai_event (
   id INTEGER PRIMARY KEY, ts TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL);

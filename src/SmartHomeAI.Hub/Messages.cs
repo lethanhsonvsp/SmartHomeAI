@@ -4,7 +4,7 @@ using SmartHomeAI.Core.Occupancy;
 namespace SmartHomeAI.Hub;
 
 public abstract record Msg(DateTimeOffset Ts);
-public record EnvMsg(DateTimeOffset Ts, string Node, double TempC, double Humidity, double Lux) : Msg(Ts);
+public record EnvMsg(DateTimeOffset Ts, string Node, double TempC, double Humidity, double? Lux) : Msg(Ts);
 public record GasMsg(DateTimeOffset Ts, string Node, int Raw) : Msg(Ts);
 public record DoorMsg(DateTimeOffset Ts, string Node, DoorEvent Door) : Msg(Ts);
 public record StatusMsg(DateTimeOffset Ts, string Source, AiStatus Status) : Msg(Ts);
@@ -26,7 +26,7 @@ public static class MqttParser
         if (t.Length < 3 || t[0] != "home") return null;
         Func<JsonElement, Msg>? f = (t.Length, t[1], t[2]) switch
         {
-            (4, "sensor", var n) when t[3] == "env" => e => new EnvMsg(Ts(e), n, Num(e, "temp_c"), Num(e, "humidity", 0, 100), Num(e, "lux", 0)),
+            (4, "sensor", var n) when t[3] == "env" => e => new EnvMsg(Ts(e), n, Num(e, "temp_c"), Num(e, "humidity", 0, 100), e.TryGetProperty("lux", out _) ? Num(e, "lux", 0) : null),  // không có lux: BH1750 hỏng hoặc chưa lắp
             (4, "sensor", var n) when t[3] == "gas" => e => new GasMsg(Ts(e), n, (int)Num(e, "raw", 0, 4095)),
             (4, "sensor", var n) when t[3] == "door" => e => new DoorMsg(Ts(e), n, new DoorEvent(Bool(e, "open"))),
             (4, "sensor", var n) when t[3] == "status" => e => new StatusMsg(Ts(e), "sensor/" + n, new AiStatus(Bool(e, "online"))),

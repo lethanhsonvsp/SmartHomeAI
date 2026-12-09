@@ -468,8 +468,10 @@ khi bật Wi-Fi). Đồ án chỉ dùng giá trị ADC thô từ 0 đến 4095 �
 
 ### 1.3.7. Mô-đun rơ-le 4 kênh
 
-Mô-đun rơ-le 4 kênh cho phép ESP32-S3 đóng cắt 4 tải điện qua các chân IN1 đến IN4. Loại mô-đun phổ biến kích
-hoạt ở mức thấp (chân IN ở mức thấp thì rơ-le đóng), cuộn rơ-le dùng 5 V. Mô-đun có jumper nối chân VCC (nguồn
+Mô-đun rơ-le 4 kênh cho phép ESP32-S3 đóng cắt 4 tải điện qua các chân IN1 đến IN4. Mô-đun có jumper chọn mức
+kích (H hoặc L); đồ án đặt jumper ở H: chân IN ở mức cao (3,3 V) thì rơ-le đóng, ở 0 V thì nhả. Mức 3,3 V của
+ESP32-S3 đủ để kích, và lúc vi điều khiển mới khởi động các chân ở mức thấp nên rơ-le không đóng nhầm. Cuộn rơ-le
+dùng 5 V. Mô-đun có jumper nối chân VCC (nguồn
 cho đầu vào optocoupler) với chân JD-VCC (nguồn cho cuộn rơ-le). Đồ án bỏ jumper này, cấp VCC bằng 3,3 V để mức cao
 3,3 V của GPIO tắt hẳn được optocoupler, và cấp JD-VCC bằng 5 V cho cuộn rơ-le. Nếu để jumper và cấp VCC 5 V thì
 mức cao 3,3 V vẫn còn chênh khoảng 1,7 V so với VCC, optocoupler có thể vẫn dẫn và rơ-le không nhả.
@@ -757,7 +759,7 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | 6 | MC-38 loại NC | 1 | Phát hiện cửa mở/đóng |
 | 7 | Mô-đun còi buzzer MH-FMD (thụ động, kích mức thấp) | 1 | Phát âm thanh cảnh báo |
 | 8 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO4) |
-| 9 | Mô-đun rơ-le 4 kênh 5V (kích mức thấp) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
+| 9 | Mô-đun rơ-le 4 kênh 5V (jumper mức kích đặt ở H) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
 | 10 | Quạt DC 12 V (quạt phòng khách) | 1 | Tải nối kênh rơ-le 2, bật khi có người ngồi ở ghế đủ lâu |
 | 11 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
 | 12 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
@@ -829,8 +831,8 @@ hình dùng khi lắp mạch thật.
 
 **Hai chi tiết dễ nhầm khi lắp rơ-le**
 
-- Mỗi kênh rơ-le có chân điều khiển IN và hai tiếp điểm COM (chân chung) và NO (thường hở). Khi IN ở mức thấp
-  (0 V) thì rơ-le hút, COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1, NO2, NO3 nối cực + của quạt hút, quạt
+- Mỗi kênh rơ-le có chân điều khiển IN và hai tiếp điểm COM (chân chung) và NO (thường hở). Khi IN ở mức cao
+  (3,3 V) thì rơ-le hút, COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1, NO2, NO3 nối cực + của quạt hút, quạt
   phòng khách, đèn ngủ; cực − của tải về 0 V của nguồn 12 V. Kênh 4 để trống.
 - Phải tháo jumper JD-VCC trên mô-đun rơ-le. Khi đó phần điều khiển (chân VCC) được nuôi 3,3 V, còn cuộn hút (chân
   JD-VCC) được nuôi 5 V. Nếu để jumper, phần điều khiển chạy 5 V và mức 3,3 V của ESP32-S3 không tắt hẳn được rơ-le.
@@ -869,7 +871,7 @@ Giải thích sơ đồ kết nối:
   cao để tắt còi (mô-đun kích mức thấp).
 - MQ-2 được cấp nguồn 3,3 V nên chân AO không vượt quá 3,3 V và nối thẳng vào GPIO4. GPIO4 thuộc
   bộ ADC1 nên vẫn đọc được khi bật Wi-Fi.
-- Mô-đun rơ-le kích ở mức thấp (chân IN ở mức thấp thì rơ-le đóng). Khi khởi động, ESP32-S3 đặt mức tắt cho các chân
+- Mô-đun rơ-le kích ở mức cao (jumper đặt ở H: chân IN ở mức cao thì rơ-le đóng). Khi khởi động, ESP32-S3 đặt mức tắt cho các chân
   này trước khi chuyển sang chế độ xuất để không làm rơ-le đóng nhầm.
 - Bốn kênh rơ-le có vai trò: kênh 1 (`relay1`) là quạt hút, kênh 2 (`fan`) là quạt phòng khách, kênh 3
   (`nightlight`) là đèn ngủ, kênh 4 (`relay4`) chỉ dùng điều khiển bằng tay.

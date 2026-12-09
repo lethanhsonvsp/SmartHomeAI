@@ -57,6 +57,7 @@ var write = app.MapGroup("/api").AddEndpointFilterFactory(ApiKey.Filter);
 write.MapPost("/mode", (ModeRequest r, HubState s) => { s.Auto = r.Auto; return Results.Json(new { auto = r.Auto }); });
 write.MapPost("/device/{id}", (string id, DeviceRequest r, MessageRouter router, HubState s) =>
     s.Auto && !DecisionText.IsRelay(id) ? Results.Json(new { error = "manual control needs Manual mode" }, statusCode: 409) : router.TryPublishManual(id, r.On, out var held) ? Results.Json(held ? new Dictionary<string, object> { ["id"] = id, ["on"] = r.On, ["coalesced"] = true } : new Dictionary<string, object> { ["id"] = id, ["on"] = r.On }) : Results.BadRequest(new { error = "id must be light, fan or relay1..relay4" }));
+write.MapPost("/buzzer", (DeviceRequest r, MessageRouter router) => { router.TestBuzzer(r.On); return Results.Json(new { on = r.On }); });
 app.MapGet("/api/settings", (SettingsService s) => Results.Json(s.Current));
 write.MapPut("/settings", (HubSettings r, SettingsService s) => s.Update(r) is { } err ? Results.BadRequest(new { error = err }) : Results.Json(s.Current));
 app.MapGet("/api/tapo", (TapoP100Adapter t) => Results.Json(new { state = t.Status.State, error = t.Status.Error, host = t.Host }));

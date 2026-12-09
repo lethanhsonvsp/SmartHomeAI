@@ -201,8 +201,8 @@ Số đo ADC dao động quanh một mức. Nếu bật và tắt cùng một ng
 **Q23. Dùng quạt hút thường khi rò ga có an toàn không?**
 Không hoàn toàn: quạt thường có chổi than hoặc rơ-le đóng ngắt có thể phát tia lửa, và nếu nồng độ ga đã trong ngưỡng cháy nổ thì có nguy cơ nổ. Đề tài làm mô hình thử nghiệm; lắp thật phải dùng quạt chống nổ hoặc van ga tự đóng, không dựa vào quạt thường.
 
-**Q24. Vì sao relay kích mức thấp (active LOW), và vì sao phải đặt mức chân trước khi `pinMode(OUTPUT)`?**
-Mô-đun relay phổ biến đóng khi chân IN kéo xuống LOW (`RELAY_ON = LOW`). Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp LOW ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32-S3; tải (quạt, đèn DC 12 V của mô hình nhà) đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
+**Q24. Vì sao relay kích mức cao (jumper H), và vì sao phải đặt mức chân trước khi `pinMode(OUTPUT)`?**
+Mô-đun có jumper chọn mức kích. Đặt ở L thì phải dùng mức cao 3,3 V để tắt, nhưng optocoupler có thể vẫn dẫn và cả bốn relay cùng bật (đã gặp trên mạch thật). Đặt ở H (`RELAY_ON = HIGH`) thì 3,3 V đủ để bật, 0 V là tắt, và lúc chip mới khởi động chân ở mức thấp nên relay không đóng nhầm. Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp HIGH ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32-S3; tải (quạt, đèn DC 12 V của mô hình nhà) đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
 
 ### 2.4 Mã liên quan
 `infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`, `firmware/esp32/src/main.cpp`.

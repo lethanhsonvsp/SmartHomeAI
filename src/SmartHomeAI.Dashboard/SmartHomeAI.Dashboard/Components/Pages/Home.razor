@@ -140,13 +140,19 @@
             @if (AutoDev(id) && Reason(id) is { } rs) { <small class="why">@rs</small> }
         }
         <div class="dev">
+            <span class="dot @(esp ? "up" : "down")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
+            <span class="dev-name"><b>Còi</b><small>Bật thử, không đè cảnh báo</small></span>
+            <b>@(_buzz ? "Bật" : "Tắt")</b>
+            <button class="btn @(_buzz ? "on" : "")" disabled="@(_s is null)" @onclick="Buzz">@(_buzz ? "Tắt" : "Bật")</button>
+        </div>
+        <div class="dev">
             <span class="dot @(Up("ai") ? "up" : "down")" title="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")" role="img" aria-label="@(Up("ai") ? "Đang gửi dữ liệu" : "Không có dữ liệu")"></span>
             <span class="dev-name"><b>Camera</b><small>Camera IP</small></span>
             <b>@(Up("ai") ? "Đang nhận diện" : "Không có dữ liệu")</b>
         </div>
         @foreach (var (n, v) in new[] {
             ("Nhiệt độ, độ ẩm", env is null ? "–" : $"{env.TempC:0.#} °C · {env.Humidity:0.#} %"),
-            ("Ánh sáng", env is null ? "–" : $"{env.Lux:0} lux"),
+            ("Ánh sáng", env?.Lux is not { } lux ? "–" : $"{lux:0} lux"),
             ("Cửa", door is null ? "–" : door.Open ? "Mở" : "Đóng"),
             ("Khí ga", gas is null ? "–" : $"{gas} / 4095" + (_s!.GasAlarm ? " · RÒ GA" : "")) })
         {
@@ -398,6 +404,8 @@
     }
     async Task Mode(bool auto) => await Act(Hub.SetMode(auto));
     (string Id, bool On, DateTime At)? _pend;
+    bool _buzz;
+    async Task Buzz() { if (await Hub.SetBuzzer(!_buzz)) _buzz = !_buzz; else _msg = "Gửi lệnh thất bại"; }
     async Task Dev(string id, bool on) { _pend = (id, on, DateTime.UtcNow); await Act(Hub.SetDevice(id, on)); }
     async Task Act(Task<bool> call) { _msg = await call ? null : "Gửi lệnh thất bại"; await Refresh(); }
     async Task Send(string id, bool correct) { await Hub.Feedback(id, correct); _a = await Hub.Alerts(); }

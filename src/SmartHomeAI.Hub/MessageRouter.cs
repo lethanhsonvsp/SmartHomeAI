@@ -20,7 +20,11 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     readonly Dictionary<string, DateTimeOffset> _lastNote = [];
 
     readonly AlertWiring _wiring = alertCfg ?? new([]);
-    bool _alertBuzz; // cảnh báo rời phòng đang bật còi; còi = cảnh báo này hoặc rò ga
+    bool _alertBuzz; // cảnh báo rời phòng đang bật còi; còi = cảnh báo này hoặc rò ga hoặc bật thử
+    bool _testBuzz; // người dùng bật thử còi trên Dashboard
+
+    /// <summary>Bật/tắt thử còi; không đè cảnh báo: còi vẫn kêu nếu đang có cảnh báo hoặc rò ga.</summary>
+    public void TestBuzzer(bool on) { lock (_flow) { _testBuzz = on; Buzzer(); } }
 
     public void Handle(string topic, string payload) { lock (_flow) HandleCore(topic, payload); }
 
@@ -157,7 +161,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
         }
     }
 
-    void Buzzer() => bus.Publish("home/sensor/esp1/buzzer/set", $"{{\"ts\":\"{time.GetUtcNow():yyyy-MM-ddTHH:mm:ssZ}\",\"on\":{(_alertBuzz || state.GasAlarm ? "true" : "false")}}}");
+    void Buzzer() => bus.Publish("home/sensor/esp1/buzzer/set", $"{{\"ts\":\"{time.GetUtcNow():yyyy-MM-ddTHH:mm:ssZ}\",\"on\":{(_alertBuzz || state.GasAlarm || _testBuzz ? "true" : "false")}}}");
 
     // Rò ga: bật còi và quạt hút khi vượt ngưỡng; hết khi xuống dưới 80% ngưỡng (trễ để không bật tắt liên tục quanh ngưỡng).
     // Mất số đo giữa chừng thì giữ nguyên báo động: ESP32-S3 cũng tự bật còi khi mất Hub.

@@ -56,7 +56,7 @@ public class SqliteEventLog(string connectionString, ILogger<SqliteEventLog> log
     }
 
     public void Env(EnvMsg m) => Enqueue("INSERT INTO sensor_reading(ts,node,temp_c,humidity,lux) VALUES(@ts,@n,@t,@h,@l)",
-        Ts(m.Ts), S("n", m.Node), D("t", m.TempC), D("h", m.Humidity), D("l", m.Lux));
+        Ts(m.Ts), S("n", m.Node), D("t", m.TempC), D("h", m.Humidity), P("l", (object?)m.Lux ?? DBNull.Value));
     public void Door(DoorMsg m) => Enqueue("INSERT INTO door_event(ts,node,open) VALUES(@ts,@n,@o)", Ts(m.Ts), S("n", m.Node), B("o", m.Door.Open));
     public void Command(DeviceSetMsg m) => Enqueue("INSERT INTO device_command_log(ts,device,\"on\",source) VALUES(@ts,@d,@o,@s)",
         Ts(m.Ts), S("d", m.Device), B("o", m.On), S("s", m.Source));
@@ -87,6 +87,7 @@ public class SqliteEventLog(string connectionString, ILogger<SqliteEventLog> log
                 cmd.CommandText = await File.ReadAllTextAsync(f, ct);
                 await cmd.ExecuteNonQueryAsync(ct);
             }
+            await AllowNullLux(c, ct);
             logger.LogInformation("SQLite ready ({File}), logging enabled", Path.GetFullPath(file));
             return c;
         }
@@ -96,6 +97,27 @@ public class SqliteEventLog(string connectionString, ILogger<SqliteEventLog> log
             c?.Dispose();
             return null;
         }
+    }
+
+    /// <summary>DB tạo trước khi lux được phép rỗng (BH1750 hỏng) có cột lux NOT NULL: dựng lại bảng một lần, giữ dữ liệu.</summary>
+    static async Task AllowNullLux(SqliteConnection c, CancellationToken ct)
+    {
+        await using var chk = c.CreateCommand();
+        chk.CommandText = "SELECT \"notnull\" FROM pragma_table_info('sensor_reading') WHERE name='lux'";
+        if (Convert.ToInt64(await chk.ExecuteScalarAsync(ct)) != 1) return;
+        await using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            BEGIN;
+            CREATE TABLE sensor_reading_new (
+              id INTEGER PRIMARY KEY, ts TEXT NOT NULL, node TEXT NOT NULL,
+              temp_c REAL NOT NULL, humidity REAL NOT NULL, lux REAL);
+            INSERT INTO sensor_reading_new SELECT id, ts, node, temp_c, humidity, lux FROM sensor_reading;
+            DROP TABLE sensor_reading;
+            ALTER TABLE sensor_reading_new RENAME TO sensor_reading;
+            CREATE INDEX sensor_reading_ts ON sensor_reading (ts);
+            COMMIT;
+            """;
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)

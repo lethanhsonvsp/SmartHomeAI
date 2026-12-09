@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace SmartHomeAI.Dashboard;
 
-public record Env(double TempC, double Humidity, double Lux);
+public record Env(double TempC, double Humidity, double? Lux);
 public record Door(bool Open);
 public record Device(bool On);
 public record Gas(int Raw);
@@ -18,7 +18,7 @@ public record AlertItem(string Id,
     [property: JsonPropertyName("cancelled_at")] DateTimeOffset? CancelledAt,
     string? Reason, string Feedback);
 
-public record EnvPt(DateTimeOffset Ts, double TempC, double Humidity, double Lux);
+public record EnvPt(DateTimeOffset Ts, double TempC, double Humidity, double? Lux);
 public record OccPt(DateTimeOffset Ts, string State);
 public record PersonPt(DateTimeOffset Ts, int Count);
 public record EspState(double TempC, double Humidity, double Lux, bool DoorOpen, bool Buzzer);
@@ -67,6 +67,7 @@ public class HubClient(HttpClient http)
     }
     public Task<bool> SetMode(bool auto) => Post("/api/mode", new { auto });
     public Task<bool> SetDevice(string id, bool on) => Post($"/api/device/{id}", new { on });
+    public Task<bool> SetBuzzer(bool on) => Post("/api/buzzer", new { on });
     public Task<HubSettings?> Settings() => Get<HubSettings>("/api/settings");
     /// <summary>null khi đã lưu; ngược lại là câu lỗi để hiện cạnh form.</summary>
     public async Task<string?> SaveSettings(HubSettings s)
