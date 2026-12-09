@@ -18,6 +18,12 @@
         <span class="chip"><span class="dot @(HubUp ? "up" : "down")" aria-hidden="true"></span>Hub <small>@HubText</small></span>
         @if (_s is null) { <span class="chip err">Không kết nối được Hub</span> }
         @if (_msg is not null) { <span class="chip err">@_msg</span> }
+        @{ var espUp = _s?.Online.GetValueOrDefault("sensor/esp1") == true; var espLink = _s?.Link?.GetValueOrDefault("sensor/esp1"); }
+        @if (_s is not null)
+        {
+            <span class="chip @(espUp && espLink != "usb" ? "" : "err")" role="status"><span class="dot @(espUp ? "up" : "down")" aria-hidden="true"></span>Bộ cảm biến
+                <small>@(!espUp ? "Mất kết nối" : espLink == "usb" ? "Mất MQTT · đang qua USB" : "Wi-Fi (MQTT)")</small></span>
+        }
         @if (_s?.GasAlarm == true) { <span class="chip err" role="alert">Phát hiện rò ga</span> }
         <a class="btn" href="/setup">Cài đặt</a>
         <button class="btn simbtn" @onclick="() => _simOpen = !_simOpen">Mô phỏng</button>
@@ -126,6 +132,10 @@
             var env = _s?.Env.Values.FirstOrDefault(); var door = _s?.Door.Values.FirstOrDefault();
             var esp = _s?.Online.Any(x => x.Key.StartsWith("sensor/") && x.Value) == true;
             var gas = _s?.Gas?.Values.Select(g => (int?)g.Raw).Max();
+            var now = DateTimeOffset.UtcNow;
+            // Quá 3 chu kỳ gửi mà không có số mới thì coi cảm biến mất kết nối (bộ cảm biến vẫn online nhưng cảm biến hỏng/rút dây).
+            var envOk = esp && env is not null && now - env.Ts < TimeSpan.FromSeconds(3 * _envSec);
+            var gasOk = esp && _s?.Gas?.Values.Any(g => now - g.Ts < TimeSpan.FromSeconds(10)) == true; // MQ-2 gửi mỗi 2 giây
         }
         @foreach (var (id, name) in Relays)
         {
@@ -150,16 +160,16 @@
             <span class="dev-name"><b>Camera</b><small>Camera IP</small></span>
             <b>@(Up("ai") ? "Đang nhận diện" : "Không có dữ liệu")</b>
         </div>
-        @foreach (var (n, v) in new[] {
-            ("Nhiệt độ, độ ẩm", env is null ? "–" : $"{env.TempC:0.#} °C · {env.Humidity:0.#} %"),
-            ("Ánh sáng", env?.Lux is not { } lux ? "–" : $"{lux:0} lux"),
-            ("Cửa", door is null ? "–" : door.Open ? "Mở" : "Đóng"),
-            ("Khí ga", gas is null ? "–" : $"{gas} / 4095" + (_s!.GasAlarm ? " · RÒ GA" : "")) })
+        @foreach (var (n, ok, v) in new[] {
+            ("Nhiệt độ, độ ẩm", envOk, envOk ? $"{env!.TempC:0.#} °C · {env.Humidity:0.#} %" : ""),
+            ("Ánh sáng", envOk && env!.Lux is not null, envOk && env!.Lux is { } lux ? $"{lux:0} lux" : ""),
+            ("Cửa", esp && door is not null, door is null ? "" : door.Open ? "Mở" : "Đóng"),
+            ("Khí ga", gasOk, gasOk ? $"{gas} / 4095" + (_s!.GasAlarm ? " · RÒ GA" : "") : "") })
         {
             <div class="dev">
-                <span class="dot @(esp ? "up" : "down")" title="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
+                <span class="dot @(ok ? "up" : "down")" title="@(ok ? "Đang nhận dữ liệu" : "Mất kết nối")" role="img" aria-label="@(ok ? "Đang nhận dữ liệu" : "Mất kết nối")"></span>
                 <span class="dev-name"><b>@n</b><small>Bộ cảm biến</small></span>
-                <b>@v</b>
+                @if (ok) { <b>@v</b> } else { <b class="err">Mất kết nối</b> }
             </div>
         }
     </section>
@@ -370,6 +380,7 @@
     protected override async Task OnInitializedAsync()
     {
         _lastAi = Ai.State;
+        if (await Hub.Settings() is { } st) _envSec = st.SensorEnvSec; // đọc lại mỗi lần mở trang, nên đổi ở Cài đặt rồi quay lại là đúng
         await Refresh();
         if (Scn.List.Count == 0) _ = Scn.Reload();
         _t = new Timer(async _ =>
@@ -405,6 +416,7 @@
     async Task Mode(bool auto) => await Act(Hub.SetMode(auto));
     (string Id, bool On, DateTime At)? _pend;
     bool _buzz;
+    int _envSec = 10;
     async Task Buzz() { if (await Hub.SetBuzzer(!_buzz)) _buzz = !_buzz; else _msg = "Gửi lệnh thất bại"; }
     async Task Dev(string id, bool on) { _pend = (id, on, DateTime.UtcNow); await Act(Hub.SetDevice(id, on)); }
     async Task Act(Task<bool> call) { _msg = await call ? null : "Gửi lệnh thất bại"; await Refresh(); }

@@ -4,14 +4,14 @@ using System.Text.Json.Serialization;
 
 namespace SmartHomeAI.Dashboard;
 
-public record Env(double TempC, double Humidity, double? Lux);
+public record Env(double TempC, double Humidity, double? Lux, DateTimeOffset Ts = default);
 public record Door(bool Open);
 public record Device(bool On);
-public record Gas(int Raw);
+public record Gas(int Raw, DateTimeOffset Ts = default);
 public record PersonInfo(int TrackId, string Zone, string Posture, double Conf);
 public record HubSnapshot(string Mode, string Occupancy, Dictionary<string, Env> Env, Dictionary<string, Door> Door,
     Dictionary<string, Device> Devices, Dictionary<string, bool> Online, List<PersonInfo>? Persons = null, int PersonCount = 0,
-    Dictionary<string, Gas>? Gas = null, bool GasAlarm = false);
+    Dictionary<string, Gas>? Gas = null, bool GasAlarm = false, Dictionary<string, string>? Link = null);
 // Hub /api/alerts is snake_case (raised_at, cancelled_at); reason: PersonReturned|DevicesOff|DataLost|null; feedback: None|Correct|Wrong.
 public record AlertItem(string Id,
     [property: JsonPropertyName("raised_at")] DateTimeOffset RaisedAt,
@@ -32,7 +32,7 @@ public class HubSettings
     public int MinHoldOnSec { get; set; } public int MinHoldOffSec { get; set; } public int MaxAutoChangesPerHour { get; set; } public int AutoLockMin { get; set; }
     public int VerifyAwaySec { get; set; } public int AlertFirstMin { get; set; } public int AlertRemindMin { get; set; }
     public bool AutoOffEnabled { get; set; } public string[] AutoOffAllowed { get; set; } = []; public int AutoOffMin { get; set; }
-    public int SensorEnvSec { get; set; } public double TempOffset { get; set; } public double HumOffset { get; set; } public double LuxScale { get; set; } public int GasAlarm { get; set; } public int BuzzerHz { get; set; } = 2700;
+    public int SensorEnvSec { get; set; } public double TempOffset { get; set; } public double HumOffset { get; set; } public double LuxScale { get; set; } public int GasAlarm { get; set; } public int BuzzerHz { get; set; } = 2700; public int BuzzerVol { get; set; } = 100;
 }
 public record History(List<EnvPt> Env, List<OccPt> Occupancy, List<PersonPt> Persons);
 

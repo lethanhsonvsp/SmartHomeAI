@@ -187,7 +187,7 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | Linh kiện | Nối |
 |---|---|
 | SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO9, SCL → GPIO10 |
-| BH1750 GY-302 (ánh sáng) | chung bốn chân trên với SHT30 |
+| BH1750 GY-302 (ánh sáng) | VCC → 3V3, GND → GND, SDA → GPIO11, SCL → GPIO12; ADDR bỏ trống (đường I2C riêng) |
 | MC-38 (cửa) | một dây → GPIO6, dây kia → GND |
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
@@ -215,9 +215,9 @@ Bốn kênh relay: kênh 1 quạt hút (`relay1`: bấm tay bất kỳ lúc nào
 kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 và 3 chạy tự động; bấm tay cần chuyển sang Manual.
 
 **Làm.** Cần PlatformIO (tiện ích mở rộng của VS Code).
-1. Chép `firmware/esp32/include/secrets.example.h` thành `secrets.h`, điền tên Wi-Fi, mật khẩu và
-   `MQTT_HOST` là IP của máy chạy Docker (không phải `localhost`).
-2. Cắm cáp vào cổng USB-C ghi "COM" của bo. Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi
+1. Chép `firmware/esp32/include/secrets.example.h` thành `secrets.h`, điền `MQTT_HOST` là IP mặc định của máy
+   chạy Docker (không phải `localhost`). Wi-Fi không điền ở đây (xem "Đổi Wi-Fi" bên dưới).
+2. Cắm cáp vào cổng USB-C ghi "USB" của bo (firmware in log ra cổng này). Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi
    `pio device monitor`. Nếu không nạp được: giữ nút BOOT, nhấn RST, thả BOOT rồi nạp lại.
 3. Tắt "Mô phỏng cảm biến (ESP32-S3)" trên Dashboard.
 
@@ -235,8 +235,11 @@ ESP32-S3 tự bật còi và relay 1 khi vượt ngưỡng kể cả lúc mất 
 **Chỉnh thông số không cần nạp lại.** Trang Cài đặt, tab **Cảm biến**: chu kỳ gửi số đo, cộng bù nhiệt độ và
 độ ẩm (so với nhiệt kế tin cậy), hệ số nhân độ sáng (cảm biến nằm sau nắp che), ngưỡng báo rò ga (mặc định 1800,
 mục "Khí ga (MQ-2)"). Hub gửi xuống topic
-`home/sensor/config` (retained), mạch áp dụng ngay và in lại dòng `config: ...`. Riêng Wi-Fi và địa chỉ MQTT
-vẫn phải sửa `secrets.h` rồi nạp lại.
+`home/sensor/config` (retained), mạch áp dụng ngay và in lại dòng `config: ...`. **Đổi Wi-Fi hoặc IP máy chạy Hub không cần nạp lại.** Khi bo không vào được Wi-Fi đã lưu (lần đầu, hoặc đổi
+mạng), hoặc khi giữ nút BOOT 3 giây, bo phát Wi-Fi `smarthome-esp1` (không mật khẩu). Dùng điện thoại vào Wi-Fi này,
+trang cấu hình tự mở (hoặc mở `http://192.168.4.1`): chọn Configure WiFi, chọn mạng (chỉ 2,4 GHz), nhập mật khẩu
+và "IP máy chạy Hub" (`hostname -I` trên máy đó), bấm Save. Bo lưu lại và tự vào mạng mới; 5 phút không cấu hình
+thì trang tự đóng.
 
 **Nếu không được.** Monitor báo "SHT30 không trả lời": xem lại dây SDA/SCL. Cửa báo ngược: đổi `DOOR_OPEN`
 thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem lại dây AO và chân GPIO4. Relay đảo ngược (bật là tắt): đổi `RELAY_ON`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.

@@ -68,7 +68,7 @@ def fig_wiring():
     esp = {}
     for name, y in [("GPIO4", 4.6), ("GPIO5", 1.2), ("GPIO6", -3.2)]:
         pin(ax, -2, y, name, "L"); esp[name] = (-2, y)
-    for name, y in [("GPIO9 (SDA)", 5.8), ("GPIO10 (SCL)", 5.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]:
+    for name, y in [("GPIO9 (SDA)", 5.8), ("GPIO10 (SCL)", 5.2), ("GPIO11 (SDA)", 1.8), ("GPIO12 (SCL)", 1.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]:
         pin(ax, 2, y, name, "R"); esp[name] = (2, y)
     for name, x in [("3V3", -1), ("5V", 1)]:
         ax.text(x, 7.85, name, ha="center", va="top", fontsize=7.5); dot(ax, x, 8, "#555")
@@ -124,12 +124,11 @@ def fig_wiring():
     tap(7.0, 7, R3, C3V3); tap(6.4, 7, RG, CGND)
     tap(3.0, 7, R3, C3V3); tap(2.4, 7, RG, CGND)
     line(ax, [(7, 0.6), (6.6, 0.6)], "#999"); ax.text(6.55, 0.6, "×", va="center", ha="right", color="#999", fontsize=8)
-    # bus I2C dùng chung
-    SDA_X, SCL_X = 3.0, 3.6
+    # hai bus I2C riêng: SHT30 trên GPIO9/10, BH1750 trên GPIO11/12
     line(ax, [esp["GPIO9 (SDA)"], (7, 5.8)], CSIG[3], 1.6)
     line(ax, [esp["GPIO10 (SCL)"], (7, 5.2)], CSIG[4], 1.6)
-    line(ax, [(SDA_X, 5.8), (SDA_X, 1.8), (7, 1.8)], CSIG[3], 1.6); dot(ax, SDA_X, 5.8, CSIG[3])
-    line(ax, [(SCL_X, 5.2), (SCL_X, 1.2), (7, 1.2)], CSIG[4], 1.6); dot(ax, SCL_X, 5.2, CSIG[4])
+    line(ax, [esp["GPIO11 (SDA)"], (7, 1.8)], CSIG[3], 1.6)
+    line(ax, [esp["GPIO12 (SCL)"], (7, 1.2)], CSIG[4], 1.6)
 
     box(ax, 7, -10.2, 11.5, -0.4, "Rơ-le\n4 kênh\n5 V", sub=None, tx=10.3)
     ax.texts[-1].set_position((10.3, -0.9)); ax.texts[-1].set_va("top")

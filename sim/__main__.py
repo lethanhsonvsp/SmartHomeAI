@@ -1,6 +1,6 @@
 import argparse, os, sys
 
-from . import esp32, fuzz, p100, player
+from . import esp32, fuzz, p100, player, usb_bridge
 from .scenarios import SCENARIOS
 
 p = argparse.ArgumentParser(prog="python -m sim")
@@ -27,6 +27,8 @@ fz = s.add_parser("fuzz", help="chuỗi ngẫu nhiên nhiễu nặng (kiểm b�
 fz.add_argument("--seed", type=int, required=True); fz.add_argument("--speed", type=float, default=12.0)
 fz.add_argument("--duration", type=float); fz.add_argument("--api", default="http://127.0.0.1:5098")
 fz.add_argument("--dry", action="store_true", help="chỉ in chuỗi")
+ub = s.add_parser("usb", help="cầu USB <-> MQTT cho ESP32-S3 thật khi mất Wi-Fi")
+ub.add_argument("--dev", help="cổng, mặc định /dev/ttyACM* đầu tiên")
 ls = s.add_parser("list", help="liệt kê kịch bản"); ls.add_argument("--json", action="store_true", help="danh mục R01..R20 dạng JSON")
 a = p.parse_args()
 if a.user:  # common.connect đọc env
@@ -45,6 +47,8 @@ elif a.cmd == "fuzz":
         print(fuzz.describe(ev, 0, len(ev)))
     else:
         fuzz.play(ev, a.speed, a.host, a.port, a.api)
+elif a.cmd == "usb":
+    usb_bridge.run(a.host, a.port, a.dev)
 elif a.cmd == "p100":
     p100.run(a.host, a.port, a.mute)
 elif a.json:

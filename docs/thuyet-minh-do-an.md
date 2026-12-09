@@ -443,7 +443,8 @@ Thông số kỹ thuật chính:
 - Dải đo: 1 đến 65535 lux.
 
 Cường độ ánh sáng được tính theo công thức: lux = giá trị đọc được / 1,2. Do SHT30 và BH1750 có địa chỉ I2C
-khác nhau nên hai cảm biến được nối chung trên một đường I2C.
+khác nhau nên có thể nối chung một đường I2C, nhưng đồ án cho mỗi cảm biến một đường riêng (ESP32-S3 có hai bộ
+I2C): khi lắp thử, một module BH1750 lỗi kéo dây SDA xuống 0 làm mất luôn SHT30 trên cùng đường.
 
 ### 1.3.4. Cảm biến cửa MC-38
 
@@ -788,7 +789,8 @@ hình dùng khi lắp mạch thật.
 2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
    - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
    - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
-   - SHT30 (nhiệt độ, độ ẩm) và BH1750 (ánh sáng) dùng chung 2 dây I2C: GPIO9 và GPIO10.
+   - SHT30 (nhiệt độ, độ ẩm) dùng đường I2C thứ nhất: GPIO9 và GPIO10. BH1750 (ánh sáng) dùng đường I2C thứ hai:
+     GPIO11 và GPIO12.
 3. **Đường tín hiệu, từ ESP32-S3 ra.**
    - GPIO5 điều khiển còi.
    - GPIO15 đến GPIO18 điều khiển 4 kênh rơ-le.
@@ -806,7 +808,7 @@ hình dùng khi lắp mạch thật.
 
 - Chân của ESP32-S3 chỉ chịu được tối đa 3,3 V. Vì vậy mọi mô-đun gửi tín hiệu vào ESP32-S3 đều được nuôi bằng 3,3 V.
   Nếu nuôi bằng 5 V, tín hiệu có thể làm hỏng chân ESP32-S3, hoặc còi và rơ-le không tắt được.
-- Hai cảm biến I2C dùng chung 2 dây để tiết kiệm chân của ESP32-S3.
+- Mỗi cảm biến I2C một đường riêng (ESP32-S3 có hai bộ I2C): một cảm biến hỏng không làm mất cảm biến kia.
 - MQ-2 nối vào GPIO4 vì chân này thuộc bộ ADC1 (kênh ADC1_CH3), vẫn đọc được điện áp khi Wi-Fi đang bật.
 - Các chân được chọn tránh chân strapping, chân USB và các chân flash, PSRAM octal đã bị chiếm trên bản N16R8.
 - Quạt và đèn chạy điện 12 V, tách riêng khỏi mạch điều khiển qua tiếp điểm rơ-le. Như vậy dòng điện lớn của tải
@@ -827,7 +829,7 @@ hình dùng khi lắp mạch thật.
 | 3,3 V | Điện áp làm việc của ESP32-S3, do bo ESP32-S3 tự tạo từ 5 V | Chân ESP32-S3 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
 | GPIO18, 17, 16, 15... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
-| 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Hai cảm biến dùng chung dây nên cần địa chỉ khác nhau để ESP32-S3 gọi đúng |
+| 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Địa chỉ mặc định của từng cảm biến (chân ADDR bỏ trống); mỗi cảm biến nằm trên một đường I2C riêng |
 
 **Hai chi tiết dễ nhầm khi lắp rơ-le**
 
@@ -843,8 +845,8 @@ hình dùng khi lắp mạch thật.
 |---|---|---|
 | SHT30, BH1750 | VCC | 3V3 |
 | SHT30, BH1750 | GND | GND |
-| SHT30, BH1750 | SDA | GPIO9 |
-| SHT30, BH1750 | SCL | GPIO10 |
+| SHT30 | SDA, SCL | GPIO9, GPIO10 (I2C thứ nhất) |
+| BH1750 | SDA, SCL | GPIO11, GPIO12 (I2C thứ hai); ADDR để trống |
 | MC-38 | Dây 1 | GPIO6 (kéo lên bên trong) |
 | MC-38 | Dây 2 | GND |
 | Mô-đun buzzer | VCC | 3V3 |
@@ -863,7 +865,8 @@ hình dùng khi lắp mạch thật.
 
 Giải thích sơ đồ kết nối:
 
-- Hai cảm biến SHT30 và BH1750 dùng chung đường I2C của ESP32-S3 (GPIO9 là SDA, GPIO10 là SCL).
+- SHT30 nối đường I2C thứ nhất (GPIO9 là SDA, GPIO10 là SCL), BH1750 nối đường I2C thứ hai (GPIO11 là SDA,
+  GPIO12 là SCL). Tách hai đường để một cảm biến lỗi giữ dây SDA ở mức 0 không làm mất cảm biến còn lại.
 - Cảm biến cửa MC-38 nối giữa GPIO6 và GND, chân GPIO6 được cấu hình điện trở kéo lên. Khi cửa đóng chân
   GPIO6 ở mức thấp, khi cửa mở chân GPIO6 ở mức cao. Với cách nối này nếu dây cảm biến bị đứt thì hệ thống
   hiểu là cửa đang mở.

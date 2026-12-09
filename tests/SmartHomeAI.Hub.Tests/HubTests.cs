@@ -51,6 +51,7 @@ public class ParserTests
             "{" + Ts + ",\"track_id\":3,\"from_zone\":\"livingroom\",\"to_zone\":\"door\",\"direction\":\"out\",\"conf\":0.7}"));
         Assert.Equal(Direction.Out, t.Transition.Direction);
         Assert.False(Assert.IsType<StatusMsg>(MqttParser.Parse("home/ai/status", "{" + Ts + ",\"online\":false}")).Status.Online);
+        Assert.Equal("usb", Assert.IsType<StatusMsg>(MqttParser.Parse("home/sensor/esp1/status", "{" + Ts + ",\"online\":true,\"link\":\"usb\"}")).Link);
         Assert.True(Assert.IsType<DoorMsg>(MqttParser.Parse("home/sensor/esp1/door", "{" + Ts + ",\"open\":true}")).Door.Open);
         Assert.Equal(18, Assert.IsType<EnvMsg>(MqttParser.Parse("home/sensor/esp1/env", "{" + Ts + ",\"temp_c\":31.4,\"humidity\":62,\"lux\":18}")).Lux);
         Assert.Null(Assert.IsType<EnvMsg>(MqttParser.Parse("home/sensor/esp1/env", "{" + Ts + ",\"temp_c\":31.4,\"humidity\":62}")).Lux); // BH1750 hỏng

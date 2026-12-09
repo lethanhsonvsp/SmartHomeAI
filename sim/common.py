@@ -11,6 +11,8 @@ SCHEMAS = Path(__file__).resolve().parent.parent / "docs" / "schemas"
 ROUTES = [
     (r"home/sensor/[^/]+/env", "sensor-env"),
     (r"home/sensor/[^/]+/door", "sensor-door"),
+    (r"home/sensor/[^/]+/gas", "sensor-gas"),
+    (r"home/sensor/config", "sensor-config"),
     (r"home/sensor/[^/]+/status|home/device/status|home/ai/status", "status"),
     (r"home/sensor/[^/]+/buzzer/set", "buzzer-set"),
     (r"home/device/[^/]+/set", "device-set"),

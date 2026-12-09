@@ -18,6 +18,8 @@ public record SensorConfig
     public int GasAlarm { get; init; } = DefaultGasAlarm;
     /// <summary>Tần số PWM của còi thụ động (Hz); còi to nhất quanh tần số cộng hưởng ghi trên còi (thường 2–4 kHz).</summary>
     public int BuzzerHz { get; init; } = 2700;
+    /// <summary>Âm lượng còi 1..100 %: độ rộng xung kích (100 % = xung 50 %, to nhất).</summary>
+    public int BuzzerVol { get; init; } = 100;
 }
 
 /// <summary>User-facing settings edited on the Dashboard Settings page. Times are whole seconds or minutes, as shown in the UI.</summary>
@@ -26,14 +28,14 @@ public record HubSettings(
     int MinHoldOnSec, int MinHoldOffSec, int MaxAutoChangesPerHour, int AutoLockMin,
     int VerifyAwaySec, int AlertFirstMin, int AlertRemindMin,
     bool AutoOffEnabled, string[] AutoOffAllowed, int AutoOffMin,
-    int SensorEnvSec, double TempOffset, double HumOffset, double LuxScale, int GasAlarm, int BuzzerHz = 2700)
+    int SensorEnvSec, double TempOffset, double HumOffset, double LuxScale, int GasAlarm, int BuzzerHz = 2700, int BuzzerVol = 100)
 {
     public static HubSettings Read(AutomationOptions a, OccupancyOptions o, AlertOptions al, IReadOnlyCollection<string> allowed, SensorConfig sc) => new(
         a.DarkLux, a.BrightLux, M(a.BrightFor), S(a.SofaFor), M(a.FanOffAfter), a.NightStart.Hours, a.NightEnd.Hours, M(a.ManualBlock),
         S(a.MinHoldOn), S(a.MinHoldOff), a.MaxAutoChangesPerHour, M(a.AutoLockFor),
         S(o.VerifyAway), M(al.FirstAfter), M(al.RemindEvery),
         al.AutoOffEnabled, [.. allowed], M(al.AutoOffAfter),
-        sc.EnvSec, sc.TempOffset, sc.HumOffset, sc.LuxScale, sc.GasAlarm, sc.BuzzerHz);
+        sc.EnvSec, sc.TempOffset, sc.HumOffset, sc.LuxScale, sc.GasAlarm, sc.BuzzerHz, sc.BuzzerVol);
 
     static int S(TimeSpan t) => (int)Math.Round(t.TotalSeconds);
     static int M(TimeSpan t) => (int)Math.Round(t.TotalMinutes);
@@ -51,7 +53,7 @@ public record HubSettings(
             ?? R(AutoLockMin, 1, 1440, "Thời gian khóa tự động (phút)") ?? R(VerifyAwaySec, 5, 600, "Thời gian xác nhận vắng (giây)")
             ?? R(AlertFirstMin, 0, 120, "Cảnh báo sau (phút)") ?? R(AlertRemindMin, 1, 120, "Nhắc lại mỗi (phút)") ?? R(AutoOffMin, 1, 240, "Tự tắt sau (phút)")
             ?? R(SensorEnvSec, 2, 3600, "Chu kỳ gửi số đo (giây)") ?? R(TempOffset, -10, 10, "Hiệu chỉnh nhiệt độ (°C)")
-            ?? R(HumOffset, -20, 20, "Hiệu chỉnh độ ẩm (%)") ?? R(LuxScale, 0.1, 10, "Hệ số ánh sáng") ?? R(GasAlarm, 200, 4095, "Ngưỡng báo rò ga") ?? R(BuzzerHz, 500, 5000, "Tần số còi (Hz)")
+            ?? R(HumOffset, -20, 20, "Hiệu chỉnh độ ẩm (%)") ?? R(LuxScale, 0.1, 10, "Hệ số ánh sáng") ?? R(GasAlarm, 200, 4095, "Ngưỡng báo rò ga") ?? R(BuzzerHz, 500, 5000, "Tần số còi (Hz)") ?? R(BuzzerVol, 1, 100, "Âm lượng còi (%)")
             ?? (AutoOffAllowed is null || AutoOffAllowed.Any(d => d is not ("light" or "fan")) ? "Thiết bị tự tắt chỉ gồm light, fan" : null);
     }
 }
@@ -88,7 +90,7 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
             alerts.Options = alerts.Options with { FirstAfter = min(s.AlertFirstMin), RemindEvery = min(s.AlertRemindMin), AutoOffEnabled = s.AutoOffEnabled, AutoOffAfter = min(s.AutoOffMin) };
             wiring.AutoOffAllowed = allowed;
             wiring.GasAlarm = s.GasAlarm;
-            _sensor = new() { EnvSec = s.SensorEnvSec, TempOffset = s.TempOffset, HumOffset = s.HumOffset, LuxScale = s.LuxScale, GasAlarm = s.GasAlarm, BuzzerHz = s.BuzzerHz };
+            _sensor = new() { EnvSec = s.SensorEnvSec, TempOffset = s.TempOffset, HumOffset = s.HumOffset, LuxScale = s.LuxScale, GasAlarm = s.GasAlarm, BuzzerHz = s.BuzzerHz, BuzzerVol = s.BuzzerVol };
             Save(s, allowed);
         }
         PublishSensor();
@@ -99,7 +101,7 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
     public void PublishSensor()
     {
         SensorConfig c; lock (_gate) c = _sensor;
-        var msg = new JsonObject { ["ts"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), ["env_sec"] = c.EnvSec, ["temp_offset"] = c.TempOffset, ["hum_offset"] = c.HumOffset, ["lux_scale"] = c.LuxScale, ["gas_alarm"] = c.GasAlarm, ["buzzer_hz"] = c.BuzzerHz };
+        var msg = new JsonObject { ["ts"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), ["env_sec"] = c.EnvSec, ["temp_offset"] = c.TempOffset, ["hum_offset"] = c.HumOffset, ["lux_scale"] = c.LuxScale, ["gas_alarm"] = c.GasAlarm, ["buzzer_hz"] = c.BuzzerHz, ["buzzer_vol"] = c.BuzzerVol };
         bus.Publish(SensorTopic, msg.ToJsonString(), true);
     }
 
@@ -121,7 +123,7 @@ public class SettingsService(AutomationEngine automation, OccupancyEngine occupa
                 ["FirstAfter"] = T(min(s.AlertFirstMin)), ["RemindEvery"] = T(min(s.AlertRemindMin)), ["AutoOffEnabled"] = s.AutoOffEnabled,
                 ["AutoOffAfter"] = T(min(s.AutoOffMin)), ["AutoOffAllowed"] = new JsonArray([.. allowed.Select(a => (JsonNode)a)]),
             },
-            ["Sensor"] = new JsonObject { ["EnvSec"] = s.SensorEnvSec, ["TempOffset"] = s.TempOffset, ["HumOffset"] = s.HumOffset, ["LuxScale"] = s.LuxScale, ["GasAlarm"] = s.GasAlarm, ["BuzzerHz"] = s.BuzzerHz },
+            ["Sensor"] = new JsonObject { ["EnvSec"] = s.SensorEnvSec, ["TempOffset"] = s.TempOffset, ["HumOffset"] = s.HumOffset, ["LuxScale"] = s.LuxScale, ["GasAlarm"] = s.GasAlarm, ["BuzzerHz"] = s.BuzzerHz, ["BuzzerVol"] = s.BuzzerVol },
         };
         var path = PathOf(cfg);
         try

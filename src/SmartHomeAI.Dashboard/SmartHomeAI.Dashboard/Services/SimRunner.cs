@@ -33,30 +33,34 @@ public class SimProc(string args, string root, string python, bool disabled = fa
 /// <summary>Giữ hai tiến trình mô phỏng và dọn khi Dashboard tắt; Esp32 có cổng điều khiển HTTP cục bộ.</summary>
 public class SimRunner : IHostedService
 {
-    readonly bool _autoPlug, _autoEsp;
+    readonly bool _autoPlug, _autoEsp, _autoUsb;
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(2) };
     public SimProc Esp { get; }
     public SimProc Plug { get; }
+    /// <summary>Cầu USB cho ESP32-S3 thật: mất MQTT thì dữ liệu đi qua cáp USB (sim/usb_bridge.py).</summary>
+    public SimProc Usb { get; }
 
     public SimRunner(IConfiguration cfg)
     {
         string C(string k, string d) => cfg["Sim:" + k] is { Length: > 0 } v ? v : d;
         var realPlug = cfg.GetValue("TapoP100:Enabled", false);
-        _autoPlug = !realPlug && cfg.GetValue("Sim:AutoStartPlug", true); _autoEsp = cfg.GetValue("Sim:AutoStartEsp", false);
+        _autoPlug = !realPlug && cfg.GetValue("Sim:AutoStartPlug", true); _autoEsp = cfg.GetValue("Sim:AutoStartEsp", false); _autoUsb = cfg.GetValue("Sim:AutoStartUsb", true);
         var root = Repo.Root(cfg);
         var py = C("Python", "sim/.venv/bin/python");
         _http.BaseAddress = new Uri($"http://127.0.0.1:{C("EspControlPort", "8091")}");
         Esp = new SimProc(C("EspArgs", "-m sim esp --control-port 8091"), root, py);
         Plug = new SimProc(C("PlugArgs", "-m sim p100"), root, py, realPlug);
+        Usb = new SimProc(C("UsbArgs", "-m sim usb"), root, py);
     }
 
     public Task StartAsync(CancellationToken ct)
     {
         if (_autoPlug) Plug.Set(true);
         if (_autoEsp) Esp.Set(true);
+        if (_autoUsb) Usb.Set(true);
         return Task.CompletedTask;
     }
-    public Task StopAsync(CancellationToken ct) { Esp.Set(false); Plug.Set(false); return Task.CompletedTask; }
+    public Task StopAsync(CancellationToken ct) { Esp.Set(false); Plug.Set(false); Usb.Set(false); return Task.CompletedTask; }
 
     public async Task<EspState?> EspState()
     {

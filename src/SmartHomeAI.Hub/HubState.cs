@@ -23,6 +23,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
     readonly Dictionary<string, GasReading> _gas = [];
     readonly Dictionary<string, DeviceReading> _devices = [];
     readonly Dictionary<string, bool> _online = [];
+    readonly Dictionary<string, string> _link = []; // bộ cảm biến đang gửi qua "wifi" (MQTT) hay "usb" (cầu USB khi mất MQTT)
     OccupancyState? _last;
     IReadOnlyList<Person> _persons = [];
     bool _auto = true;
@@ -40,6 +41,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                 case StatusMsg s:
                     var wasOnline = _online.TryGetValue(s.Source, out var o) && o;
                     _online[s.Source] = s.Status.Online;
+                    if (s.Status.Online && s.Link is { } ln) _link[s.Source] = ln; else _link.Remove(s.Source);
                     if (s.Source == "device" && s.Status.Online && !wasOnline)
                     {
                         automation.OnDeviceOnline();
@@ -170,6 +172,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                 door = _door.ToDictionary(k => k.Key, k => new { ts = k.Value.Ts, open = k.Value.Open }),
                 devices = new Dictionary<string, DeviceReading>(_devices),
                 online = new Dictionary<string, bool>(_online),
+                link = new Dictionary<string, string>(_link),
             };
         }
     }

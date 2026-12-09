@@ -7,7 +7,7 @@ public abstract record Msg(DateTimeOffset Ts);
 public record EnvMsg(DateTimeOffset Ts, string Node, double TempC, double Humidity, double? Lux) : Msg(Ts);
 public record GasMsg(DateTimeOffset Ts, string Node, int Raw) : Msg(Ts);
 public record DoorMsg(DateTimeOffset Ts, string Node, DoorEvent Door) : Msg(Ts);
-public record StatusMsg(DateTimeOffset Ts, string Source, AiStatus Status) : Msg(Ts);
+public record StatusMsg(DateTimeOffset Ts, string Source, AiStatus Status, string? Link = null) : Msg(Ts);
 public record DeviceStateMsg(DateTimeOffset Ts, string Device, bool On) : Msg(Ts);
 public record DeviceSetMsg(DateTimeOffset Ts, string Device, bool On, string Source) : Msg(Ts);
 public record AiStateMsg(DateTimeOffset Ts, AiState State) : Msg(Ts);
@@ -29,7 +29,8 @@ public static class MqttParser
             (4, "sensor", var n) when t[3] == "env" => e => new EnvMsg(Ts(e), n, Num(e, "temp_c"), Num(e, "humidity", 0, 100), e.TryGetProperty("lux", out _) ? Num(e, "lux", 0) : null),  // không có lux: BH1750 hỏng hoặc chưa lắp
             (4, "sensor", var n) when t[3] == "gas" => e => new GasMsg(Ts(e), n, (int)Num(e, "raw", 0, 4095)),
             (4, "sensor", var n) when t[3] == "door" => e => new DoorMsg(Ts(e), n, new DoorEvent(Bool(e, "open"))),
-            (4, "sensor", var n) when t[3] == "status" => e => new StatusMsg(Ts(e), "sensor/" + n, new AiStatus(Bool(e, "online"))),
+            (4, "sensor", var n) when t[3] == "status" => e => new StatusMsg(Ts(e), "sensor/" + n, new AiStatus(Bool(e, "online")),
+                e.TryGetProperty("link", out _) ? Enum(e, "link", ["wifi", "usb"]) : null),
             (3, "device", "status") => e => new StatusMsg(Ts(e), "device", new AiStatus(Bool(e, "online"))),
             (4, "device", var d) when t[3] == "state" => e => new DeviceStateMsg(Ts(e), d, Bool(e, "on")),
             (4, "device", var d) when t[3] == "set" => e => new DeviceSetMsg(Ts(e), d, Bool(e, "on"), Enum(e, "source", Sources)),

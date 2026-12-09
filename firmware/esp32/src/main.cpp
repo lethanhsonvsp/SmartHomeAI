@@ -6,12 +6,14 @@
 //   home/sensor/esp1/buzzer/set  {ts,on}                   Hub gửi xuống
 //   home/device/{id}/set         {ts,on,source}            Hub gửi xuống; id theo kênh relay: relay1 (quạt hút), fan, nightlight, relay4
 //   home/device/{id}/state       {ts,on}                   retained, khi relay đổi và khi nối MQTT
-//   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm,buzzer_hz}  Hub gửi, retained (trang Cài đặt)
+//   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm,buzzer_hz,buzzer_vol}  Hub gửi, retained (trang Cài đặt)
 //
 // Nối dây (ESP32-S3 DevKitC-1 N16R8: flash 16 MB, PSRAM octal 8 MB). Số GPIO là số chân chip in trên bo.
-//   SDA, SCL chọn GPIO9, GPIO10 vì nằm liền nhau trên header trái.
+//   SDA, SCL chọn GPIO9/10 và GPIO11/12 vì nằm liền nhau trên header trái.
 //   Không dùng: GPIO19/20 (USB), GPIO26..32 (flash), GPIO33..37 (PSRAM octal), GPIO0/3/45/46 (strapping).
-//   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO9, SCL -> GPIO10 (chung một bus I2C)
+//   SHT30:         VCC -> 3V3, GND -> GND, SDA -> GPIO9, SCL -> GPIO10 (bus I2C 0, Wire)
+//   BH1750:        VCC -> 3V3, GND -> GND, SDA -> GPIO11, SCL -> GPIO12 (bus I2C 1, Wire1), ADDR bỏ trống.
+//                  Hai bus riêng: một cảm biến hỏng kéo SDA xuống không làm mất cảm biến kia.
 //   MC-38:         một dây -> GPIO6, dây kia -> GND (dùng điện trở kéo lên bên trong)
 //   Mô-đun buzzer MH-FMD (còi thụ động, kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO5.
 //                  Phải cấp 3V3: cấp 5V thì mức cao 3.3V của GPIO không tắt được PNP, còi kêu mãi.
@@ -22,15 +24,17 @@
 //                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
 //                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 #include <Arduino.h>
+#include <Preferences.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
+#include <WiFiManager.h>
 #include <Wire.h>
 #include <time.h>
 
 #include "secrets.h"
 
 #define NODE "esp1"
-const int PIN_SDA = 9, PIN_SCL = 10, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
+const int PIN_SDA = 9, PIN_SCL = 10, PIN_SDA2 = 11, PIN_SCL2 = 12, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
 const bool HAS_GAS = false;  // chưa lắp MQ-2: GPIO4 bỏ trống đọc số ngẫu nhiên, gây báo ga giả; lắp MQ-2 thì đặt true
 const int PIN_RELAY[4] = {18, 17, 16, 15};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
@@ -42,7 +46,9 @@ const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000, GAS_MS = 2000,
 // Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
 uint32_t envMs = ENV_MS;
 float tempOffset = 0, humOffset = 0, luxScale = 1;
-int buzzerHz = BUZZER_HZ;
+int buzzerHz = BUZZER_HZ, buzzerVol = 100;  // buzzerVol 1..100 %
+// Còi kích mức thấp: phần chu kỳ ở mức 0 quyết định độ to; 100 % = 50 % chu kỳ (to nhất). Độ phân giải 10 bit.
+uint32_t buzzerDuty() { return 1024 - 1024 * buzzerVol / 200; }
 int gasAlarm = 1800;  // cùng mặc định với Hub (Sensor:GasAlarm)
 bool hubBuzz = false, gasHigh = false, buzzing = false, relayOn[4] = {};
 
@@ -52,6 +58,23 @@ const char *T_ENV = "home/sensor/" NODE "/env", *T_DOOR = "home/sensor/" NODE "/
 
 WiFiClient net;
 PubSubClient mqtt(net);
+
+// Đổi Wi-Fi không cần nạp lại: không vào được Wi-Fi đã lưu, hoặc giữ nút BOOT 3 giây, thì bo phát Wi-Fi
+// "smarthome-esp1" (mở, không mật khẩu); điện thoại vào đó, trang cấu hình (192.168.4.1) tự mở: chọn Wi-Fi, nhập mật khẩu
+// và IP máy chạy Hub/Mosquitto. Wi-Fi lưu trong NVS của ESP32, IP lưu bằng Preferences; nạp lại firmware vẫn giữ.
+const int PIN_BOOT = 0;  // nút BOOT trên bo, có điện trở kéo lên
+const char *AP_NAME = "smarthome-" NODE;
+WiFiManager wm;
+Preferences prefs;
+char mqttHost[40] = MQTT_HOST;  // PubSubClient giữ con trỏ, nên phải là bộ nhớ sống suốt chương trình
+WiFiManagerParameter mqttParam("mqtt", "IP máy chạy Hub (Mosquitto)", MQTT_HOST, sizeof mqttHost - 1);
+
+void saveMqttHost() {
+  strlcpy(mqttHost, mqttParam.getValue(), sizeof mqttHost);
+  prefs.putString("mqtt", mqttHost);
+  mqtt.setServer(mqttHost, MQTT_PORT);
+  Serial.printf("Đã lưu IP Hub: %s\n", mqttHost);
+}
 
 // Còi kêu khi Hub yêu cầu hoặc khi chính ESP32-S3 đo thấy rò ga (vẫn kêu khi mất WiFi/Hub).
 // Còi thụ động nên phải phát xung PWM; giữ mức thấp cố định chỉ nghe một tiếng "tách".
@@ -63,7 +86,7 @@ void buzzer(bool on) {
   // LEDC trực tiếp thay cho tone(): tone() của core 2.x chạy qua task riêng, trên S3 chỉ kêu một tiếng rồi tắt.
   if (want) {
     ledcAttachPin(PIN_BUZZER, BUZZER_CH);
-    ledcWrite(BUZZER_CH, 128);  // độ rộng xung 50% (8 bit)
+    ledcWrite(BUZZER_CH, buzzerDuty());
   } else {
     ledcWrite(BUZZER_CH, 0);
     ledcDetachPin(PIN_BUZZER);
@@ -105,28 +128,56 @@ bool readSht30(float &tempC, float &hum) {
   return true;
 }
 
-bool readBh1750(float &lux) {  // đang ở chế độ đo liên tục độ phân giải cao (đặt trong setup)
-  if (Wire.requestFrom(BH1750_ADDR, (uint8_t)2) != 2) return false;
-  uint16_t raw = Wire.read() << 8;
-  raw |= Wire.read();
+void bh1750Start() {  // đo liên tục, 1 lux, 120 ms/lần
+  Wire1.beginTransmission(BH1750_ADDR);
+  Wire1.write(0x10);
+  Wire1.endTransmission();
+}
+
+bool readBh1750(float &lux) {
+  if (Wire1.requestFrom(BH1750_ADDR, (uint8_t)2) != 2) {
+    bh1750Start();  // cắm lại khi đang chạy: gửi lại lệnh đo để lần sau đọc được
+    return false;
+  }
+  uint16_t raw = Wire1.read() << 8;
+  raw |= Wire1.read();
   lux = raw / 1.2f * luxScale;
   return true;
+}
+
+// Đường dự phòng USB: mất MQTT mà máy tính vẫn cắm USB và chạy cầu (python -m sim usb, gửi "@ping" mỗi 5 giây)
+// thì tin đi qua USB dạng "@r topic json" (r: retained, n: không), lệnh về dạng "@topic json".
+uint32_t lastUsbRx = 0;
+bool usbSeen = false;
+bool usbAlive() { return usbSeen && millis() - lastUsbRx < 15000; }
+
+// Gửi qua MQTT nếu đang nối, không thì qua USB nếu cầu còn sống; không có đường nào thì bỏ.
+void pub(const char *topic, const char *msg, bool retain = false) {
+  if (mqtt.connected()) mqtt.publish(topic, msg, retain);
+  else if (usbAlive()) Serial.printf("@%c %s %s\n", retain ? 'r' : 'n', topic, msg);
+}
+
+void pubStatus() {  // link: đường đang dùng, Dashboard hiện "Wi-Fi" hay "USB (mất MQTT)"
+  char ts[24], msg[80];
+  if (!isoNow(ts, sizeof ts)) return;
+  snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"online\":true,\"link\":\"%s\"}", ts, mqtt.connected() ? "wifi" : "usb");
+  pub(T_STATUS, msg, true);
 }
 
 void pubDoor(bool open) {
   char ts[24], msg[80];
   if (!isoNow(ts, sizeof ts)) return;
   snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"open\":%s}", ts, open ? "true" : "false");
-  mqtt.publish(T_DOOR, msg, true);
+  pub(T_DOOR, msg, true);
   Serial.printf("door %s\n", msg);
 }
 
 void pubRelay(int i) {
   char ts[24], topic[40], msg[64];
-  if (!mqtt.connected() || !isoNow(ts, sizeof ts)) return;
+  if (!isoNow(ts, sizeof ts)) return;
   snprintf(topic, sizeof topic, "home/device/%s/state", RELAY_ID[i]);
   snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"on\":%s}", ts, relayOn[i] ? "true" : "false");
-  mqtt.publish(topic, msg, true);
+  pub(topic, msg, true);
 }
 
 void relay(int i, bool on) {
@@ -138,16 +189,16 @@ void relay(int i, bool on) {
 
 // Đọc MQ-2; vượt ngưỡng thì tự bật còi và quạt hút (relay1) ngay, không chờ Hub. Hết ga thì chỉ tắt còi: Hub tắt quạt hút.
 // Trễ 20% giống Hub để không bật tắt liên tục quanh ngưỡng.
-void checkGas(bool publish) {
+void checkGas() {
   int raw = analogRead(PIN_GAS);
   bool high = gasHigh ? raw >= gasAlarm * 8 / 10 : raw >= gasAlarm;
   if (high && !gasHigh) relay(0, true);
   gasHigh = high;
   buzzer(hubBuzz);
   char ts[24], msg[64];
-  if (!publish || !isoNow(ts, sizeof ts)) return;
+  if (!isoNow(ts, sizeof ts)) return;
   snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"raw\":%d}", ts, raw);
-  mqtt.publish(T_GAS, msg);
+  pub(T_GAS, msg);
 }
 
 void pubEnv() {
@@ -160,7 +211,7 @@ void pubEnv() {
   if (!isoNow(ts, sizeof ts)) return;
   int n = snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"temp_c\":%.1f,\"humidity\":%.1f", ts, t + tempOffset, constrain(h + humOffset, 0.0f, 100.0f));
   snprintf(msg + n, sizeof msg - n, hasLux ? ",\"lux\":%.0f}" : "}", lux);
-  mqtt.publish(T_ENV, msg);
+  pub(T_ENV, msg);
   Serial.printf("env %s\n", msg);
 }
 
@@ -189,10 +240,14 @@ void applyConfig(const char *buf) {
   if (jsonNum(buf, "gas_alarm", v) && v >= 200 && v <= 4095) gasAlarm = (int)v;
   if (jsonNum(buf, "buzzer_hz", v) && v >= 500 && v <= 5000 && (int)v != buzzerHz) {
     buzzerHz = (int)v;
-    ledcSetup(BUZZER_CH, buzzerHz, 8);  // đổi tần số; đang kêu thì ghi lại độ rộng xung
-    if (buzzing) ledcWrite(BUZZER_CH, 128);
+    ledcSetup(BUZZER_CH, buzzerHz, 10);  // đổi tần số; đang kêu thì ghi lại độ rộng xung
+    if (buzzing) ledcWrite(BUZZER_CH, buzzerDuty());
   }
-  Serial.printf("config: chu kỳ %u ms, nhiệt %+.1f, ẩm %+.1f, lux x%.2f, ngưỡng ga %d, còi %d Hz\n", envMs, tempOffset, humOffset, luxScale, gasAlarm, buzzerHz);
+  if (jsonNum(buf, "buzzer_vol", v) && v >= 1 && v <= 100) {
+    buzzerVol = (int)v;
+    if (buzzing) ledcWrite(BUZZER_CH, buzzerDuty());
+  }
+  Serial.printf("config: chu kỳ %u ms, nhiệt %+.1f, ẩm %+.1f, lux x%.2f, ngưỡng ga %d, còi %d Hz %d%%\n", envMs, tempOffset, humOffset, luxScale, gasAlarm, buzzerHz, buzzerVol);
 }
 
 void onMessage(char *topic, byte *payload, unsigned int len) {
@@ -226,16 +281,12 @@ bool connectMqtt() {
     Serial.printf("MQTT lỗi, mã %d\n", mqtt.state());
     return false;
   }
-  char msg[64];
-  snprintf(msg, sizeof msg, "{\"ts\":\"%s\",\"online\":true}", ts);
-  mqtt.publish(T_STATUS, msg, true);
   mqtt.subscribe(T_BUZZER, 1);
   mqtt.subscribe(T_CONFIG, 1);  // retained: nhận ngay cấu hình đang lưu ở broker
   for (int i = 0; i < 4; i++) {
     char t[40];
     snprintf(t, sizeof t, "home/device/%s/set", RELAY_ID[i]);
     mqtt.subscribe(t, 1);
-    pubRelay(i);  // Hub biết trạng thái relay sau khi nối lại
   }
   Serial.println("MQTT đã nối");
   return true;
@@ -243,9 +294,10 @@ bool connectMqtt() {
 
 void setup() {
   Serial.begin(115200);
+  neopixelWrite(48, 0, 0, 0);  // tắt đèn RGB trên bo (GPIO48, theo sơ đồ chân bo N16R8); firmware không dùng
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, BUZZER_OFF);
-  ledcSetup(BUZZER_CH, BUZZER_HZ, 8);
+  ledcSetup(BUZZER_CH, BUZZER_HZ, 10);
   pinMode(PIN_DOOR, INPUT_PULLUP);
   for (int i = 0; i < 4; i++) {
     digitalWrite(PIN_RELAY[i], !RELAY_ON);  // đặt mức tắt trước khi thành OUTPUT: không đóng relay lúc khởi động
@@ -253,14 +305,24 @@ void setup() {
   }
   analogSetPinAttenuation(PIN_GAS, ADC_11db);  // đo tới ~3.1 V (ESP32-S3: 12 bit, 0..4095)
   Wire.begin(PIN_SDA, PIN_SCL);
-  Wire.beginTransmission(BH1750_ADDR);
-  Wire.write(0x10);  // đo liên tục, 1 lux, 120 ms/lần
-  Wire.endTransmission();
+  Wire1.begin(PIN_SDA2, PIN_SCL2);
+  Wire.setTimeOut(50);  // bus bị kéo xuống thì chờ ngắn, không chặn vòng lặp (MQTT mất kết nối)
+  Wire1.setTimeOut(50);
+  bh1750Start();
+  pinMode(PIN_BOOT, INPUT_PULLUP);
+  prefs.begin("smarthome");
+  prefs.getString("mqtt", MQTT_HOST).toCharArray(mqttHost, sizeof mqttHost);
+  mqttParam.setValue(mqttHost, sizeof mqttHost - 1);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.setSleep(false);  // modem sleep làm một số router mất gói: bo tưởng còn Wi-Fi nhưng không ai tới được (ping, MQTT lỗi -2)
+  wm.addParameter(&mqttParam);
+  wm.setSaveParamsCallback(saveMqttHost);
+  wm.setConfigPortalBlocking(false);  // vòng lặp vẫn chạy (cửa, còi, relay) trong lúc mở trang cấu hình
+  wm.setConfigPortalTimeout(300);     // 5 phút không ai cấu hình thì đóng, thử lại Wi-Fi đã lưu
+  if (!wm.autoConnect(AP_NAME)) Serial.printf("Chưa vào được Wi-Fi: vào Wi-Fi \"%s\" để cấu hình\n", AP_NAME);
   configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC; cần Internet hoặc đổi sang máy chủ NTP trong LAN
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setServer(mqttHost, MQTT_PORT);
   mqtt.setCallback(onMessage);
 }
 
@@ -269,22 +331,69 @@ void loop() {
   static int doorRaw = -1, doorSent = -1;
   uint32_t now = millis();
 
+  wm.process();
+  static uint32_t bootAt = 0;  // giữ nút BOOT 3 giây: mở trang cấu hình Wi-Fi
+  if (digitalRead(PIN_BOOT) == LOW) {
+    if (!bootAt) bootAt = now ? now : 1;
+    else if (now - bootAt >= 3000 && !wm.getConfigPortalActive()) {
+      Serial.printf("Mở trang cấu hình: vào Wi-Fi \"%s\"\n", AP_NAME);
+      wm.startConfigPortal(AP_NAME);
+    }
+  } else bootAt = 0;
+
   // Ga đo cả khi mất mạng; 60 giây đầu sợi đốt MQ-2 chưa nóng, số đo cao giả nên bỏ qua.
   if (HAS_GAS && now >= GAS_WARMUP_MS && now - lastGas >= GAS_MS) {
     lastGas = now;
-    checkGas(mqtt.connected());
+    checkGas();
   }
 
+  // Lệnh từ cầu USB: "@ping" giữ đường sống; "@topic json" chỉ dùng khi mất MQTT (đang có MQTT thì lệnh đã tới qua Wi-Fi).
+  static char line[256];
+  static size_t len = 0;
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch != '\n') { if (len < sizeof line - 1) line[len++] = ch; continue; }
+    line[len] = 0;
+    len = 0;
+    if (line[0] != '@') continue;
+    lastUsbRx = now; usbSeen = true;
+    char *sp = strchr(line, ' ');
+    if (!sp || mqtt.connected()) continue;
+    *sp = 0;
+    onMessage(line + 1, (byte *)(sp + 1), strlen(sp + 1));
+  }
+
+  // Đường hiện tại: 2 = Wi-Fi (MQTT), 1 = USB, 0 = không có. Đổi đường thì báo lại trạng thái, cửa, relay.
+  static int link = -1;
+  int nowLink = mqtt.connected() ? 2 : usbAlive() ? 1 : 0;
+  if (nowLink != link) {
+    if (link == 2) {  // vừa mất MQTT: tắt cả 4 relay (đo ga vẫn chạy, vượt ngưỡng sẽ tự bật lại quạt hút)
+      for (int i = 0; i < 4; i++) relay(i, false);
+      Serial.println("Mất kết nối MQTT: tắt tất cả relay");
+    }
+    Serial.printf("Kết nối: %s\n", nowLink == 2 ? "Wi-Fi (MQTT)" : nowLink == 1 ? "USB (mất MQTT)" : "không có");
+    link = nowLink;
+    if (link) {
+      pubStatus();
+      for (int i = 0; i < 4; i++) pubRelay(i);
+      doorSent = -1;
+    }
+  }
+  if (!link) buzzer(false);  // không còn đường nào tới Hub thì không ai tắt còi được: tự tắt
+
   if (!mqtt.connected()) {
-    buzzer(false);  // mất Hub thì không ai tắt còi được: tự tắt
-    doorSent = -1;  // nối lại thì gửi lại trạng thái cửa
+    static int fails = 0;
     if (WiFi.status() == WL_CONNECTED && now - lastTry >= RETRY_MS) {
       lastTry = now;
-      connectMqtt();
+      if (connectMqtt()) fails = 0;
+      else if (++fails >= 6) {  // 30 giây không nối được dù báo có Wi-Fi: nối lại Wi-Fi
+        fails = 0;
+        Serial.println("MQTT lỗi liên tục: nối lại Wi-Fi");
+        WiFi.disconnect();
+        WiFi.reconnect();
+      }
     }
-    return;
-  }
-  mqtt.loop();
+  } else mqtt.loop();
 
   int d = digitalRead(PIN_DOOR);
   if (d != doorRaw) { doorRaw = d; doorAt = now; }
@@ -296,5 +405,6 @@ void loop() {
   if (now - lastEnv >= envMs) {
     lastEnv = now;
     pubEnv();
+    if (link == 1) pubStatus();  // đi USB: nhắc lại online, kẻo LWT "offline" của broker (sau ~20 giây) đè lên
   }
 }
