@@ -15,7 +15,7 @@ r.add_argument("--ts", choices=["real", "sim"], default="real", help="ts payload
 r.add_argument("--noise", choices=["mild", "moderate", "heavy"], help="tiêm nhiễu (sim/noise.py)")
 r.add_argument("--seed", type=int, default=0, help="seed nhiễu")
 r.add_argument("--dry", action="store_true", help="chỉ kiểm schema và in, không cần broker")
-e = s.add_parser("esp", help="ESP32 giả"); e.add_argument("--node", default="esp1", choices=["esp1", "esp2"])
+e = s.add_parser("esp", help="ESP32-S3 giả"); e.add_argument("--node", default="esp1", choices=["esp1", "esp2"])
 e.add_argument("--interval", type=float, default=10.0)
 e.add_argument("--control-port", type=int, help="bật HTTP điều khiển 127.0.0.1:PORT (GET /state, POST /set)")
 e.add_argument("--env-interval", type=float, help="chu kỳ env (giây), mặc định 10; ghi đè --interval")

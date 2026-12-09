@@ -4,9 +4,9 @@ Tài liệu cho sinh viên **chưa biết gì** về đề tài: đọc từ Ph�
 
 Phần lý thuyết nền (MQTT là gì, HOG, máy trạng thái, rơ-le...) nằm ở `docs/kien-thuc-nen-tang.md`; nên đọc trước.
 
-**Cập nhật 21/11/2026.** Camera Tapo C222 và ổ cắm Tapo P100 đã chạy thật; firmware ESP32 đã viết nhưng chưa nạp thử; độ chính xác nhận diện vẫn chưa đo trên video có nhãn. Các câu trả lời bên dưới gắn nhãn [CHƯA CHẠY THẬT] cho camera và P100 cần nói lại theo mục "Tình trạng hiện tại" trong `docs/huong-dan-thuc-hien.md`.
+**Cập nhật 21/11/2026.** Camera Tapo C222 và ổ cắm Tapo P100 đã chạy thật; firmware ESP32-S3 đã viết nhưng chưa nạp thử; độ chính xác nhận diện vẫn chưa đo trên video có nhãn. Các câu trả lời bên dưới gắn nhãn [CHƯA CHẠY THẬT] cho camera và P100 cần nói lại theo mục "Tình trạng hiện tại" trong `docs/huong-dan-thuc-hien.md`.
 
-**Quy ước trung thực.** Hệ thống hiện chạy bằng **mô phỏng**; chưa có video thật, chưa ghép ESP32, ổ P100, camera C222 thật. Câu trả lời nào dựa vào phần chưa chạy thật được gắn nhãn **[CHƯA CHẠY THẬT]**, và mỗi phần có mục *Ghi chú chạy thật* liệt kê việc cần làm khi có phần cứng. Khi bị hỏi, nói thẳng phần nào đã đo, phần nào chưa; hội đồng đánh giá cao sự trung thực hơn một con số bịa.
+**Quy ước trung thực.** Hệ thống hiện chạy bằng **mô phỏng**; chưa có video thật, chưa ghép ESP32-S3, ổ P100, camera C222 thật. Câu trả lời nào dựa vào phần chưa chạy thật được gắn nhãn **[CHƯA CHẠY THẬT]**, và mỗi phần có mục *Ghi chú chạy thật* liệt kê việc cần làm khi có phần cứng. Khi bị hỏi, nói thẳng phần nào đã đo, phần nào chưa; hội đồng đánh giá cao sự trung thực hơn một con số bịa.
 
 **Cách tách tệp sau này.** Mỗi phần bắt đầu bằng dòng `<!-- PHẦN n: tên -->` và tiêu đề `## Phần n`. Tách theo các dấu đó thành `docs/on-tap/01-...md`, `02-...md`... và giữ phần Mục lục này làm `docs/on-tap/README.md`.
 
@@ -15,7 +15,7 @@ Phần lý thuyết nền (MQTT là gì, HOG, máy trạng thái, rơ-le...) n�
 | Phần | Nội dung | Cần chạy thật |
 |---|---|---|
 | 1 | Bài toán và kiến trúc tổng thể | Không |
-| 2 | MQTT và IoT (kèm cảm biến ga MQ-2, relay 4 kênh) | Có: ESP32, MQ-2, relay, P100 |
+| 2 | MQTT và IoT (kèm cảm biến ga MQ-2, relay 4 kênh) | Có: ESP32-S3, MQ-2, relay, P100 |
 | 3 | Thị giác máy tính (camera, phát hiện, tư thế, vùng) | Có: video thật, RTSP |
 | 4 | Theo dõi hiện diện (Occupancy) | Có: đo trên video thật |
 | 5 | Tự động hóa và bảo vệ rơ-le | Có: P100 và relay thật |
@@ -35,7 +35,7 @@ Từ viết tắt dùng chung: **Hub** = máy chủ trung tâm ASP.NET Core; **A
 ### 1.1 Kiến thức nền
 Nhà thông minh thường chỉ có "hẹn giờ" hoặc "bấm điện thoại". Đề tài làm hệ thống **tự quyết**: biết có người hay không và người đang ở vùng nào (lối vào, ghế sofa...), rồi tự bật đèn (tối), bật quạt phòng khách (có người ngồi ghế đủ lâu), bật đèn ngủ ban đêm, và cảnh báo khi cả nhà đi vắng mà đèn quạt vẫn bật; thêm báo rò ga bằng cảm biến MQ-2.
 
-Chuỗi xử lý: **Camera → AI Python → (MQTT) → Hub → (MQTT) → ổ cắm đèn, quạt**; thêm ESP32 đo nhiệt độ, ánh sáng, cửa, ga, và điều khiển còi cùng relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
+Chuỗi xử lý: **Camera → AI Python → (MQTT) → Hub → (MQTT) → ổ cắm đèn, quạt**; thêm ESP32-S3 đo nhiệt độ, ánh sáng, cửa, ga, và điều khiển còi cùng relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
 - Camera Tapo C222 phát luồng hình qua RTSP.
 - AI Python phát hiện người, chia vùng, **chỉ quan sát và báo sự kiện**.
 - Hub (C#) giữ trạng thái, ra quyết định, ghi SQLite.
@@ -46,7 +46,7 @@ Nguyên tắc thiết kế quan trọng: **AI chỉ quan sát, Hub mới quyết
 
 ### 1.2 Từng bước làm (tổng thể)
 1. Viết hợp đồng dữ liệu (`docs/mqtt-topics.md`, `docs/schemas/`) trước khi viết mã.
-2. Viết mô phỏng (`sim/`) giả ESP32, ổ P100, kịch bản.
+2. Viết mô phỏng (`sim/`) giả ESP32-S3, ổ P100, kịch bản.
 3. Viết lõi thuần (`src/SmartHomeAI.Core`): Occupancy, Automation, Alert, Habit, kèm test.
 4. Viết Hub nối MQTT, API, SQLite.
 5. Viết AI camera (`ai/`).
@@ -59,7 +59,7 @@ Nguyên tắc thiết kế quan trọng: **AI chỉ quan sát, Hub mới quyết
 Hẹn giờ không biết có người. Hệ thống dùng hiện diện và vị trí (vùng sofa), nên đèn chỉ bật khi có người và tối, quạt phòng khách bật khi có người ngồi ghế liên tục 30 giây và tắt khi ghế trống 2 phút, ban đêm dùng đèn ngủ thay đèn chính, và cảnh báo khi đi vắng quên tắt.
 
 **Q2. Vẽ sơ đồ khối và nói vai trò từng khối.**
-Camera → AI (quan sát) → MQTT → Hub (quyết định, lưu) → MQTT → P100 (đèn, quạt) và ESP32 (buzzer, relay quạt và đèn ngủ); ESP32 gửi nhiệt, ẩm, lux, cửa, ga lên Hub; Dashboard gọi API Hub; MATLAB đọc CSV xuất từ SQLite.
+Camera → AI (quan sát) → MQTT → Hub (quyết định, lưu) → MQTT → P100 (đèn, quạt) và ESP32-S3 (buzzer, relay quạt và đèn ngủ); ESP32-S3 gửi nhiệt, ẩm, lux, cửa, ga lên Hub; Dashboard gọi API Hub; MATLAB đọc CSV xuất từ SQLite.
 
 **Q3. Vì sao tách AI (Python) và Hub (C#) thay vì viết chung?**
 Python có OpenCV và mô hình AI; C# phù hợp dịch vụ chạy 24/7 và test chặt. Tách bằng MQTT cho phép thay camera bằng mô phỏng, và chạy test logic mà không cần camera.
@@ -68,7 +68,7 @@ Python có OpenCV và mô hình AI; C# phù hợp dịch vụ chạy 24/7 và te
 Kết luận cần ghép nhiều nguồn: camera, cảm biến cửa, thời gian xác minh. Nếu AI quyết, trạng thái nằm ở hai nơi, khó test. Hub giữ trạng thái ở một chỗ.
 
 **Q5. Vì sao chọn MQTT, không dùng HTTP trực tiếp giữa các khối?**
-MQTT nhẹ, nhiều nguồn một chiều, có retained và LWT để biết nguồn chết, chạy tốt trên ESP32. HTTP phải biết địa chỉ từng nơi và không có LWT sẵn.
+MQTT nhẹ, nhiều nguồn một chiều, có retained và LWT để biết nguồn chết, chạy tốt trên ESP32-S3. HTTP phải biết địa chỉ từng nơi và không có LWT sẵn.
 
 **Q6. Vì sao dùng .NET cho Hub?**
 Hệ sinh thái mạnh cho dịch vụ nền, kiểu tĩnh bắt lỗi sớm, `TimeProvider` giúp test thời gian, Blazor dùng chung ngôn ngữ cho Dashboard. [Đây là lựa chọn thiết kế; câu trả lời nên nhấn lý do test được.]
@@ -120,7 +120,7 @@ Không phần cứng riêng; số đo CPU/RAM khi chạy toàn bộ cần RTSP t
 - **Retained**: broker giữ tin cuối cùng của topic, người đến sau nhận ngay (dùng cho trạng thái thiết bị, trạng thái cửa).
 - **LWT (Last Will and Testament)**: tin "offline" do broker tự phát khi nguồn chết đột ngột. Mỗi nguồn gửi `status online` retained và đặt LWT `offline` cùng topic.
 
-**ESP32** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), BH1750 (ánh sáng lux), MC-38 (công tắc từ báo cửa mở), MQ-2 (khí gas), và điều khiển buzzer cùng mô-đun relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ). **Tapo P100** là ổ cắm thông minh điều khiển đèn chính.
+**ESP32-S3** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), BH1750 (ánh sáng lux), MC-38 (công tắc từ báo cửa mở), MQ-2 (khí gas), và điều khiển buzzer cùng mô-đun relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ). **Tapo P100** là ổ cắm thông minh điều khiển đèn chính.
 
 ### 2.2 Từng bước làm
 1. Chạy `docker compose up -d` để có Mosquitto, Hub và Dashboard.
@@ -145,7 +145,7 @@ Cho `status`, trạng thái thiết bị và cửa: Hub khởi động lại v�
 Khi một nguồn chết đột ngột, broker phát tin `offline`. Hub coi nguồn `offline` hoặc quá hạn là mất dữ liệu; nếu AI mất thì Occupancy về `Unknown` (SC10) và không suy ra nhà trống.
 
 **Q5. Liệt kê các topic chính, ai gửi ai nhận.**
-`home/sensor/{node}/env|gas|door|status` (ESP32 → Hub), `home/sensor/{node}/buzzer/set` (Hub → ESP32), `home/device/{id}/set` (Hub → P100 hoặc relay trên ESP32), `home/device/{id}/state` (P100 hoặc ESP32 → Hub), `home/ai/livingroom/state|transition|status` (AI → Hub), `home/alert/{id}` và `/cancel` (Hub phát). Chi tiết ở bảng trong `docs/mqtt-topics.md`.
+`home/sensor/{node}/env|gas|door|status` (ESP32-S3 → Hub), `home/sensor/{node}/buzzer/set` (Hub → ESP32-S3), `home/device/{id}/set` (Hub → P100 hoặc relay trên ESP32-S3), `home/device/{id}/state` (P100 hoặc ESP32-S3 → Hub), `home/ai/livingroom/state|transition|status` (AI → Hub), `home/alert/{id}` và `/cancel` (Hub phát). Chi tiết ở bảng trong `docs/mqtt-topics.md`.
 
 **Q6. Vì sao payload là JSON và có schema?**
 JSON dễ đọc, dễ debug bằng `mosquitto_sub`. Schema trong `docs/schemas/` ép các thành phần thống nhất; Hub bỏ tin sai định dạng (`MqttParser`) và ghi cảnh báo thay vì sập.
@@ -162,29 +162,29 @@ Hub gửi lệnh bật rồi chờ `device/{id}/state` báo `on`. Nếu chưa, A
 **Q10. Cảm biến cửa MC-38 hoạt động thế nào và vai trò gì?**
 Là công tắc từ: nam châm tách ra thì mạch hở, báo "cửa mở". Một sự kiện cửa mở được coi là **bằng chứng rời nhà** trong Occupancy, nhưng chưa đủ để kết luận vắng.
 
-**Q11. Vì sao dùng ESP32 mà không dùng Raspberry Pi hay Arduino?**
-ESP32 có Wi-Fi sẵn, rẻ, tiêu thụ thấp, đủ cho đọc cảm biến và gửi MQTT. Raspberry Pi thừa sức nhưng đắt và nặng cho việc này. [Lựa chọn thiết kế.]
+**Q11. Vì sao dùng ESP32-S3 mà không dùng Raspberry Pi hay Arduino?**
+ESP32-S3 có Wi-Fi sẵn, rẻ, tiêu thụ thấp, đủ cho đọc cảm biến và gửi MQTT. Raspberry Pi thừa sức nhưng đắt và nặng cho việc này. [Lựa chọn thiết kế.]
 
 **Q12. Hub điều khiển P100 bằng cách nào?**
-Qua một adapter nhận `home/device/{id}/set` và trả `state`, giống `sim/p100.py`. Nguy cơ: hãng có thể đổi giao thức; phương án dự phòng là dùng relay qua ESP32 (mô-đun relay 4 kênh trên esp1 đã làm theo đúng cách này cho quạt và đèn ngủ). **[CHƯA CHẠY THẬT]**: chưa thử với P100 thật.
+Qua một adapter nhận `home/device/{id}/set` và trả `state`, giống `sim/p100.py`. Nguy cơ: hãng có thể đổi giao thức; phương án dự phòng là dùng relay qua ESP32-S3 (mô-đun relay 4 kênh trên esp1 đã làm theo đúng cách này cho quạt và đèn ngủ). **[CHƯA CHẠY THẬT]**: chưa thử với P100 thật.
 
 **Q13. Bảo mật MQTT làm thế nào?**
 Production bắt buộc tài khoản (Hub không khởi động nếu thiếu `Mqtt:User`/`Mqtt:Password`), broker dùng `allow_anonymous false` và ACL: chỉ Hub ghi `home/#`, `ai` chỉ ghi `home/ai/#`, `sensor` ghi `home/sensor/#`, `device` ghi `home/device/#`. Chưa có TLS (mã hóa đường truyền): nên nói thẳng đây là hạn chế trong mạng LAN tin cậy.
 
 **Q14. Nếu ai đó trong mạng LAN gửi lệnh giả thì sao?**
-Với cấu hình dev (ẩn danh), được. Với `mosquitto.secure.conf` thì bị từ chối do thiếu mật khẩu, và các tài khoản `ai`, `sensor` không có quyền ghi `home/device/#` (chỉ `hub` và `device` có). **[CHƯA CHẠY THẬT]**: chưa thử với Hub và ESP32 thật; firmware ESP32 cần hỗ trợ đăng nhập MQTT.
+Với cấu hình dev (ẩn danh), được. Với `mosquitto.secure.conf` thì bị từ chối do thiếu mật khẩu, và các tài khoản `ai`, `sensor` không có quyền ghi `home/device/#` (chỉ `hub` và `device` có). **[CHƯA CHẠY THẬT]**: chưa thử với Hub và ESP32-S3 thật; firmware ESP32-S3 cần hỗ trợ đăng nhập MQTT.
 
 **Q15. Tần suất gửi tin là bao nhiêu, vì sao?**
 `env` 10 giây (nhiệt độ đổi chậm), `gas` 2 giây (cần phản ứng nhanh khi rò ga), `ai/state` 1–2 Hz (đủ cho hiện diện), `door` khi đổi và retained. Gửi dày hơn chỉ tốn băng thông và ghi log.
 
-**Q16. Làm sao kiểm tra các tin đúng định dạng khi ESP32 thật gửi lên?**
+**Q16. Làm sao kiểm tra các tin đúng định dạng khi ESP32-S3 thật gửi lên?**
 Xem bằng `mosquitto_sub`, đối chiếu schema; sim và test pytest kiểm schema (`sim/tests`). Với phần cứng thật, chạy kịch bản thật rồi đối chiếu và cập nhật sim bằng dữ liệu đã ghi.
 
-**Q17. Vì sao đo ga bằng MQ-2, và tại sao AO nối thẳng GPIO34 được?**
-MQ-2 là cảm biến khí loại điện trở hóa học (có sợi đốt, xem `docs/kien-thuc-nen-tang.md` Mục 5), rẻ, nhạy với LPG và khói. Mô-đun được cấp nguồn 3,3 V từ chân 3V3 của ESP32 nên chân AO không vượt 3,3 V, đúng mức chân ESP32 chịu được, không cần cầu chia áp. Nếu cấp 5 V thì AO có thể ra tới 5 V và phải thêm cầu chia áp. Chân DO (đầu ra số so sánh) bỏ trống vì ngưỡng được đặt bằng phần mềm. **[CHƯA CHẠY THẬT]**: chưa đo trên mạch thật.
+**Q17. Vì sao đo ga bằng MQ-2, và tại sao AO nối thẳng GPIO4 được?**
+MQ-2 là cảm biến khí loại điện trở hóa học (có sợi đốt, xem `docs/kien-thuc-nen-tang.md` Mục 5), rẻ, nhạy với LPG và khói. Mô-đun được cấp nguồn 3,3 V từ chân 3V3 của ESP32-S3 nên chân AO không vượt 3,3 V, đúng mức chân ESP32-S3 chịu được, không cần cầu chia áp. Nếu cấp 5 V thì AO có thể ra tới 5 V và phải thêm cầu chia áp. Chân DO (đầu ra số so sánh) bỏ trống vì ngưỡng được đặt bằng phần mềm. **[CHƯA CHẠY THẬT]**: chưa đo trên mạch thật.
 
-**Q18. Vì sao chọn GPIO34 mà không phải chân bất kỳ?**
-GPIO34 thuộc bộ ADC1. ESP32 có hai bộ ADC; ADC2 bị Wi-Fi chiếm dụng nên không đọc được khi đang bật Wi-Fi, còn ADC1 vẫn dùng bình thường. GPIO34 chỉ làm đầu vào nên hợp với việc đọc cảm biến. Firmware đặt suy hao `ADC_11db` để đo được dải điện áp tới khoảng 3,1 V.
+**Q18. Vì sao chọn GPIO4 mà không phải chân bất kỳ?**
+GPIO4 thuộc bộ ADC1 (ADC1_CH3). ESP32-S3 có hai bộ ADC: ADC1 (GPIO1..10) và ADC2 (GPIO11..20); ADC2 bị Wi-Fi chiếm dụng nên không đọc được khi đang bật Wi-Fi, còn ADC1 vẫn dùng bình thường. GPIO4 cũng không phải chân strapping, không dính USB (GPIO19, 20) hay flash/PSRAM octal (GPIO26..37) của bản N16R8. Firmware đặt suy hao `ADC_11db` để đo được dải điện áp tới khoảng 3,1 V.
 
 **Q19. Vì sao bỏ qua 60 giây đầu khi đo ga?**
 MQ-2 có sợi đốt phải nóng lên mới ổn định; khi mới cấp điện số đo cao giả và có thể vượt ngưỡng, gây báo động oan lúc khởi động. Firmware không đo và không gửi `gas` trong `GAS_WARMUP_MS` = 60 giây đầu.
@@ -192,8 +192,8 @@ MQ-2 có sợi đốt phải nóng lên mới ổn định; khi mới cấp đi�
 **Q20. Vì sao tắt báo động ở 80% ngưỡng chứ không phải đúng ngưỡng (trễ, hysteresis)?**
 Số đo ADC dao động quanh một mức. Nếu bật và tắt cùng một ngưỡng thì quạt hút và còi sẽ bật tắt liên tục khi giá trị chạm ngưỡng, hại rơ-le và gây khó chịu. Dự án dùng ngưỡng bật `raw ≥ gas_alarm` (mặc định 1800, sửa ở tab Cảm biến) và ngưỡng tắt `raw < 80%` ngưỡng. Hub (`RunGas`) và firmware dùng cùng quy tắc.
 
-**Q21. Vì sao ESP32 tự bật còi và quạt hút mà không đợi Hub?**
-Để rò ga không phụ thuộc một điểm duy nhất: Hub, broker hoặc Wi-Fi hỏng thì ESP32 vẫn tự bật còi và relay1 khi vượt ngưỡng. Hub vẫn làm phần của mình (ghi nhật ký quyết định, chip đỏ "Phát hiện rò ga" trên Dashboard, tắt còi và quạt hút khi hết ga). Còi dùng chung: chỉ tắt khi không còn cả rò ga lẫn cảnh báo rời phòng. Giới hạn: khi mất Hub, hết ga ESP32 chỉ tắt còi, quạt hút vẫn bật cho tới khi Hub (hoặc người dùng) tắt.
+**Q21. Vì sao ESP32-S3 tự bật còi và quạt hút mà không đợi Hub?**
+Để rò ga không phụ thuộc một điểm duy nhất: Hub, broker hoặc Wi-Fi hỏng thì ESP32-S3 vẫn tự bật còi và relay1 khi vượt ngưỡng. Hub vẫn làm phần của mình (ghi nhật ký quyết định, chip đỏ "Phát hiện rò ga" trên Dashboard, tắt còi và quạt hút khi hết ga). Còi dùng chung: chỉ tắt khi không còn cả rò ga lẫn cảnh báo rời phòng. Giới hạn: khi mất Hub, hết ga ESP32-S3 chỉ tắt còi, quạt hút vẫn bật cho tới khi Hub (hoặc người dùng) tắt.
 
 **Q22. Vì sao gửi số ADC thô (`raw`) mà không quy ra ppm?**
 Đổi sang ppm cần hiệu chuẩn với khí chuẩn và biết đường đặc tính của từng cảm biến; đề tài chưa có điều kiện làm. Số thô vẫn đủ để so với một ngưỡng chỉnh được, nhưng nên nói thẳng: ngưỡng 1800 là giá trị mặc định, chưa phải mức nguy hiểm đã đo, và mỗi cảm biến có thể cần chỉnh lại. **[CHƯA CHẠY THẬT]**
@@ -202,13 +202,13 @@ Số đo ADC dao động quanh một mức. Nếu bật và tắt cùng một ng
 Không hoàn toàn: quạt thường có chổi than hoặc rơ-le đóng ngắt có thể phát tia lửa, và nếu nồng độ ga đã trong ngưỡng cháy nổ thì có nguy cơ nổ. Đề tài làm mô hình thử nghiệm; lắp thật phải dùng quạt chống nổ hoặc van ga tự đóng, không dựa vào quạt thường.
 
 **Q24. Vì sao relay kích mức thấp (active LOW), và vì sao phải đặt mức chân trước khi `pinMode(OUTPUT)`?**
-Mô-đun relay phổ biến đóng khi chân IN kéo xuống LOW (`RELAY_ON = LOW`). Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp LOW ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32; tải (quạt, đèn DC 12 V của mô hình nhà) đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
+Mô-đun relay phổ biến đóng khi chân IN kéo xuống LOW (`RELAY_ON = LOW`). Khi chip khởi động chân ở trạng thái thả nổi hoặc ghi mức ngẫu nhiên; nếu chuyển sang OUTPUT trước thì có thể có nhịp LOW ngắn làm relay "tách" một cái, bật quạt hoặc đèn không mong muốn. Vì vậy firmware `digitalWrite` mức tắt trước rồi mới `pinMode(OUTPUT)`. Mô-đun nên có nguồn 5 V riêng (JD-VCC) để cuộn relay không làm sụt áp ESP32-S3; tải (quạt, đèn DC 12 V của mô hình nhà) đi qua tiếp điểm COM/NO, không đi qua mạch điều khiển.
 
 ### 2.4 Mã liên quan
 `infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`, `firmware/esp32/src/main.cpp`.
 
 ### 2.5 Ghi chú chạy thật
-- Ghép ESP32 (SHT30, BH1750, MC-38, MQ-2, relay 4 kênh), firmware có LWT và mật khẩu MQTT. Đo `raw` của MQ-2 trong không khí sạch và gần nguồn ga thử (bật lửa không cháy) để chỉnh ngưỡng; thử relay không đóng nhầm lúc khởi động.
+- Ghép ESP32-S3 (SHT30, BH1750, MC-38, MQ-2, relay 4 kênh), firmware có LWT và mật khẩu MQTT. Đo `raw` của MQ-2 trong không khí sạch và gần nguồn ga thử (bật lửa không cháy) để chỉnh ngưỡng; thử relay không đóng nhầm lúc khởi động.
 - Thử P100 qua LAN sớm; nếu hỏng dùng relay.
 - Thử `mosquitto_pub` ẩn danh bị từ chối trên broker `secure`.
 
@@ -411,7 +411,7 @@ Mỗi nguồn tin một hàm, dễ test từng nguồn và dễ thay nguồn (ca
 
 Các lệnh tắt tự động dùng chung lớp an toàn với lệnh bật (StartupGrace, chặn 30 phút sau lệnh tay, giới hạn số lần đổi mỗi giờ, gửi lại sau `MinInterval` nếu thiết bị chưa tắt). Ngoài ba thiết bị trên còn có `relay1` (quạt hút, bật tay bất kỳ lúc nào và tự bật khi rò ga, xem Phần 2 Q17–Q24) và `relay4` (chỉ bật tay).
 
-**Rơ-le** là công tắc cơ khí (trong ổ cắm P100 hoặc mô-đun relay trên ESP32); bật tắt dồn dập làm hỏng nhanh. Hệ thống có nhiều lớp bảo vệ:
+**Rơ-le** là công tắc cơ khí (trong ổ cắm P100 hoặc mô-đun relay trên ESP32-S3); bật tắt dồn dập làm hỏng nhanh. Hệ thống có nhiều lớp bảo vệ:
 1. **Cooldown** 60 giây giữa hai lệnh tự động (`MinInterval`).
 2. **MinHold** 10 giây giữ trạng thái giữa hai lần đổi tự động (`MinHoldOn`/`MinHoldOff`).
 3. **CommandGate** ở Hub: khoảng cách tối thiểu 3 giây giữa hai lệnh tới cùng thiết bị (`MinCommandInterval`); lệnh thừa được **gộp**, chỉ gửi lệnh cuối; lệnh trùng trạng thái đã báo thì bỏ.
@@ -490,7 +490,7 @@ Là giá trị tạm, phải chỉnh theo dữ liệu thật (sửa ở tab Tự
 Theo giờ địa phương của máy chạy Hub (`TimeProvider.GetLocalNow()`), vì "đêm" là khái niệm của người dùng chứ không phải của UTC. Mặc định 22h–6h (khung qua nửa đêm vẫn đúng; đặt giờ bắt đầu bằng giờ kết thúc thì tắt chế độ đêm). Container Docker mặc định chạy giờ UTC nên `docker-compose.yml` đặt `TZ: Asia/Ho_Chi_Minh`, nếu không luật đêm sẽ lệch 7 giờ. Các mốc thời gian trong tin MQTT vẫn là UTC (`ts`); chỉ khung đêm dùng giờ địa phương.
 
 **Q19. Vì sao relay kênh 2 được đặt id `fan` (quạt phòng khách) thay vì một id mới?**
-Để Hub dùng lại nguyên cơ chế sẵn có cho `fan`: CommandGate chống dồn lệnh, ưu tiên lệnh tay, gửi lại có lịch và ghi nhật ký; ESP32 chỉ cần nghe `home/device/fan/set` và báo `state`, Hub không cần biết thiết bị là ổ P100 hay relay. Đèn ngủ (`nightlight`) làm tương tự. `relay1` (quạt hút) tự bật theo ga, `relay4` chỉ bật tay.
+Để Hub dùng lại nguyên cơ chế sẵn có cho `fan`: CommandGate chống dồn lệnh, ưu tiên lệnh tay, gửi lại có lịch và ghi nhật ký; ESP32-S3 chỉ cần nghe `home/device/fan/set` và báo `state`, Hub không cần biết thiết bị là ổ P100 hay relay. Đèn ngủ (`nightlight`) làm tương tự. `relay1` (quạt hút) tự bật theo ga, `relay4` chỉ bật tay.
 
 **Q20. Đèn ngủ khác đèn chính ở chỗ nào, vì sao tách?**
 Ban đêm đèn chính không bao giờ tự bật; người đi lại (không ngồi sofa) trong phòng tối thì bật đèn ngủ, ngồi sofa hoặc hết đêm thì tắt. Hai thiết bị có luật riêng nhưng dùng chung các lớp bảo vệ.
@@ -553,7 +553,7 @@ Dưới 60 giây: đóng băng bộ đếm, giữ cảnh báo, rồi cộng bù 
 Làm nhãn để tính tỷ lệ cảnh báo đúng và sai, chỉnh các mốc thời gian. Hiện mới lưu; việc dùng để tối ưu chưa làm tự động.
 
 **Q8. Buzzer hoạt động thế nào?**
-Còi bật khi có cảnh báo rời phòng **hoặc** rò ga. Hub nhớ hai cờ riêng và mỗi lần một cờ đổi thì gửi `buzzer/set` với `on` = (cảnh báo rời phòng hoặc rò ga); vì vậy hủy cảnh báo rời phòng không tắt còi khi ga vẫn cao, và ngược lại. ESP32 cũng tự giữ còi kêu khi tự đo thấy rò ga, kể cả mất Hub.
+Còi bật khi có cảnh báo rời phòng **hoặc** rò ga. Hub nhớ hai cờ riêng và mỗi lần một cờ đổi thì gửi `buzzer/set` với `on` = (cảnh báo rời phòng hoặc rò ga); vì vậy hủy cảnh báo rời phòng không tắt còi khi ga vẫn cao, và ngược lại. ESP32-S3 cũng tự giữ còi kêu khi tự đo thấy rò ga, kể cả mất Hub.
 
 **Q9. R10 (cả nhà ra cách nhau 10 giây) cho kết quả gì?**
 Vẫn `AwayConfirmed` và có cảnh báo `first`, nghĩa là bằng chứng của người ra sau không bị hủy bởi người ra trước.
@@ -583,7 +583,7 @@ Test đơn vị dùng đồng hồ giả; e2e nén thời gian (FirstAfter 5 gi�
 `src/SmartHomeAI.Core/Alerts/AlertManager.cs`, `AlertTypes.cs`; `src/SmartHomeAI.Hub/MessageRouter.cs` (`RunAlerts`), `EventLog.cs`; `tests/SmartHomeAI.Tests/AlertManagerTests.cs`; `tests/e2e/`.
 
 ### 6.5 Ghi chú chạy thật
-- Thử buzzer trên ESP32 thật; đo độ trễ từ lúc `AwayConfirmed` đến khi buzzer kêu.
+- Thử buzzer trên ESP32-S3 thật; đo độ trễ từ lúc `AwayConfirmed` đến khi buzzer kêu.
 - Thu phản hồi đúng/sai nhiều tuần để chỉnh mốc 2 phút, 5 phút.
 
 ---
@@ -754,7 +754,7 @@ Chưa. Chỉ có một khóa API chung; không có tài khoản người dùng, 
 
 ### 8.5 Ghi chú chạy thật
 - Chạy systemd 48 giờ; thử khởi động lại server, mất DB, mất MQTT.
-- Chạy MQTT bảo mật với Hub và ESP32 thật.
+- Chạy MQTT bảo mật với Hub và ESP32-S3 thật.
 - Thêm đăng nhập Dashboard và khóa cho API đọc nếu mở ra ngoài nhà.
 - Nâng gói dính NU1903.
 
@@ -767,7 +767,7 @@ Chưa. Chỉ có một khóa API chung; không có tài khoản người dùng, 
 Có bốn tầng kiểm thử:
 1. **Test đơn vị lõi** (`tests/SmartHomeAI.Tests`, 71 test): Occupancy, Automation, Alert, Habit chạy với **đồng hồ giả**, không cần mạng.
 2. **Test Hub** (`tests/SmartHomeAI.Hub.Tests`, 76 test): bộ định tuyến, `CommandGate`, chống dồn lệnh, bất biến rơ-le, khóa API, kiểm cấu hình Production, tranh chấp luồng.
-3. **Mô phỏng và test đầu-cuối** (`sim/`, `tests/e2e`): chạy Hub thật với broker thật, mô phỏng phát tin như ESP32, P100 và camera theo **kịch bản**.
+3. **Mô phỏng và test đầu-cuối** (`sim/`, `tests/e2e`): chạy Hub thật với broker thật, mô phỏng phát tin như ESP32-S3, P100 và camera theo **kịch bản**.
    - **SC01–SC11**: kịch bản chức năng (vào phòng tối, ngồi sofa, đi vắng quên tắt, mất camera...). Khoảng 3 phút.
    - **R01–R20**: kịch bản thực tế (trời mưa, mất điện, Hub khởi động lại, trẻ chạy nhảy, ngày dài...). Lần chạy 15/11/2026: 20/20 đạt, 525 giây.
    - **Nhiễu (N)** và **bất biến an toàn**: bắn lệnh dồn dập, kiểm khoảng cách tối thiểu giữa hai lệnh.
@@ -854,7 +854,7 @@ Phần này dành cho những câu hội đồng thường hỏi để thử đ�
 ### 10.1 Câu hỏi hội đồng
 
 **Q1. Hệ thống đã chạy ngoài đời chưa?**
-Chưa. Toàn bộ kiểm chứng bằng mô phỏng và test; chưa có video thật, ESP32, P100, C222. **[CHƯA CHẠY THẬT]** Kế hoạch ghép từng thiết bị thay đúng phần mô phỏng tương ứng.
+Chưa. Toàn bộ kiểm chứng bằng mô phỏng và test; chưa có video thật, ESP32-S3, P100, C222. **[CHƯA CHẠY THẬT]** Kế hoạch ghép từng thiết bị thay đúng phần mô phỏng tương ứng.
 
 **Q2. Độ chính xác của hệ thống là bao nhiêu?**
 Chưa có số. Test qua chứng minh logic với đầu vào giả. Độ chính xác nhận diện cần video thật có nhãn; sẽ báo tỷ lệ dương tính giả và âm tính giả.
@@ -878,7 +878,7 @@ Hình chỉ đi vào máy chủ trong nhà, không lưu hình, không gửi lên
 Cấu hình mặc định mở (khóa API tùy chọn, MQTT ẩn danh, nghe mọi giao diện, mật khẩu DB trong tệp cấu hình), và tranh chấp luồng trong Hub. Đã sửa: Production bắt buộc khóa và tài khoản MQTT, nghe `127.0.0.1`, bỏ mật khẩu khỏi cấu hình chung, khóa chung cho `MessageRouter`. Còn lại: Dashboard không đăng nhập, API đọc không khóa, MQTT không TLS.
 
 **Q9. Nếu ổ P100 đổi giao thức?**
-Phương án dự phòng: relay điều khiển qua ESP32. Vì vậy có lớp adapter tách riêng, thay được mà không đổi Hub. Chưa thử thật. **[CHƯA CHẠY THẬT]**
+Phương án dự phòng: relay điều khiển qua ESP32-S3. Vì vậy có lớp adapter tách riêng, thay được mà không đổi Hub. Chưa thử thật. **[CHƯA CHẠY THẬT]**
 
 **Q10. Hệ thống khác gì các sản phẩm thương mại (Google Home, Home Assistant)?**
 Home Assistant cũng có tự động hóa theo hiện diện nhưng thường dựa vào cảm biến sẵn có; đề tài tập trung vào **suy luận từ camera và chuỗi bằng chứng đi vắng**, bảo vệ rơ-le và học thói quen có duyệt. Không nên khẳng định tốt hơn khi chưa đo.
@@ -890,7 +890,7 @@ Là giá trị tạm, từ kinh nghiệm thông thường; đã ghi rõ phải c
 Hiện chưa phân biệt người. Tracker chỉ gán số hiệu theo khung; luật học là chung cho cả nhà. Phân biệt người là giới hạn và hướng phát triển.
 
 **Q13. Hệ thống có thể gây nguy hiểm không (cháy, hỏng thiết bị)?**
-Rủi ro chính là bật tắt rơ-le dồn dập; đã có nhiều lớp (Phần 5). Quạt bật khi không có người chỉ xảy ra khi Occupancy sai; tự tắt khi vắng mặc định tắt. Với rò ga: quạt hút thường có thể phát tia lửa, nên bản thật phải dùng quạt chống nổ hoặc van ga (Phần 2 Q23); còi và quạt hút vẫn chạy khi mất Hub nhờ ESP32 tự xử lý, nhưng khi mất cả ESP32 thì không có báo động nào. Chưa thử độ bền rơ-le thật và chưa hiệu chuẩn MQ-2.
+Rủi ro chính là bật tắt rơ-le dồn dập; đã có nhiều lớp (Phần 5). Quạt bật khi không có người chỉ xảy ra khi Occupancy sai; tự tắt khi vắng mặc định tắt. Với rò ga: quạt hút thường có thể phát tia lửa, nên bản thật phải dùng quạt chống nổ hoặc van ga (Phần 2 Q23); còi và quạt hút vẫn chạy khi mất Hub nhờ ESP32-S3 tự xử lý, nhưng khi mất cả ESP32-S3 thì không có báo động nào. Chưa thử độ bền rơ-le thật và chưa hiệu chuẩn MQ-2.
 
 **Q14. Bạn làm gì nếu mất mạng nội bộ hoặc Wi-Fi?**
 Thiết bị mất kết nối thì LWT báo offline; Hub coi là mất dữ liệu và không suy ra gì; không gửi lệnh được (bị bỏ với cảnh báo). Khi về lại, thiết bị đồng bộ trạng thái và Hub không coi đó là lệnh tay (cửa sổ đồng bộ 5 giây).
@@ -908,4 +908,4 @@ Quay video thật từ sớm để đo AI trước khi hoàn thiện các tầng
 Phần lõi: máy trạng thái hiện diện với chuỗi bằng chứng và an toàn khi thiếu dữ liệu, bảo vệ rơ-le nhiều lớp, quản lý cảnh báo có phản hồi, học ngưỡng có duyệt, bộ kịch bản kiểm thử (SC, R, N) và bộ phân tích MATLAB. Phần dùng sẵn: OpenCV, mô hình YOLO, MQTT, ASP.NET Core.
 
 ### 10.2 Ghi chú chạy thật
-Mọi câu trả lời gắn **[CHƯA CHẠY THẬT]** ở các phần trước là danh sách việc cần làm trước buổi bảo vệ nếu có thể: quay video có nhãn, đo độ chính xác, thử P100 và ESP32, chạy 48 giờ, chạy MATLAB trên dữ liệu thật.
+Mọi câu trả lời gắn **[CHƯA CHẠY THẬT]** ở các phần trước là danh sách việc cần làm trước buổi bảo vệ nếu có thể: quay video có nhãn, đo độ chính xác, thử P100 và ESP32-S3, chạy 48 giờ, chạy MATLAB trên dữ liệu thật.

@@ -3,7 +3,7 @@
 Tài liệu gồm 11 bài. Mỗi bài có ba phần: **Mục tiêu**, **Làm**, **Bạn sẽ thấy**. Làm xong bài trước mới
 sang bài sau. Nếu kết quả không giống mục "Bạn sẽ thấy" thì xem mục "Nếu không được" của bài đó, đừng đi tiếp.
 
-Trước khi bắt đầu, đọc [README.md](README.md) để biết năm cái tên: AI, Hub, Dashboard, ESP32, Mô phỏng.
+Trước khi bắt đầu, đọc [README.md](README.md) để biết năm cái tên: AI, Hub, Dashboard, ESP32-S3, Mô phỏng.
 
 | Bậc | Bài | Cần phần cứng? |
 |---|---|---|
@@ -48,13 +48,13 @@ Xem chúng bằng `docker compose ps`.
 
 **Mục tiêu.** Thấy số liệu cảm biến chạy trên Dashboard mà chưa cần phần cứng.
 
-**Làm.** Trên Dashboard bấm **Mô phỏng** (góc trên phải), bật hai công tắc: "Mô phỏng cảm biến (ESP32)" và
+**Làm.** Trên Dashboard bấm **Mô phỏng** (góc trên phải), bật hai công tắc: "Mô phỏng cảm biến (ESP32-S3)" và
 "Mô phỏng ổ cắm".
 
 **Bạn sẽ thấy.** Ô "Thiết bị": các hàng Nhiệt độ, Ánh sáng, Cửa chuyển chấm xanh và có số (ví dụ 28 °C, 150 lux).
 Trong ngăn Mô phỏng có thanh kéo nhiệt độ, độ sáng, cửa: kéo thử, số trên Dashboard đổi theo sau vài giây.
 
-**Giải thích.** Chương trình mô phỏng đóng vai mạch ESP32: cứ 10 giây nó gửi một tin "nhiệt độ, độ ẩm,
+**Giải thích.** Chương trình mô phỏng đóng vai mạch ESP32-S3: cứ 10 giây nó gửi một tin "nhiệt độ, độ ẩm,
 ánh sáng" lên bưu điện MQTT. Hub nhận tin đó y như nhận từ mạch thật. Đây là lý do có thể viết và thử gần hết
 phần mềm trước khi mua linh kiện.
 
@@ -178,28 +178,28 @@ thì Hub không thử lại (tránh bị hãng khóa tài khoản); ổ cắm ch
 Third-Party Compatibility hoặc sai tài khoản. "Email hoặc mật khẩu không khớp": thường do gõ email có chữ hoa.
 Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](tapo-p100.md).
 
-### Bài 8. Mạch ESP32 với cảm biến
+### Bài 8. Mạch ESP32-S3 với cảm biến
 
 **Mục tiêu.** Số nhiệt độ, ánh sáng, cửa, khí ga trên Dashboard là số thật; relay đóng cắt được quạt và đèn ngủ.
 
-**Nối dây (ESP32 DevKit V1 30 chân).**
+**Nối dây (ESP32-S3 DevKitC-1 N16R8; GPIO là số in cạnh chân trên bo).**
 
 | Linh kiện | Nối |
 |---|---|
-| SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO21, SCL → GPIO22 |
+| SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO8, SCL → GPIO9 |
 | BH1750 GY-302 (ánh sáng) | chung bốn chân trên với SHT30 |
-| MC-38 (cửa) | một dây → GPIO27, dây kia → GND |
-| Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO25 |
-| MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO34; chân DO bỏ trống |
-| Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO16, 17, 18, 19 |
+| MC-38 (cửa) | một dây → GPIO6, dây kia → GND |
+| Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
+| MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
+| Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO15, 16, 17, 18 |
 | Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của cả hai LM2596 |
-| LM2596 #2 (chỉnh 5V) | OUT+ → VIN của ESP32 và JD-VCC; OUT− → GND |
+| LM2596 #2 (chỉnh 5V) | OUT+ → chân 5V của ESP32-S3 và JD-VCC; OUT− → GND |
 | LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3; OUT− → cực − của quạt, đèn |
 
-Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO25. Còi thụ động nên firmware phát xung PWM 2,7 kHz
+Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO5. Còi thụ động nên firmware phát xung PWM 2,7 kHz
 (`BUZZER_HZ`). Phải cấp VCC từ 3V3: cấp 5V thì GPIO không tắt được còi.
 
-MQ-2 cấp 3,3 V nên chân AO không vượt 3,3 V, nối thẳng GPIO34 không cần chia áp. Không cấp MQ-2 từ VIN (5V) khi AO
+MQ-2 cấp 3,3 V nên chân AO không vượt 3,3 V, nối thẳng GPIO4 không cần chia áp. Không cấp MQ-2 từ chân 5V khi AO
 nối thẳng GPIO: AO có thể ra tới 5 V và làm hỏng chân.
 Mô-đun relay phổ biến kích mức thấp (firmware đặt `RELAY_ON = LOW`); nếu mô-đun của bạn kích mức cao thì đổi
 thành `HIGH` trong `src/main.cpp`. Phải bỏ jumper JD-VCC và cấp VCC của mô-đun bằng 3V3: để jumper với VCC 5V thì
@@ -207,8 +207,8 @@ mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt và đ
 NO ra cực + của tải, cực − của tải về OUT− của LM2596 #1. Dòng tải không đi qua board.
 
 **Chỉnh LM2596 trước khi nối.** Cấp 24V vào từng mô-đun, vặn biến trở và đo bằng đồng hồ cho tới khi ra đúng 5,0V
-(mô-đun #2) và 12V (mô-đun #1), rồi mới nối ra tải. Mô-đun mới mua có thể đang ra gần 24V: nối thẳng vào VIN sẽ
-cháy ESP32. Khi cắm USB để nạp firmware thì tháo dây VIN.
+(mô-đun #2) và 12V (mô-đun #1), rồi mới nối ra tải. Mô-đun mới mua có thể đang ra gần 24V: nối thẳng vào chân 5V sẽ
+cháy ESP32-S3. Khi cắm USB để nạp firmware thì tháo dây nối chân 5V.
 
 Bốn kênh relay: kênh 1 quạt hút (`relay1`: bấm tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 quạt phòng khách (`fan`),
 kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 và 3 chạy tự động; bấm tay cần chuyển sang Manual.
@@ -216,8 +216,9 @@ kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 v�
 **Làm.** Cần PlatformIO (tiện ích mở rộng của VS Code).
 1. Chép `firmware/esp32/include/secrets.example.h` thành `secrets.h`, điền tên Wi-Fi, mật khẩu và
    `MQTT_HOST` là IP của máy chạy Docker (không phải `localhost`).
-2. Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi `pio device monitor`.
-3. Tắt "Mô phỏng cảm biến (ESP32)" trên Dashboard.
+2. Cắm cáp vào cổng USB-C ghi "COM" của bo. Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi
+   `pio device monitor`. Nếu không nạp được: giữ nút BOOT, nhấn RST, thả BOOT rồi nạp lại.
+3. Tắt "Mô phỏng cảm biến (ESP32-S3)" trên Dashboard.
 
 **Bạn sẽ thấy.** Cửa sổ monitor in `MQTT đã nối`, một dòng `config: ...` (cấu hình nhận từ Hub), rồi mỗi
 10 giây một dòng `env {...}`. Trên Dashboard, che tay lên BH1750 thì lux giảm; tách nam châm khỏi MC-38 thì
@@ -225,7 +226,7 @@ Cửa báo "Mở". MQ-2 cần sấy nóng 60 giây sau khi cấp điện, sau đ
 Dashboard hiện `raw / 4095`). Trong Dashboard, bấm các nút relay thì monitor in `relay1 on`, `fan off`... và relay kêu tách.
 Thử rò ga: đưa bật lửa gas (không đánh lửa) lại gần MQ-2 cho `raw` vượt 1800: còi kêu, quạt hút (relay 1) bật, Dashboard
 hiện chip đỏ "Phát hiện rò ga" và nhật ký ghi lại; khi `raw` xuống dưới 80% ngưỡng thì còi và quạt hút tự tắt.
-ESP32 tự bật còi và relay 1 khi vượt ngưỡng kể cả lúc mất Hub.
+ESP32-S3 tự bật còi và relay 1 khi vượt ngưỡng kể cả lúc mất Hub.
 
 **An toàn.** Phần khí ga chỉ để trình diễn. Lắp thật phải dùng quạt hút chống cháy nổ hoặc van ngắt ga; quạt thường
 đóng cắt bằng relay có thể phát tia lửa trong môi trường có ga.
@@ -237,7 +238,7 @@ mục "Khí ga (MQ-2)"). Hub gửi xuống topic
 vẫn phải sửa `secrets.h` rồi nạp lại.
 
 **Nếu không được.** Monitor báo "SHT30 không trả lời": xem lại dây SDA/SCL. Cửa báo ngược: đổi `DOOR_OPEN`
-thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem lại dây AO và chân GPIO34. Relay đảo ngược (bật là tắt): đổi `RELAY_ON`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
+thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem lại dây AO và chân GPIO4. Relay đảo ngược (bật là tắt): đổi `RELAY_ON`. Không thấy `MQTT đã nối`: mạch cần Internet để lấy giờ (NTP) trước khi gửi tin.
 
 ---
 
@@ -325,7 +326,7 @@ Quy tắc làm việc trong dự án, rút từ bài này:
 Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa API (profile `secure`).
 
 **Đã viết nhưng chưa thử đủ.**
-- Firmware ESP32: biên dịch được, chưa nạp vào mạch thật (gồm cả phần nhận cấu hình từ tab Cảm biến).
+- Firmware ESP32-S3: biên dịch được, chưa nạp vào mạch thật (gồm cả phần nhận cấu hình từ tab Cảm biến).
 - Tắt đèn khi phòng đủ sáng (400 lux suốt 10 phút): có test, chưa chỉnh ngưỡng theo phòng thật.
 - Tự tắt khi vắng người: có, mặc định đang tắt, bật ở tab Tự động hóa.
 - MQ-2 và relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ): firmware có, chưa nối mạch thật; ngưỡng ga 1800 chưa hiệu chuẩn.
@@ -336,7 +337,7 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
 **Chưa có.**
 - Số đo độ chính xác nhận diện trên video thật có nhãn.
 - Đăng nhập cho Dashboard: ai cùng mạng LAN cũng mở được.
-- Ổ cắm P100 thứ hai: quạt phòng khách giờ chạy qua relay trên ESP32 nên không cần.
+- Ổ cắm P100 thứ hai: quạt phòng khách giờ chạy qua relay trên ESP32-S3 nên không cần.
 
 ## Phụ lục cho người triển khai
 
@@ -354,5 +355,5 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
   `appsettings.json`). Các thông số nội bộ khác vẫn ở mục `Automation` (`SofaFor`, `FanOffAfter`, `NightStart`, `NightEnd`...),
   `Occupancy`, `Alerts`, `Sensor` (`GasAlarm`) của `appsettings.json`. Container `hub` đặt `TZ: Asia/Ho_Chi_Minh` vì giờ đêm tính theo giờ máy chạy Hub.
 - **Thông số bộ cảm biến** (chu kỳ gửi số đo, hiệu chỉnh nhiệt độ, độ ẩm, hệ số ánh sáng, ngưỡng báo rò ga) sửa ở tab Cảm biến. Hub gửi
-  xuống `home/sensor/config` (retained), ESP32 áp dụng ngay. Cần nạp firmware bản có hỗ trợ topic này một lần; chế độ
+  xuống `home/sensor/config` (retained), ESP32-S3 áp dụng ngay. Cần nạp firmware bản có hỗ trợ topic này một lần; chế độ
   bảo mật MQTT cần dòng `topic read home/sensor/config` cho user `sensor` trong `infra/mosquitto/acl`.

@@ -1,4 +1,4 @@
-"""Điều khiển ESP32 giả từ xa: GET /state, POST /set (chỉ nghe 127.0.0.1)."""
+"""Điều khiển ESP32-S3 giả từ xa: GET /state, POST /set (chỉ nghe 127.0.0.1)."""
 import json, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 

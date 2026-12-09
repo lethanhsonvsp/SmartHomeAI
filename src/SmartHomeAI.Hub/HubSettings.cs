@@ -6,7 +6,7 @@ using SmartHomeAI.Core.Occupancy;
 
 namespace SmartHomeAI.Hub;
 
-/// <summary>Thông số gửi xuống bộ cảm biến (ESP32) qua home/sensor/config, retained: nối lại hay khởi động lại vẫn nhận.</summary>
+/// <summary>Thông số gửi xuống bộ cảm biến (ESP32-S3) qua home/sensor/config, retained: nối lại hay khởi động lại vẫn nhận.</summary>
 public record SensorConfig
 {
     public int EnvSec { get; init; } = 10;
@@ -14,7 +14,7 @@ public record SensorConfig
     public double HumOffset { get; init; }
     public double LuxScale { get; init; } = 1;
     public const int DefaultGasAlarm = 1800;
-    /// <summary>Ngưỡng rò ga, mức ADC thô của MQ-2 (0..4095). Hub và ESP32 (dự phòng khi mất Hub) cùng dùng.</summary>
+    /// <summary>Ngưỡng rò ga, mức ADC thô của MQ-2 (0..4095). Hub và ESP32-S3 (dự phòng khi mất Hub) cùng dùng.</summary>
     public int GasAlarm { get; init; } = DefaultGasAlarm;
 }
 

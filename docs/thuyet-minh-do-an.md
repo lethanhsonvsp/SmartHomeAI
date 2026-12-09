@@ -62,16 +62,16 @@ Xin chân thành cảm ơn!
 Đồ án trình bày việc thiết kế và xây dựng một hệ thống nhà thông minh cho phòng khách. Hệ thống sử dụng một
 camera IP kết hợp với mô hình ước lượng tư thế người để nhận biết trong phòng có người hay không và người đang ở
 khu vực nào. Tư thế người cũng được nghiên cứu và đánh giá, nhưng do camera gắn trần dễ nhầm ngồi với nằm
-nên chưa được dùng để điều khiển. Khối cảm biến được thiết kế với ESP32 để đo nhiệt độ, độ ẩm, cường độ ánh sáng, khí ga (MQ-2), theo dõi trạng
+nên chưa được dùng để điều khiển. Khối cảm biến được thiết kế với ESP32-S3 để đo nhiệt độ, độ ẩm, cường độ ánh sáng, khí ga (MQ-2), theo dõi trạng
 thái cửa và điều khiển mô-đun rơ-le 4 kênh. Từ các thông tin thu được, bộ xử lý trung tâm tự động bật đèn khi có người và trời tối,
 bật quạt phòng khách khi có người ngồi ở ghế đủ lâu, bật đèn ngủ vào ban đêm, bật còi và quạt hút khi phát hiện rò ga, phát cảnh báo khi cả nhà đã đi vắng mà thiết bị vẫn còn bật.
 
-Hệ thống gồm khối AI viết bằng Python, bộ xử lý trung tâm và giao diện web viết bằng C#, firmware ESP32 viết
+Hệ thống gồm khối AI viết bằng Python, bộ xử lý trung tâm và giao diện web viết bằng C#, firmware ESP32-S3 viết
 bằng C++. Các khối trao đổi dữ liệu với nhau qua giao thức MQTT. Kết quả đạt được: hệ thống đã chạy được với
 camera Tapo C222 và ổ cắm Tapo P100 thật, 170 ca kiểm thử đơn vị đều đạt, 20/20 kịch bản thực tế chạy trên mô
-phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đổi luật điều khiển quạt, xem mục 4.3). Phần mạch ESP32 và việc đo độ chính xác nhận diện người chưa hoàn thành.
+phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đổi luật điều khiển quạt, xem mục 4.3). Phần mạch ESP32-S3 và việc đo độ chính xác nhận diện người chưa hoàn thành.
 
-**Từ khóa:** nhà thông minh, IoT, MQTT, ESP32, ước lượng tư thế, YOLO, cảnh báo rò ga.
+**Từ khóa:** nhà thông minh, IoT, MQTT, ESP32-S3, ước lượng tư thế, YOLO, cảnh báo rò ga.
 
 ## MỤC LỤC
 
@@ -96,7 +96,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | Từ viết tắt | Tiếng Anh | Ý nghĩa |
 |---|---|---|
 | AC | Alternating Current | Dòng điện xoay chiều (điện lưới 220 V) |
-| ADC | Analog-to-Digital Converter | Bộ chuyển tín hiệu tương tự sang số; trên ESP32 có độ phân giải 12 bit (0 đến 4095) |
+| ADC | Analog-to-Digital Converter | Bộ chuyển tín hiệu tương tự sang số; trên ESP32-S3 có độ phân giải 12 bit (0 đến 4095) |
 | AI | Artificial Intelligence | Trí tuệ nhân tạo |
 | AO | Analog Output | Chân ra tương tự của mô-đun MQ-2 |
 | API | Application Programming Interface | Giao diện lập trình ứng dụng |
@@ -136,6 +136,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | PIR | Passive Infrared | Cảm biến chuyển động hồng ngoại thụ động |
 | PNP |  | Loại transistor lưỡng cực dẫn khi cực gốc thấp hơn cực phát |
 | ppm | parts per million | Phần triệu, đơn vị nồng độ khí |
+| PSRAM | Pseudo-Static RAM | RAM ngoài của bo ESP32-S3 N16R8 (8 MB, giao tiếp octal) |
 | PWM | Pulse Width Modulation | Điều chế độ rộng xung; dùng phát tiếng cho còi thụ động |
 | QoS | Quality of Service | Mức bảo đảm chuyển tin của MQTT (0, 1, 2) |
 | RAM | Random Access Memory | Bộ nhớ truy cập ngẫu nhiên |
@@ -151,10 +152,9 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | SVM | Support Vector Machine | Máy vectơ hỗ trợ, bộ phân loại dùng cùng HOG |
 | TPAP |  | Giao thức đăng nhập mới của Tapo, thư viện chưa hỗ trợ |
 | UART | Universal Asynchronous Receiver-Transmitter | Giao tiếp nối tiếp không đồng bộ |
-| USB | Universal Serial Bus | Cổng nối tiếp đa năng, dùng nạp firmware cho ESP32 |
+| USB | Universal Serial Bus | Cổng nối tiếp đa năng, dùng nạp firmware cho ESP32-S3 |
 | UTC | Coordinated Universal Time | Giờ quốc tế; mọi thời gian ts trong tin MQTT theo UTC |
 | VCC |  | Chân cấp nguồn dương của mô-đun |
-| VIN | Voltage Input | Chân nhận nguồn 5 V của bo ESP32 |
 
 ## DANH MỤC THUẬT NGỮ
 
@@ -169,7 +169,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | Cuộn hút | Relay coil | Cuộn dây trong rơ-le, có điện thì hút tiếp điểm đóng lại |
 | Còi thụ động | Passive buzzer | Còi không tự dao động, phải cấp xung PWM mới kêu |
 | Docker | Docker | Công cụ đóng gói và chạy phần mềm trong container, giúp cài hệ thống trên máy mới nhanh |
-| Firmware | Firmware | Chương trình nạp vào vi điều khiển ESP32 |
+| Firmware | Firmware | Chương trình nạp vào vi điều khiển ESP32-S3 |
 | Hub | Hub | Bộ xử lý trung tâm của hệ thống (C#), ra mọi quyết định điều khiển |
 | Hộp bao | Bounding box | Hình chữ nhật bao quanh một người trong ảnh |
 | Jumper | Jumper | Miếng nối tắt hai chân trên mô-đun; tháo ra để tách nguồn |
@@ -181,7 +181,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | Lưu đồ | Flowchart | Hình mô tả thuật toán bằng các khối và mũi tên |
 | Lớp bảo vệ | Guard | Các giới hạn chặn lệnh tự động dồn dập (Bảng 2.6) |
 | Máy trạng thái hữu hạn | Finite State Machine | Mô hình hệ thống chỉ ở một trong số ít trạng thái và chuyển theo điều kiện |
-| Mô phỏng | Simulation | Chương trình giả lập camera, ESP32, ổ cắm để thử hệ thống khi chưa có phần cứng |
+| Mô phỏng | Simulation | Chương trình giả lập camera, ESP32-S3, ổ cắm để thử hệ thống khi chưa có phần cứng |
 | Mạch hạ áp | Buck converter | Mạch đổi điện áp một chiều cao xuống thấp (LM2596) |
 | Ngưỡng | Threshold | Giá trị giới hạn để quyết định, ví dụ 50 lux, 1800 mức ADC |
 | Nhật ký quyết định | Decision log | Bản ghi mỗi quyết định của Hub kèm lý do |
@@ -204,7 +204,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 - Bảng 1.1. So sánh MQTT và HTTP trong bài toán của đồ án
 - Bảng 2.1. Yêu cầu chức năng của hệ thống
 - Bảng 2.2. Danh mục linh kiện
-- Bảng 2.3. Sơ đồ nối chân ESP32
+- Bảng 2.3. Sơ đồ nối chân ESP32-S3
 - Bảng 2.4. Các chủ đề MQTT của hệ thống
 - Bảng 2.5. Năm trạng thái hiện diện
 - Bảng 2.6. Các lớp bảo vệ khi điều khiển thiết bị
@@ -228,7 +228,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 - Hình 2.7. Lưu đồ luật điều khiển đèn chính
 - Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ
 - Hình 2.9. Lưu đồ cảnh báo đi vắng và cảnh báo rò ga
-- Hình 3.1. Lưu đồ thuật toán firmware ESP32
+- Hình 3.1. Lưu đồ thuật toán firmware ESP32-S3
 - Hình 3.2. Giao diện trang chính
 - Hình 3.3. Giao diện trang cài đặt
 - Hình 4.1. Kết quả nhận diện người trên camera thật
@@ -267,7 +267,7 @@ Cụ thể:
 - Đọc được hình ảnh từ camera IP, phát hiện người và xác định khu vực của người trong phòng.
 - Nghiên cứu và đánh giá khả năng xác định tư thế người (đứng, ngồi, nằm) bằng camera gắn trần, làm cơ sở
   để đưa tư thế vào luật điều khiển.
-- Thu thập được nhiệt độ, độ ẩm, cường độ ánh sáng, nồng độ khí ga và trạng thái cửa bằng ESP32.
+- Thu thập được nhiệt độ, độ ẩm, cường độ ánh sáng, nồng độ khí ga và trạng thái cửa bằng ESP32-S3.
 - Xây dựng được bộ xử lý trung tâm có nhiệm vụ tổng hợp dữ liệu và ra quyết định điều khiển.
 - Điều khiển được ổ cắm Wi-Fi qua mạng nội bộ.
 - Xây dựng được giao diện web để theo dõi, điều khiển và cài đặt hệ thống.
@@ -278,7 +278,7 @@ Cụ thể:
 Đối tượng nghiên cứu:
 
 - Giao thức MQTT.
-- Vi điều khiển ESP32, các cảm biến SHT30, BH1750, MC-38, MQ-2 và mô-đun rơ-le 4 kênh.
+- Vi điều khiển ESP32-S3, các cảm biến SHT30, BH1750, MC-38, MQ-2 và mô-đun rơ-le 4 kênh.
 - Các mô hình ước lượng tư thế người YOLOv8-pose, YOLO26-pose, RTMO.
 - Phương pháp xác định trạng thái hiện diện bằng máy trạng thái.
 
@@ -294,8 +294,8 @@ Phạm vi nghiên cứu:
 
 ## 4. Phương pháp nghiên cứu
 
-- Phương pháp nghiên cứu lý thuyết: tìm hiểu tài liệu về MQTT, ESP32, các mô hình ước lượng tư thế người.
-- Phương pháp mô phỏng: viết chương trình giả lập ESP32, ổ cắm và camera để xây dựng phần mềm khi chưa có
+- Phương pháp nghiên cứu lý thuyết: tìm hiểu tài liệu về MQTT, ESP32-S3, các mô hình ước lượng tư thế người.
+- Phương pháp mô phỏng: viết chương trình giả lập ESP32-S3, ổ cắm và camera để xây dựng phần mềm khi chưa có
   phần cứng.
 - Phương pháp thực nghiệm: lắp đặt camera và ổ cắm trong phòng, chạy thử và hiệu chỉnh.
 
@@ -321,7 +321,7 @@ Ngoài phần mở đầu và kết luận, nội dung đồ án gồm 4 chươn
 # CHƯƠNG 1. CƠ SỞ LÝ THUYẾT
 
 Chương này trình bày các kiến thức cơ sở được sử dụng trong đồ án, bao gồm: tổng quan về IoT và nhà thông minh,
-giao thức MQTT, vi điều khiển ESP32 và các cảm biến, camera IP, bài toán phát hiện người và ước lượng tư thế,
+giao thức MQTT, vi điều khiển ESP32-S3 và các cảm biến, camera IP, bài toán phát hiện người và ước lượng tư thế,
 thuật toán k láng giềng gần nhất, máy trạng thái hữu hạn và các công nghệ phần mềm.
 
 ## 1.1. Tổng quan về IoT và nhà thông minh
@@ -388,22 +388,30 @@ chuyển tin đến tất cả các thiết bị đã đăng ký.
 Từ bảng so sánh trên, MQTT được chọn để truyền dữ liệu giữa các khối trong hệ thống, HTTP chỉ được dùng giữa
 giao diện web và bộ xử lý trung tâm.
 
-## 1.3. Vi điều khiển ESP32 và các cảm biến
+## 1.3. Vi điều khiển ESP32-S3 và các cảm biến
 
-### 1.3.1. ESP32 DevKit V1
+### 1.3.1. ESP32-S3 DevKitC-1 N16R8
 
-ESP32 là dòng vi điều khiển của hãng Espressif có tích hợp sẵn Wi-Fi và Bluetooth [6]. Đồ án sử dụng bo mạch
-ESP32 DevKit V1 loại 30 chân.
+ESP32-S3 là dòng vi điều khiển của hãng Espressif có tích hợp sẵn Wi-Fi và Bluetooth LE [6]. Đồ án sử dụng bo mạch
+ESP32-S3 DevKitC-1 phiên bản N16R8 (mô-đun ESP32-S3-WROOM-1-N16R8): N16 là 16 MB bộ nhớ flash, R8 là 8 MB PSRAM.
 
 Thông số kỹ thuật chính:
 
-- Vi xử lý: 2 nhân, tốc độ tối đa 240 MHz.
-- Kết nối không dây: Wi-Fi 2.4 GHz, Bluetooth.
+- Vi xử lý: 2 nhân Xtensa LX7, tốc độ tối đa 240 MHz; SRAM trong chip 512 KB.
+- Bộ nhớ: flash 16 MB (QIO), PSRAM 8 MB (octal).
+- Kết nối không dây: Wi-Fi 2.4 GHz (802.11 b/g/n), Bluetooth 5 (LE).
 - Điện áp hoạt động của chân GPIO: 3,3 V.
-- Nguồn cấp: 5 V qua cổng USB hoặc chân VIN.
-- Hỗ trợ các chuẩn giao tiếp: I2C, SPI, UART.
+- Nguồn cấp: 5 V qua cổng USB-C hoặc chân 5V.
+- Hai cổng USB-C: cổng "COM" qua chip chuyển USB-UART (dùng để nạp firmware và xem log) và cổng "USB" nối thẳng
+  USB của chip.
+- Hai bộ ADC 12 bit: ADC1 (GPIO1 đến GPIO10) và ADC2 (GPIO11 đến GPIO20).
+- Hỗ trợ các chuẩn giao tiếp: I2C, SPI, UART, USB.
 
-ESP32 được lựa chọn vì có giá thành rẻ, có sẵn Wi-Fi, có mạch nạp qua cổng USB và có nhiều thư viện hỗ trợ.
+Trên bản N16R8, flash và PSRAM octal chiếm GPIO26 đến GPIO37; GPIO19, GPIO20 là chân USB; GPIO0, GPIO3, GPIO45,
+GPIO46 là chân strapping quyết định chế độ khởi động. Đồ án không dùng các chân này.
+
+ESP32-S3 được lựa chọn vì có giá thành rẻ, có sẵn Wi-Fi, có mạch nạp qua cổng USB, bộ nhớ lớn dư cho các tính năng
+về sau và có nhiều thư viện hỗ trợ.
 
 ### 1.3.2. Cảm biến nhiệt độ, độ ẩm SHT30
 
@@ -447,20 +455,20 @@ chỉ cần nối vào một chân GPIO có điện trở kéo lên.
 
 Đồ án sử dụng mô-đun còi MH-FMD (điện áp 3,3 đến 5 V). Còi trên mô-đun là loại thụ động nên cần cấp xung PWM
 (khoảng 2,7 kHz) thì mới kêu; giữ mức điện áp cố định chỉ nghe một tiếng "tách". Mô-đun có sẵn transistor PNP
-đóng cắt và kích ở mức thấp, nên chân I/O nối thẳng vào GPIO của ESP32, không cần thêm linh kiện bên ngoài. Mô-đun
+đóng cắt và kích ở mức thấp, nên chân I/O nối thẳng vào GPIO của ESP32-S3, không cần thêm linh kiện bên ngoài. Mô-đun
 được cấp nguồn 3,3 V: nếu cấp 5 V thì mức cao 3,3 V của GPIO không đủ để khóa transistor PNP và còi kêu liên tục.
 
 ### 1.3.6. Cảm biến khí ga MQ-2
 
 MQ-2 là cảm biến khí dạng bán dẫn oxit kim loại, nhạy với khí ga (LPG), khói và một số khí cháy khác. Cảm biến
 có một sợi đốt (dòng khoảng 150 mA) và cần khoảng vài chục giây để nóng lên; trong thời gian
-này số đo cao giả. Chân AO cho điện áp tăng theo nồng độ khí. Đồ án cấp nguồn 3,3 V cho MQ-2 từ chân 3V3 của ESP32
-nên chân AO không vượt quá 3,3 V và được nối thẳng vào GPIO, không cần bộ chia áp. Chân đọc là GPIO34 thuộc bộ ADC1 (bộ ADC2 không dùng được
+này số đo cao giả. Chân AO cho điện áp tăng theo nồng độ khí. Đồ án cấp nguồn 3,3 V cho MQ-2 từ chân 3V3 của ESP32-S3
+nên chân AO không vượt quá 3,3 V và được nối thẳng vào GPIO, không cần bộ chia áp. Chân đọc là GPIO4 thuộc bộ ADC1 (bộ ADC2 không dùng được
 khi bật Wi-Fi). Đồ án chỉ dùng giá trị ADC thô từ 0 đến 4095 để so với ngưỡng, chưa hiệu chuẩn ra ppm.
 
 ### 1.3.7. Mô-đun rơ-le 4 kênh
 
-Mô-đun rơ-le 4 kênh cho phép ESP32 đóng cắt 4 tải điện qua các chân IN1 đến IN4. Loại mô-đun phổ biến kích
+Mô-đun rơ-le 4 kênh cho phép ESP32-S3 đóng cắt 4 tải điện qua các chân IN1 đến IN4. Loại mô-đun phổ biến kích
 hoạt ở mức thấp (chân IN ở mức thấp thì rơ-le đóng), cuộn rơ-le dùng 5 V. Mô-đun có jumper nối chân VCC (nguồn
 cho đầu vào optocoupler) với chân JD-VCC (nguồn cho cuộn rơ-le). Đồ án bỏ jumper này, cấp VCC bằng 3,3 V để mức cao
 3,3 V của GPIO tắt hẳn được optocoupler, và cấp JD-VCC bằng 5 V cho cuộn rơ-le. Nếu để jumper và cấp VCC 5 V thì
@@ -530,7 +538,7 @@ thống được rõ ràng.
 - SQLite [11]: cơ sở dữ liệu nhúng, lưu toàn bộ dữ liệu trong một file, không cần chạy máy chủ cơ sở dữ liệu
   riêng; dùng để lưu lịch sử hoạt động.
 - Docker: dùng để đóng gói và triển khai hệ thống.
-- PlatformIO: môi trường lập trình cho ESP32.
+- PlatformIO: môi trường lập trình cho ESP32-S3.
 
 ## 1.9. Kết luận chương 1
 
@@ -636,7 +644,7 @@ Riêng cảnh báo rò ga không phụ thuộc có người hay không: bất c�
 lên 1 m². Cảm biến BH1750 đo chính xác tới 1 lux. Để so sánh: phòng tối chỉ bật đèn ngủ khoảng 5 đến 30 lux, phòng
 bật đèn trần khoảng 100 đến 300 lux, cạnh cửa sổ ban ngày từ 500 lux trở lên.
 
-**Số đo khí ga 0 đến 4095.** Cảm biến MQ-2 xuất ra một điện áp: càng nhiều khí ga thì điện áp càng cao. ESP32 đổi
+**Số đo khí ga 0 đến 4095.** Cảm biến MQ-2 xuất ra một điện áp: càng nhiều khí ga thì điện áp càng cao. ESP32-S3 đổi
 điện áp này thành số bằng bộ ADC (bộ chuyển tương tự sang số) 12 bit, tức chia dải đo thành 2¹² = 4096 mức, đánh số
 từ 0 đến 4095. Dải đo khoảng 0 đến 3,1 V, nên mỗi mức khoảng 3,1 V / 4096 ≈ 0,76 mV. Ví dụ số đo 1800 ứng với điện
 áp khoảng 1800 / 4095 × 3,1 V ≈ 1,4 V. Đồ án dùng trực tiếp số này để so ngưỡng, chưa đổi ra đơn vị nồng độ ppm
@@ -678,7 +686,7 @@ Dựa trên các yêu cầu đã nêu, sơ đồ khối của hệ thống đư�
 
 **Đọc hình thế nào?**
 
-1. **Cột bên trái** là các thiết bị đặt trong phòng: camera, ESP32 (kèm cảm biến, còi, rơ-le), ổ cắm Tapo P100 và
+1. **Cột bên trái** là các thiết bị đặt trong phòng: camera, ESP32-S3 (kèm cảm biến, còi, rơ-le), ổ cắm Tapo P100 và
    các tải (quạt, đèn ngủ, quạt hút).
 2. **Khung nét đứt bên phải** là máy tính. Mọi phần mềm (khối AI, Hub, bộ nối ổ cắm, cơ sở dữ liệu, trang web) đều
    chạy trên máy tính này.
@@ -687,14 +695,14 @@ Dựa trên các yêu cầu đã nêu, sơ đồ khối của hệ thống đư�
 4. **Chữ trên mũi tên** là cách hai bên nói chuyện (giao thức), giải thích ở bảng dưới.
 
 Đường đi của dữ liệu theo một ví dụ: camera phát hình, khối AI đọc hình và thấy 1 người ở sofa, khối AI gửi tin lên
-broker; Hub nhận tin, quyết định bật quạt, gửi lệnh lên broker; ESP32 nhận lệnh và đóng rơ-le, quạt chạy.
+broker; Hub nhận tin, quyết định bật quạt, gửi lệnh lên broker; ESP32-S3 nhận lệnh và đóng rơ-le, quạt chạy.
 
 **Vì sao làm như vậy?**
 
 - Có "bưu điện" MQTT ở giữa thì thêm hoặc thay một thiết bị không phải sửa các khối khác. Khi chưa có camera hay
-  ESP32 thật, có thể dùng chương trình mô phỏng gửi tin giống hệt để thử Hub.
+  ESP32-S3 thật, có thể dùng chương trình mô phỏng gửi tin giống hệt để thử Hub.
 - Hình ảnh camera chỉ được xử lý trên máy tính trong nhà, không gửi ra Internet, nên giữ được riêng tư.
-- Quạt và đèn ngủ dùng rơ-le thay vì ổ cắm Wi-Fi vì rẻ hơn, và ESP32 tự bật được quạt hút khi rò ga kể cả lúc mất
+- Quạt và đèn ngủ dùng rơ-le thay vì ổ cắm Wi-Fi vì rẻ hơn, và ESP32-S3 tự bật được quạt hút khi rò ga kể cả lúc mất
   mạng.
 
 **Các chữ và con số trong hình**
@@ -703,9 +711,9 @@ broker; Hub nhận tin, quyết định bật quạt, gửi lệnh lên broker; 
 |---|---|
 | 4MP | Camera Tapo C222 có khoảng 4 triệu điểm ảnh (2560 × 1440) |
 | RTSP | Giao thức khối AI dùng để lấy luồng hình từ camera |
-| MQTT | Giao thức gửi tin qua broker, dùng giữa ESP32, khối AI, Hub và bộ nối ổ cắm |
+| MQTT | Giao thức gửi tin qua broker, dùng giữa ESP32-S3, khối AI, Hub và bộ nối ổ cắm |
 | KLAP | Giao thức có mã hóa mà ổ cắm Tapo P100 dùng để nhận lệnh bật/tắt |
-| "đóng cắt qua rơ-le" | Quạt, đèn ngủ và quạt hút không nối mạng; ESP32 bật tắt chúng qua rơ-le, chạy điện 12 V một chiều (DC) |
+| "đóng cắt qua rơ-le" | Quạt, đèn ngủ và quạt hút không nối mạng; ESP32-S3 bật tắt chúng qua rơ-le, chạy điện 12 V một chiều (DC) |
 | i7-10610U | Vi xử lý Intel thế hệ 10 của máy tính: 4 nhân, 8 luồng, 1,8 GHz, không có card đồ họa rời |
 | state, transition | Hai loại tin của khối AI: state gửi mỗi 1 giây (có mấy người, ở vùng nào); transition gửi khi có người đổi vùng |
 | set / state | set là lệnh bật/tắt gửi tới ổ cắm; state là trạng thái ổ cắm báo về |
@@ -716,7 +724,7 @@ Chức năng của từng khối:
 - Khối camera: quan sát căn phòng và truyền hình ảnh về máy tính qua giao thức RTSP.
 - Khối AI: đọc hình ảnh từ camera, phát hiện người, xác định khu vực của người (và tư thế, nhưng tư thế không
   được dùng để điều khiển) rồi gửi kết quả lên MQTT broker.
-- Khối cảm biến (ESP32): đo nhiệt độ, độ ẩm, ánh sáng, nồng độ khí ga, đọc trạng thái cửa, điều khiển còi và
+- Khối cảm biến (ESP32-S3): đo nhiệt độ, độ ẩm, ánh sáng, nồng độ khí ga, đọc trạng thái cửa, điều khiển còi và
   mô-đun rơ-le 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
 - Khối xử lý trung tâm (Hub): nhận toàn bộ dữ liệu, xác định trạng thái hiện diện, ra quyết định điều khiển,
   gửi lệnh đến thiết bị và lưu dữ liệu vào cơ sở dữ liệu.
@@ -724,10 +732,10 @@ Chức năng của từng khối:
 - Khối giao diện (Dashboard): hiển thị thông tin và nhận thao tác của người dùng.
 
 Trong quá trình hoạt động, camera truyền hình ảnh về khối AI. Khối AI xử lý các khung hình và
-mỗi giây gửi một tin lên MQTT broker cho biết trong hình có bao nhiêu người và mỗi người ở khu vực nào. Đồng thời ESP32 cứ 10 giây gửi một tin chứa nhiệt độ, độ ẩm, ánh sáng và cứ 2 giây gửi một tin chứa số đo khí ga. Hub nhận các tin này, xác định trạng
+mỗi giây gửi một tin lên MQTT broker cho biết trong hình có bao nhiêu người và mỗi người ở khu vực nào. Đồng thời ESP32-S3 cứ 10 giây gửi một tin chứa nhiệt độ, độ ẩm, ánh sáng và cứ 2 giây gửi một tin chứa số đo khí ga. Hub nhận các tin này, xác định trạng
 thái hiện diện của căn phòng, sau đó so sánh với các điều kiện điều khiển. Nếu thỏa mãn điều kiện thì Hub gửi
-lệnh bật đến khối điều khiển ổ cắm hoặc đến ESP32 (với các thiết bị nối qua rơ-le). Khi phát hiện cả nhà đã đi vắng mà thiết bị vẫn còn bật thì Hub gửi lệnh
-bật còi đến ESP32 và hiển thị cảnh báo trên giao diện. Khi số đo khí ga vượt ngưỡng, Hub bật còi và quạt hút.
+lệnh bật đến khối điều khiển ổ cắm hoặc đến ESP32-S3 (với các thiết bị nối qua rơ-le). Khi phát hiện cả nhà đã đi vắng mà thiết bị vẫn còn bật thì Hub gửi lệnh
+bật còi đến ESP32-S3 và hiển thị cảnh báo trên giao diện. Khi số đo khí ga vượt ngưỡng, Hub bật còi và quạt hút.
 
 Trong hệ thống, khối AI chỉ có nhiệm vụ quan sát và gửi kết quả, còn việc xác định trạng thái hiện diện và ra quyết định điều khiển do Hub thực hiện. Cách phân chia này được chọn vì để kết luận nhà vắng cần kết hợp
 dữ liệu từ camera, cảm biến cửa và thời gian chờ. Ngoài ra khi chưa có camera thì có thể dùng chương trình mô
@@ -743,45 +751,45 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 |---|---|---|---|
 | 1 | Camera TP-Link Tapo C222 4MP | 1 | Quan sát phòng, phát luồng RTSP |
 | 2 | Ổ cắm Wi-Fi Tapo P100 | 1 | Đóng cắt nguồn cho đèn chính |
-| 3 | ESP32 DevKit V1 30 chân | 1 | Vi điều khiển của nút cảm biến |
+| 3 | ESP32-S3 DevKitC-1 N16R8 (flash 16 MB, PSRAM 8 MB) | 1 | Vi điều khiển của nút cảm biến |
 | 4 | SHT30 I2C dạng đầu dò | 1 | Đo nhiệt độ, độ ẩm |
 | 5 | BH1750 GY-302 | 1 | Đo cường độ ánh sáng |
 | 6 | MC-38 loại NC | 1 | Phát hiện cửa mở/đóng |
 | 7 | Mô-đun còi buzzer MH-FMD (thụ động, kích mức thấp) | 1 | Phát âm thanh cảnh báo |
-| 8 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO34) |
+| 8 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO4) |
 | 9 | Mô-đun rơ-le 4 kênh 5V (kích mức thấp) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
 | 10 | Quạt DC 12 V (quạt phòng khách) | 1 | Tải nối kênh rơ-le 2, bật khi có người ngồi ở ghế đủ lâu |
 | 11 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
 | 12 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
 | 13 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
-| 14 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho ESP32 và cuộn rơ-le |
+| 14 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho ESP32-S3 và cuộn rơ-le |
 | 15 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
 
 ### 2.3.2. Sơ đồ kết nối
 
-Hình 2.3 thể hiện cách nối dây giữa ESP32, các mô-đun và nguồn; Bảng 2.3 liệt kê chi tiết từng chân.
+Hình 2.3 thể hiện cách nối dây giữa ESP32-S3, các mô-đun và nguồn; Bảng 2.3 liệt kê chi tiết từng chân.
 
 ![Hình 2.3. Sơ đồ kết nối phần cứng](hinh/hinh-ket-noi-phan-cung.png)
 
 **Hình 2.3. Sơ đồ kết nối phần cứng**
 
-**Hình này cho biết gì?** Cách nối từng sợi dây giữa ESP32, các mô-đun cảm biến, rơ-le, tải và nguồn điện. Đây là
+**Hình này cho biết gì?** Cách nối từng sợi dây giữa ESP32-S3, các mô-đun cảm biến, rơ-le, tải và nguồn điện. Đây là
 hình dùng khi lắp mạch thật.
 
 **Đọc hình thế nào?** Nên đọc theo hai đường riêng: đường điện (nuôi thiết bị) và đường tín hiệu (truyền dữ liệu).
 
 1. **Đường điện, bắt đầu từ góc trên bên phải.** Nguồn tổ ong đổi điện lưới 220 V xoay chiều thành 24 V một chiều.
    Điện 24 V đi vào hai mạch hạ áp LM2596:
-   - Mạch #2 hạ xuống 5 V (dây cam), nuôi ESP32 và cuộn hút của rơ-le.
+   - Mạch #2 hạ xuống 5 V (dây cam), nuôi ESP32-S3 và cuộn hút của rơ-le.
    - Mạch #1 hạ xuống 12 V (dây đỏ sẫm), nuôi quạt và đèn.
-   - ESP32 tự tạo ra 3,3 V (dây đỏ) để nuôi các cảm biến, còi và phần điều khiển của rơ-le.
-2. **Đường tín hiệu, từ các mô-đun vào ESP32.**
-   - MQ-2 (khí ga) gửi một điện áp vào GPIO34.
-   - MC-38 (cửa) báo cửa mở hay đóng qua GPIO27.
-   - SHT30 (nhiệt độ, độ ẩm) và BH1750 (ánh sáng) dùng chung 2 dây I2C: GPIO21 và GPIO22.
-3. **Đường tín hiệu, từ ESP32 ra.**
-   - GPIO25 điều khiển còi.
-   - GPIO16 đến GPIO19 điều khiển 4 kênh rơ-le.
+   - ESP32-S3 tự tạo ra 3,3 V (dây đỏ) để nuôi các cảm biến, còi và phần điều khiển của rơ-le.
+2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
+   - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
+   - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
+   - SHT30 (nhiệt độ, độ ẩm) và BH1750 (ánh sáng) dùng chung 2 dây I2C: GPIO8 và GPIO9.
+3. **Đường tín hiệu, từ ESP32-S3 ra.**
+   - GPIO5 điều khiển còi.
+   - GPIO15 đến GPIO18 điều khiển 4 kênh rơ-le.
 4. **Phần tải.** Khi một kênh rơ-le đóng, điện 12 V đi qua tiếp điểm của rơ-le tới quạt hoặc đèn, làm thiết bị đó
    chạy.
 
@@ -794,12 +802,13 @@ hình dùng khi lắp mạch thật.
 
 **Vì sao làm như vậy?**
 
-- Chân của ESP32 chỉ chịu được tối đa 3,3 V. Vì vậy mọi mô-đun gửi tín hiệu vào ESP32 đều được nuôi bằng 3,3 V.
-  Nếu nuôi bằng 5 V, tín hiệu có thể làm hỏng chân ESP32, hoặc còi và rơ-le không tắt được.
-- Hai cảm biến I2C dùng chung 2 dây để tiết kiệm chân của ESP32.
-- MQ-2 nối vào GPIO34 vì chân này thuộc bộ ADC1, vẫn đọc được điện áp khi Wi-Fi đang bật.
+- Chân của ESP32-S3 chỉ chịu được tối đa 3,3 V. Vì vậy mọi mô-đun gửi tín hiệu vào ESP32-S3 đều được nuôi bằng 3,3 V.
+  Nếu nuôi bằng 5 V, tín hiệu có thể làm hỏng chân ESP32-S3, hoặc còi và rơ-le không tắt được.
+- Hai cảm biến I2C dùng chung 2 dây để tiết kiệm chân của ESP32-S3.
+- MQ-2 nối vào GPIO4 vì chân này thuộc bộ ADC1 (kênh ADC1_CH3), vẫn đọc được điện áp khi Wi-Fi đang bật.
+- Các chân được chọn tránh chân strapping, chân USB và các chân flash, PSRAM octal đã bị chiếm trên bản N16R8.
 - Quạt và đèn chạy điện 12 V, tách riêng khỏi mạch điều khiển qua tiếp điểm rơ-le. Như vậy dòng điện lớn của tải
-  không đi qua bo ESP32, và điện áp thấp nên an toàn khi làm mô hình.
+  không đi qua bo ESP32-S3, và điện áp thấp nên an toàn khi làm mô hình.
 - Một nguồn 24 V cộng hai mạch hạ áp giúp cả mô hình chỉ cần cắm vào một ổ điện.
 
 **Các con số trong hình**
@@ -811,12 +820,12 @@ hình dùng khi lắp mạch thật.
 |---|---|---|
 | 24 V, 300 W | Điện áp và công suất của nguồn tổ ong. Nguồn cho dòng tối đa 300 W / 24 V = 12,5 A | Dư nhiều so với nhu cầu của mô hình |
 | 4 đến 35 V, 1 đến 30 V, 3 A | LM2596 nhận điện vào 4 đến 35 V, cho ra 1 đến 30 V (chỉnh bằng biến trở), dòng ra tối đa 3 A | Nhận được 24 V và chỉnh ra được cả 5 V lẫn 12 V |
-| 5 V | Nuôi ESP32 (chân VIN) và cuộn hút rơ-le (chân JD-VCC) | ESP32 khi phát Wi-Fi dùng tới khoảng 250 mA; 4 cuộn rơ-le khoảng 4 × 70 = 280 mA; tổng dưới 1 A, nhỏ hơn nhiều 3 A |
+| 5 V | Nuôi ESP32-S3 (chân 5V) và cuộn hút rơ-le (chân JD-VCC) | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA; 4 cuộn rơ-le khoảng 4 × 70 = 280 mA; tổng dưới 1 A, nhỏ hơn nhiều 3 A |
 | 12 V | Nuôi quạt và đèn qua tiếp điểm rơ-le | Điện áp phổ biến của quạt và đèn LED DC |
-| 3,3 V | Điện áp làm việc của ESP32, do bo ESP32 tự tạo từ 5 V | Chân ESP32 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
+| 3,3 V | Điện áp làm việc của ESP32-S3, do bo ESP32-S3 tự tạo từ 5 V | Chân ESP32-S3 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
-| GPIO16, 17, 18, 19... | Số hiệu chân của chip ESP32 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Chọn các chân không ảnh hưởng tới quá trình khởi động của ESP32 |
-| 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Hai cảm biến dùng chung dây nên cần địa chỉ khác nhau để ESP32 gọi đúng |
+| GPIO15, 16, 17, 18... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
+| 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Hai cảm biến dùng chung dây nên cần địa chỉ khác nhau để ESP32-S3 gọi đúng |
 
 **Hai chi tiết dễ nhầm khi lắp rơ-le**
 
@@ -824,43 +833,43 @@ hình dùng khi lắp mạch thật.
   (0 V) thì rơ-le hút, COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1, NO2, NO3 nối cực + của quạt hút, quạt
   phòng khách, đèn ngủ; cực − của tải về 0 V của nguồn 12 V. Kênh 4 để trống.
 - Phải tháo jumper JD-VCC trên mô-đun rơ-le. Khi đó phần điều khiển (chân VCC) được nuôi 3,3 V, còn cuộn hút (chân
-  JD-VCC) được nuôi 5 V. Nếu để jumper, phần điều khiển chạy 5 V và mức 3,3 V của ESP32 không tắt hẳn được rơ-le.
+  JD-VCC) được nuôi 5 V. Nếu để jumper, phần điều khiển chạy 5 V và mức 3,3 V của ESP32-S3 không tắt hẳn được rơ-le.
 
-**Bảng 2.3. Sơ đồ nối chân ESP32**
+**Bảng 2.3. Sơ đồ nối chân ESP32-S3**
 
-| Linh kiện | Chân linh kiện | Chân ESP32 |
+| Linh kiện | Chân linh kiện | Chân ESP32-S3 |
 |---|---|---|
 | SHT30, BH1750 | VCC | 3V3 |
 | SHT30, BH1750 | GND | GND |
-| SHT30, BH1750 | SDA | GPIO21 |
-| SHT30, BH1750 | SCL | GPIO22 |
-| MC-38 | Dây 1 | GPIO27 (kéo lên bên trong) |
+| SHT30, BH1750 | SDA | GPIO8 |
+| SHT30, BH1750 | SCL | GPIO9 |
+| MC-38 | Dây 1 | GPIO6 (kéo lên bên trong) |
 | MC-38 | Dây 2 | GND |
 | Mô-đun buzzer | VCC | 3V3 |
 | Mô-đun buzzer | GND | GND |
-| Mô-đun buzzer | I/O | GPIO25 |
+| Mô-đun buzzer | I/O | GPIO5 |
 | MQ-2 | VCC | 3V3 |
 | MQ-2 | GND | GND |
-| MQ-2 | AO | GPIO34 (chân DO để trống) |
+| MQ-2 | AO | GPIO4 (chân DO để trống) |
 | Mô-đun rơ-le 4 kênh | VCC, GND | 3V3, GND |
-| Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 (chung đường VIN) |
-| Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO16, GPIO17, GPIO18, GPIO19 |
+| Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 (chung đường với chân 5V của ESP32-S3) |
+| Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO15, GPIO16, GPIO17, GPIO18 |
 | Tiếp điểm rơ-le kênh 1, 2, 3 | COM | OUT+ của LM2596 #1 (12 V) |
 | Tiếp điểm rơ-le kênh 1, 2, 3 | NO | Cực + của quạt hút, quạt phòng khách, đèn ngủ (cực − của tải về OUT− của LM2596 #1) |
-| LM2596 #2 (5 V) | OUT+, OUT− | VIN của ESP32 và JD-VCC của rơ-le; GND |
+| LM2596 #2 (5 V) | OUT+, OUT− | Chân 5V của ESP32-S3 và JD-VCC của rơ-le; GND |
 | LM2596 #1, #2 | IN+, IN− | +24 V, 0 V của nguồn tổ ong |
 
 Giải thích sơ đồ kết nối:
 
-- Hai cảm biến SHT30 và BH1750 dùng chung đường I2C của ESP32 (GPIO21 là SDA, GPIO22 là SCL).
-- Cảm biến cửa MC-38 nối giữa GPIO27 và GND, chân GPIO27 được cấu hình điện trở kéo lên. Khi cửa đóng chân
-  GPIO27 ở mức thấp, khi cửa mở chân GPIO27 ở mức cao. Với cách nối này nếu dây cảm biến bị đứt thì hệ thống
+- Hai cảm biến SHT30 và BH1750 dùng chung đường I2C của ESP32-S3 (GPIO8 là SDA, GPIO9 là SCL).
+- Cảm biến cửa MC-38 nối giữa GPIO6 và GND, chân GPIO6 được cấu hình điện trở kéo lên. Khi cửa đóng chân
+  GPIO6 ở mức thấp, khi cửa mở chân GPIO6 ở mức cao. Với cách nối này nếu dây cảm biến bị đứt thì hệ thống
   hiểu là cửa đang mở.
-- Mô-đun còi được cấp nguồn 3,3 V, chân I/O nối thẳng GPIO25. ESP32 phát xung PWM 2,7 kHz để còi kêu và giữ mức
+- Mô-đun còi được cấp nguồn 3,3 V, chân I/O nối thẳng GPIO5. ESP32-S3 phát xung PWM 2,7 kHz để còi kêu và giữ mức
   cao để tắt còi (mô-đun kích mức thấp).
-- MQ-2 được cấp nguồn 3,3 V nên chân AO không vượt quá 3,3 V và nối thẳng vào GPIO34. GPIO34 thuộc
+- MQ-2 được cấp nguồn 3,3 V nên chân AO không vượt quá 3,3 V và nối thẳng vào GPIO4. GPIO4 thuộc
   bộ ADC1 nên vẫn đọc được khi bật Wi-Fi.
-- Mô-đun rơ-le kích ở mức thấp (chân IN ở mức thấp thì rơ-le đóng). Khi khởi động, ESP32 đặt mức tắt cho các chân
+- Mô-đun rơ-le kích ở mức thấp (chân IN ở mức thấp thì rơ-le đóng). Khi khởi động, ESP32-S3 đặt mức tắt cho các chân
   này trước khi chuyển sang chế độ xuất để không làm rơ-le đóng nhầm.
 - Bốn kênh rơ-le có vai trò: kênh 1 (`relay1`) là quạt hút, kênh 2 (`fan`) là quạt phòng khách, kênh 3
   (`nightlight`) là đèn ngủ, kênh 4 (`relay4`) chỉ dùng điều khiển bằng tay.
@@ -878,15 +887,15 @@ Camera được gắn ở góc trần của căn phòng để quan sát được
 Toàn bộ mô hình dùng một nguồn tổ ong 24 V DC (300 W) và hai mô-đun hạ áp LM2596:
 
 - LM2596 #1 chỉnh ra 12 V, cấp cho quạt hút, quạt phòng khách và đèn ngủ qua tiếp điểm rơ-le.
-- LM2596 #2 chỉnh ra 5 V, cấp cho chân VIN của ESP32 và chân JD-VCC của mô-đun rơ-le.
+- LM2596 #2 chỉnh ra 5 V, cấp cho chân 5V của ESP32-S3 và chân JD-VCC của mô-đun rơ-le.
 
 Ước tính công suất: phía 5 V dưới 1 A (khoảng 5 W), phía 12 V gồm 2 quạt nhỏ và 1 đèn LED, mỗi thiết bị thường
 dưới 0,3 A, tổng dưới 1 A (khoảng 12 W). Cả hai nằm trong mức 3 A của LM2596 và rất nhỏ so với 300 W của nguồn, nên
 nguồn và mạch hạ áp làm việc nhẹ, ít nóng.
 
 Phải chỉnh điện áp ra của hai mô-đun LM2596 bằng đồng hồ đo trước khi nối tải, vì mô-đun mới có thể đang ở mức ra
-bất kỳ (tới gần 24 V), nối vào chân VIN sẽ làm hỏng ESP32. LM2596 không cách ly nên 0 V của nguồn 24 V, 0 V của
-đường 12 V và GND của ESP32 là chung một điểm. Khi cắm cáp USB để nạp firmware thì nên tháo dây VIN để hai nguồn
+bất kỳ (tới gần 24 V), nối vào chân 5V sẽ làm hỏng ESP32-S3. LM2596 không cách ly nên 0 V của nguồn 24 V, 0 V của
+đường 12 V và GND của ESP32-S3 là chung một điểm. Khi cắm cáp USB để nạp firmware thì nên tháo dây nối chân 5V để hai nguồn
 5 V không nối vào nhau.
 
 ## 2.4. Thiết kế giao thức truyền dữ liệu
@@ -898,27 +907,27 @@ Các khối trong hệ thống trao đổi dữ liệu qua MQTT. Dữ liệu tro
 
 | Chủ đề | Chiều | Tần suất | Nội dung |
 |---|---|---|---|
-| `home/sensor/esp1/env` | ESP32 → Hub | 10 giây | `ts`, `temp_c`, `humidity`, `lux` |
-| `home/sensor/esp1/gas` | ESP32 → Hub | 2 giây (sau 60 giây sấy nóng) | `ts`, `raw` (ADC thô 0 đến 4095) |
-| `home/sensor/esp1/door` | ESP32 → Hub | khi đổi, retained | `ts`, `open` |
-| `home/sensor/esp1/status` | ESP32 → Hub | retained, LWT | `ts`, `online` |
-| `home/sensor/esp1/buzzer/set` | Hub → ESP32 | khi cần | `ts`, `on` |
-| `home/sensor/config` | Hub → ESP32 | khi đổi cài đặt, retained | `ts`, `env_sec`, `temp_offset`, `hum_offset`, `lux_scale`, `gas_alarm` |
-| `home/device/{id}/set` | Hub → bộ nối P100 hoặc ESP32 | khi cần | `ts`, `on`, `source` |
-| `home/device/{id}/state` | bộ nối P100 hoặc ESP32 → Hub | khi đổi, retained | `ts`, `on` |
+| `home/sensor/esp1/env` | ESP32-S3 → Hub | 10 giây | `ts`, `temp_c`, `humidity`, `lux` |
+| `home/sensor/esp1/gas` | ESP32-S3 → Hub | 2 giây (sau 60 giây sấy nóng) | `ts`, `raw` (ADC thô 0 đến 4095) |
+| `home/sensor/esp1/door` | ESP32-S3 → Hub | khi đổi, retained | `ts`, `open` |
+| `home/sensor/esp1/status` | ESP32-S3 → Hub | retained, LWT | `ts`, `online` |
+| `home/sensor/esp1/buzzer/set` | Hub → ESP32-S3 | khi cần | `ts`, `on` |
+| `home/sensor/config` | Hub → ESP32-S3 | khi đổi cài đặt, retained | `ts`, `env_sec`, `temp_offset`, `hum_offset`, `lux_scale`, `gas_alarm` |
+| `home/device/{id}/set` | Hub → bộ nối P100 hoặc ESP32-S3 | khi cần | `ts`, `on`, `source` |
+| `home/device/{id}/state` | bộ nối P100 hoặc ESP32-S3 → Hub | khi đổi, retained | `ts`, `on` |
 | `home/ai/livingroom/state` | AI → Hub | 1 lần/giây | `ts`, `seq`, `camera_ok`, danh sách người |
 | `home/ai/livingroom/transition` | AI → Hub | khi có | người nào đi từ vùng nào sang vùng nào |
 | `home/ai/status` | AI → Hub | retained, LWT | `ts`, `online` |
 | `home/alert/{id}` | Hub → mọi nơi | khi cảnh báo | mã cảnh báo, mức, thiết bị đang bật |
 
-Mã thiết bị `{id}` gồm: `light` (đèn chính, ổ cắm P100) và 4 kênh rơ-le của ESP32 là `relay1` (quạt hút), `fan` (quạt
-phòng khách), `nightlight` (đèn ngủ), `relay4`. Với các kênh rơ-le, ESP32 nhận lệnh `set` và tự báo `state`, không đi qua
+Mã thiết bị `{id}` gồm: `light` (đèn chính, ổ cắm P100) và 4 kênh rơ-le của ESP32-S3 là `relay1` (quạt hút), `fan` (quạt
+phòng khách), `nightlight` (đèn ngủ), `relay4`. Với các kênh rơ-le, ESP32-S3 nhận lệnh `set` và tự báo `state`, không đi qua
 bộ nối P100.
 
 Tất cả các tin đều có trường `ts` là thời điểm gửi tin theo giờ UTC. Tọa độ của người trong tin của khối AI
 được chuẩn hóa về khoảng từ 0 đến 1 để không phụ thuộc vào độ phân giải của camera.
 
-Ví dụ một tin môi trường do ESP32 gửi:
+Ví dụ một tin môi trường do ESP32-S3 gửi:
 
 ```json
 {"ts": "2026-11-21T11:28:44Z", "temp_c": 28.0, "humidity": 60.0, "lux": 150}
@@ -1171,7 +1180,7 @@ Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ được 
 **Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ**
 
 **Hình này cho biết gì?** Hai lưu đồ: (a) khi nào bật, tắt quạt phòng khách; (b) khi nào bật, tắt đèn ngủ. Cả hai
-thiết bị nối qua rơ-le của ESP32.
+thiết bị nối qua rơ-le của ESP32-S3.
 
 **Đọc hình (a), quạt phòng khách:**
 
@@ -1237,7 +1246,7 @@ Ngoài ra để bảo vệ thiết bị, khối tự động điều khiển có
 ## 2.8. Thiết kế khối cảnh báo
 
 Nguyên lý hoạt động: khi trạng thái là `AwayConfirmed` mà vẫn còn thiết bị đang bật, sau 2 phút Hub phát cảnh
-báo lần đầu và gửi lệnh bật còi đến ESP32. Sau đó cứ 5 phút Hub nhắc lại một lần. Cảnh báo được hủy khi xảy ra
+báo lần đầu và gửi lệnh bật còi đến ESP32-S3. Sau đó cứ 5 phút Hub nhắc lại một lần. Cảnh báo được hủy khi xảy ra
 một trong các trường hợp sau:
 
 - Có người trở về.
@@ -1248,16 +1257,16 @@ Hệ thống có thiết kế chức năng tự động tắt thiết bị sau 1
 
 **Cảnh báo rò ga**
 
-Ngoài cảnh báo đi vắng, hệ thống có cảnh báo rò ga dựa trên cảm biến MQ-2 nối với ESP32:
+Ngoài cảnh báo đi vắng, hệ thống có cảnh báo rò ga dựa trên cảm biến MQ-2 nối với ESP32-S3:
 
-- ESP32 đọc MQ-2 mỗi 2 giây và gửi giá trị ADC thô `raw` (0 đến 4095) lên chủ đề `home/sensor/esp1/gas`. Trong
-  60 giây đầu sau khi cấp nguồn, sợi đốt của MQ-2 chưa nóng nên số đo cao giả, ESP32 bỏ qua giai đoạn này.
+- ESP32-S3 đọc MQ-2 mỗi 2 giây và gửi giá trị ADC thô `raw` (0 đến 4095) lên chủ đề `home/sensor/esp1/gas`. Trong
+  60 giây đầu sau khi cấp nguồn, sợi đốt của MQ-2 chưa nóng nên số đo cao giả, ESP32-S3 bỏ qua giai đoạn này.
 - Khi `raw` lớn hơn hoặc bằng ngưỡng (mặc định 1800, chỉnh ở thẻ "Cảm biến" của trang cài đặt, được Hub gửi xuống
-  ESP32 qua `home/sensor/config`), Hub bật còi và bật quạt hút (kênh rơ-le 1, nguồn lệnh `alert`), ghi vào nhật ký
+  ESP32-S3 qua `home/sensor/config`), Hub bật còi và bật quạt hút (kênh rơ-le 1, nguồn lệnh `alert`), ghi vào nhật ký
   quyết định và hiện chip đỏ "Phát hiện rò ga" trên giao diện.
 - Cảnh báo chỉ hết khi `raw` xuống dưới 80% ngưỡng (trễ để tránh còi bật tắt liên tục quanh ngưỡng); khi đó Hub tắt
   còi và quạt hút.
-- ESP32 cũng tự bật còi và quạt hút ngay khi vượt ngưỡng, kể cả khi mất Wi-Fi hoặc mất Hub; việc tắt quạt hút
+- ESP32-S3 cũng tự bật còi và quạt hút ngay khi vượt ngưỡng, kể cả khi mất Wi-Fi hoặc mất Hub; việc tắt quạt hút
   khi hết ga do Hub thực hiện.
 - Còi kêu khi có cảnh báo đi vắng hoặc có rò ga; hai nguồn này độc lập, nguồn này không làm tắt còi của nguồn kia.
 
@@ -1292,7 +1301,7 @@ khi có rò khí ga.
 - Hai cảnh báo dùng chung một còi nhưng được theo dõi riêng. Hủy cảnh báo này không làm tắt còi của cảnh báo kia.
 - Cảnh báo ga dùng hai ngưỡng khác nhau (báo ở 1800, hết ở 1440). Nếu chỉ dùng một ngưỡng, số đo dao động quanh
   ngưỡng sẽ làm còi bật tắt liên tục.
-- ESP32 cũng tự so ngưỡng ga song song với Hub, nên vẫn báo động được khi mất Wi-Fi hoặc Hub bị dừng.
+- ESP32-S3 cũng tự so ngưỡng ga song song với Hub, nên vẫn báo động được khi mất Wi-Fi hoặc Hub bị dừng.
 
 **Các con số trong hình**
 
@@ -1305,7 +1314,7 @@ khi có rò khí ga.
 | 1800 | Ngưỡng báo động, ứng với điện áp khoảng 1800 / 4095 × 3,1 V ≈ 1,4 V ở chân AO | Giá trị mặc định, chỉnh được trên trang cài đặt; chưa hiệu chuẩn bằng khí thật |
 | 1440 | Ngưỡng hết báo động, bằng 80% của 1800, ứng với khoảng 1,1 V | Khoảng cách giữa hai ngưỡng (gọi là độ trễ) giữ còi không bật tắt liên tục |
 | Kênh 1 | Kênh rơ-le của quạt hút | |
-| 2 giây | ESP32 đo ga mỗi 2 giây và tự so ngưỡng | Phát hiện rò ga sớm, kể cả khi mất mạng |
+| 2 giây | ESP32-S3 đo ga mỗi 2 giây và tự so ngưỡng | Phát hiện rò ga sớm, kể cả khi mất mạng |
 
 ## 2.9. Thiết kế cơ sở dữ liệu
 
@@ -1380,21 +1389,21 @@ thống và các khó khăn gặp phải trong quá trình thực hiện.
 | SQLite (thư viện Microsoft.Data.Sqlite) | 3 (thư viện 10.0) |
 | Eclipse Mosquitto | 2 |
 | Docker | 29 |
-| PlatformIO (ESP32, khung Arduino) | bo `esp32doit-devkit-v1` |
+| PlatformIO (ESP32-S3, khung Arduino) | bo `esp32-s3-devkitc-1`, cấu hình flash 16 MB và PSRAM octal (N16R8) |
 
 Mã nguồn của hệ thống được chia thành các thư mục: `ai` (khối AI), `src/SmartHomeAI.Core` (các thuật toán xác
 định hiện diện, tự động điều khiển, cảnh báo), `src/SmartHomeAI.Hub` (Hub), `src/SmartHomeAI.Dashboard` (giao
-diện), `firmware/esp32` (chương trình cho ESP32), `sim` (chương trình mô phỏng), `tests` (kiểm thử).
+diện), `firmware/esp32` (chương trình cho ESP32-S3), `sim` (chương trình mô phỏng), `tests` (kiểm thử).
 
-## 3.2. Xây dựng chương trình cho ESP32
+## 3.2. Xây dựng chương trình cho ESP32-S3
 
-Chương trình cho ESP32 được viết bằng ngôn ngữ C++ trên PlatformIO. Lưu đồ thuật toán như sau:
+Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên PlatformIO. Lưu đồ thuật toán như sau:
 
-![Hình 3.1. Lưu đồ thuật toán firmware ESP32](hinh/hinh-luu-do-esp32.png)
+![Hình 3.1. Lưu đồ thuật toán firmware ESP32-S3](hinh/hinh-luu-do-esp32.png)
 
-**Hình 3.1. Lưu đồ thuật toán firmware ESP32**
+**Hình 3.1. Lưu đồ thuật toán firmware ESP32-S3**
 
-**Hình này cho biết gì?** Chương trình nạp trong ESP32 làm gì từ lúc cấp điện, và vòng lặp chính của nó chạy ra sao.
+**Hình này cho biết gì?** Chương trình nạp trong ESP32-S3 làm gì từ lúc cấp điện, và vòng lặp chính của nó chạy ra sao.
 
 **Đọc hình thế nào?**
 
@@ -1409,7 +1418,7 @@ Chương trình cho ESP32 được viết bằng ngôn ngữ C++ trên PlatformI
 **Vì sao làm như vậy?**
 
 - Bước đo ga nằm trước bước kiểm tra MQTT, nên vẫn chạy khi mất mạng. Báo động rò ga không được phụ thuộc vào Hub.
-- Vòng lặp không dùng lệnh chờ (delay) dài mà so thời gian của từng việc. Nhờ vậy trong lúc chờ đến chu kỳ đo, ESP32
+- Vòng lặp không dùng lệnh chờ (delay) dài mà so thời gian của từng việc. Nhờ vậy trong lúc chờ đến chu kỳ đo, ESP32-S3
   vẫn phản hồi ngay lệnh từ Hub.
 - Còi do Hub bật sẽ tự tắt khi mất kết nối, vì lúc đó không còn ai gửi được lệnh tắt. Còi do rò ga thì vẫn kêu.
 - Đặt chân rơ-le và còi về mức tắt ngay khi khởi động để lúc cấp điện rơ-le và còi không bị kích nhầm.
@@ -1428,18 +1437,18 @@ Chương trình cho ESP32 được viết bằng ngôn ngữ C++ trên PlatformI
 
 Chi tiết từng bước:
 
-- ESP32 khởi tạo các chân GPIO (đặt mức tắt cho 4 chân rơ-le trước khi chuyển sang chế độ xuất), đường I2C, kết
+- ESP32-S3 khởi tạo các chân GPIO (đặt mức tắt cho 4 chân rơ-le trước khi chuyển sang chế độ xuất), đường I2C, kết
   nối Wi-Fi và lấy thời gian từ máy chủ NTP.
-- Trong vòng lặp chính, ESP32 kiểm tra kết nối MQTT. Nếu chưa kết nối thì tắt còi (trừ khi đang có rò ga) và thử kết nối lại sau mỗi
+- Trong vòng lặp chính, ESP32-S3 kiểm tra kết nối MQTT. Nếu chưa kết nối thì tắt còi (trừ khi đang có rò ga) và thử kết nối lại sau mỗi
   5 giây.
 - Khi đã kết nối, nếu nhận được lệnh điều khiển còi hoặc lệnh rơ-le từ Hub thì bật hoặc tắt theo lệnh. Mỗi
-  khi rơ-le đổi trạng thái và mỗi khi nối lại MQTT, ESP32 báo trạng thái các kênh lên `home/device/{id}/state`.
-- ESP32 đọc trạng thái chân GPIO27. Nếu trạng thái thay đổi và giữ ổn định trong 50 ms thì gửi tin trạng thái
+  khi rơ-le đổi trạng thái và mỗi khi nối lại MQTT, ESP32-S3 báo trạng thái các kênh lên `home/device/{id}/state`.
+- ESP32-S3 đọc trạng thái chân GPIO6. Nếu trạng thái thay đổi và giữ ổn định trong 50 ms thì gửi tin trạng thái
   cửa.
-- Sau mỗi 10 giây, ESP32 đọc cảm biến SHT30 và BH1750 rồi gửi tin môi trường. Nếu một trong hai cảm biến không
+- Sau mỗi 10 giây, ESP32-S3 đọc cảm biến SHT30 và BH1750 rồi gửi tin môi trường. Nếu một trong hai cảm biến không
   phản hồi thì không gửi tin.
-- Sau 60 giây đầu (thời gian sấy nóng MQ-2), cứ 2 giây ESP32 đọc MQ-2 trên GPIO34 và gửi tin khí ga. Khi giá trị
-  đọc được lớn hơn hoặc bằng ngưỡng, ESP32 tự bật còi và quạt hút (kênh rơ-le 1) ngay mà không chờ Hub; mức ngưỡng
+- Sau 60 giây đầu (thời gian sấy nóng MQ-2), cứ 2 giây ESP32-S3 đọc MQ-2 trên GPIO4 và gửi tin khí ga. Khi giá trị
+  đọc được lớn hơn hoặc bằng ngưỡng, ESP32-S3 tự bật còi và quạt hút (kênh rơ-le 1) ngay mà không chờ Hub; mức ngưỡng
   nhận từ Hub qua `home/sensor/config` (mặc định 1800). Cảnh báo chỉ hết khi giá trị xuống dưới 80% ngưỡng. Việc đo
   khí ga vẫn chạy khi mất mạng.
 
@@ -1448,7 +1457,7 @@ nếu sai thì bỏ qua lần đo đó. Còi do lệnh của Hub được tắt 
 cố thì không có lệnh tắt; còi do rò ga thì vẫn kêu cho đến khi hết ga.
 
 Phần chương trình đo môi trường và cửa đã biên dịch thành công. Do hạn chế về thời gian nên chương trình chưa được nạp và chạy thử trên
-mạch thật; phần đọc MQ-2 và điều khiển rơ-le 4 kênh mới bổ sung cũng chưa được thử trên mạch. Trong các lần thử nghiệm, dữ liệu cảm biến được lấy từ chương trình mô phỏng ESP32.
+mạch thật; phần đọc MQ-2 và điều khiển rơ-le 4 kênh mới bổ sung cũng chưa được thử trên mạch. Trong các lần thử nghiệm, dữ liệu cảm biến được lấy từ chương trình mô phỏng ESP32-S3.
 
 ## 3.3. Xây dựng khối AI
 
@@ -1567,7 +1576,7 @@ Sau khi máy tính khởi động lại, các container tự chạy lại, khố
 
 | STT | Khó khăn | Cách giải quyết |
 |---|---|---|
-| 1 | Chưa có phần cứng khi bắt đầu viết phần mềm | Viết chương trình mô phỏng ESP32, ổ cắm, camera gửi đúng loại tin như thật |
+| 1 | Chưa có phần cứng khi bắt đầu viết phần mềm | Viết chương trình mô phỏng ESP32-S3, ổ cắm, camera gửi đúng loại tin như thật |
 | 2 | Mật khẩu camera có ký tự `@` làm sai địa chỉ RTSP | Mã hóa thành `%40` |
 | 3 | Người có thể bị mô hình bỏ sót khi độ tin cậy thấp | Hạ ngưỡng từ 0,45 xuống 0,3 và đổi sang mô hình lớn hơn (mục 4.4) |
 | 4 | Camera gắn trần làm lẫn ngồi với nằm | Dạy tư thế theo mẫu (mục 3.3.3); về sau luật điều khiển không dùng tư thế nữa nên không còn phụ thuộc vào độ chính xác này |
@@ -1577,16 +1586,16 @@ Sau khi máy tính khởi động lại, các container tự chạy lại, khố
 | 8 | Vẽ vùng lệch làm quạt, đèn phản ứng sai chỗ | Cho vẽ lại vùng trực tiếp trên ảnh camera |
 | 9 | Ổ cắm cập nhật firmware từ chối đăng nhập dù đúng mật khẩu | Bật Third-Party Compatibility trong ứng dụng Tapo; phân loại mã lỗi để báo đúng nguyên nhân |
 | 10 | Mỗi lần chỉnh ngưỡng, thời gian phải sửa mã hoặc tệp cấu hình | Đưa các thông số lên trang cài đặt, áp dụng ngay và lưu lại |
-| 11 | Chỉnh chu kỳ gửi, hiệu chỉnh cảm biến phải nạp lại firmware | Hub gửi cấu hình xuống ESP32 qua MQTT (tin giữ lại) |
-| 12 | Chân AO của MQ-2 cấp 5 V ra tới 5 V, vượt mức chịu của GPIO ESP32 | Cấp nguồn 3,3 V cho MQ-2 để AO không vượt 3,3 V, dùng GPIO34 thuộc ADC1 |
+| 11 | Chỉnh chu kỳ gửi, hiệu chỉnh cảm biến phải nạp lại firmware | Hub gửi cấu hình xuống ESP32-S3 qua MQTT (tin giữ lại) |
+| 12 | Chân AO của MQ-2 cấp 5 V ra tới 5 V, vượt mức chịu của GPIO ESP32-S3 | Cấp nguồn 3,3 V cho MQ-2 để AO không vượt 3,3 V, dùng GPIO4 thuộc ADC1 |
 | 13 | MQ-2 mới cấp nguồn đọc cao giả | Bỏ qua 60 giây đầu để sợi đốt nóng lên |
-| 14 | Rò ga mà mất Wi-Fi hoặc Hub thì không có cảnh báo | ESP32 tự bật còi và quạt hút khi vượt ngưỡng; Hub dùng trễ 80% ngưỡng để không bật tắt liên tục |
+| 14 | Rò ga mà mất Wi-Fi hoặc Hub thì không có cảnh báo | ESP32-S3 tự bật còi và quạt hút khi vượt ngưỡng; Hub dùng trễ 80% ngưỡng để không bật tắt liên tục |
 | 15 | Luật bật quạt theo tư thế nằm và nhiệt độ phụ thuộc vào việc nhận tư thế chính xác | Đổi sang luật theo vị trí, không xét tư thế và nhiệt độ (ngồi ở ghế đủ lâu thì bật, rời ghế thì tắt) |
 
 ## 3.9. Kết luận chương 3
 
 Chương 3 đã trình bày quá trình xây dựng các khối của hệ thống. Khối AI, Hub, giao diện và phần điều khiển ổ
-cắm đã hoạt động được với camera và ổ cắm thật. Chương trình cho ESP32 (đo môi trường, cửa, khí ga, điều khiển còi
+cắm đã hoạt động được với camera và ổ cắm thật. Chương trình cho ESP32-S3 (đo môi trường, cửa, khí ga, điều khiển còi
 và rơ-le 4 kênh) đã viết xong nhưng chưa chạy trên mạch thật.
 
 ---
@@ -1753,7 +1762,7 @@ quyết định bật tắt thiết bị. Đồ án vì vậy chỉ dùng vị t
   (khung xương mặc định tắt). Có thể đổi địa chỉ IP, tài khoản camera và đổi mô hình trên trang cài đặt.
 - Ổ cắm Tapo P100: đăng nhập và bật tắt được từ giao diện. Khi bấm nút trực tiếp trên ổ cắm, Hub nhận biết được
   đây là thao tác bằng tay và ghi vào nhật ký.
-- ESP32 (kể cả cảm biến MQ-2 và mô-đun rơ-le 4 kênh): chưa chạy với mạch thật; phần xử lý rò ga phía Hub mới được kiểm tra bằng kiểm thử phần mềm.
+- ESP32-S3 (kể cả cảm biến MQ-2 và mô-đun rơ-le 4 kênh): chưa chạy với mạch thật; phần xử lý rò ga phía Hub mới được kiểm tra bằng kiểm thử phần mềm.
 - Hệ thống chạy bằng Docker trên một máy tính. Sau khi khởi động lại, khối AI tự chạy lại.
 
 ## 4.7. Đánh giá hệ thống
@@ -1763,7 +1772,7 @@ quyết định bật tắt thiết bị. Đồ án vì vậy chỉ dùng vị t
 | Mục tiêu | Kết quả | Mức độ |
 |---|---|---|
 | Phát hiện người, xác định khu vực (tư thế được tính nhưng không dùng điều khiển) | Chạy được trên camera thật; với camera gắn trần tư thế cần dạy mẫu; chưa đo độ chính xác | Đạt một phần |
-| Thu thập môi trường, khí ga và điều khiển rơ-le bằng ESP32 | Firmware đã viết, chưa chạy trên mạch | Đạt một phần |
+| Thu thập môi trường, khí ga và điều khiển rơ-le bằng ESP32-S3 | Firmware đã viết, chưa chạy trên mạch | Đạt một phần |
 | Bộ xử lý trung tâm suy luận hiện diện và ra quyết định | Đã xây dựng; các bộ Core, Hub và AI có 170 ca kiểm thử đạt | Đạt |
 | Điều khiển ổ cắm thương mại qua mạng nội bộ | Chạy thật với Tapo P100 | Đạt |
 | Giao diện theo dõi, điều khiển, cài đặt | Hoàn thành | Đạt |
@@ -1780,7 +1789,7 @@ quyết định bật tắt thiết bị. Đồ án vì vậy chỉ dùng vị t
 Hạn chế:
 
 - Chưa đo được độ chính xác nhận diện trên video thật có gán nhãn.
-- Chương trình ESP32 chưa được chạy trên mạch thật.
+- Chương trình ESP32-S3 chưa được chạy trên mạch thật.
 - Với một camera, hệ thống không biết được người đang ở phòng khác.
 - Cấu hình mặc định chưa tự động tắt thiết bị theo điều kiện trong phòng; chức năng tắt sau cảnh báo được
   thiết kế nhưng mặc định không bật.
@@ -1802,9 +1811,9 @@ chủ yếu trên mô phỏng. Kết quả nhận diện người và vị trí 
 
 Sau quá trình tìm hiểu, xây dựng và thử nghiệm, đồ án đạt được các kết quả sau:
 
-- Tìm hiểu được giao thức MQTT, vi điều khiển ESP32, các cảm biến và các mô hình ước lượng tư thế người.
+- Tìm hiểu được giao thức MQTT, vi điều khiển ESP32-S3, các cảm biến và các mô hình ước lượng tư thế người.
 - Thiết kế và xây dựng được hệ thống nhà thông minh gồm khối AI, bộ xử lý trung tâm, giao diện web và chương
-  trình cho ESP32.
+  trình cho ESP32-S3.
 - Hệ thống đã chạy được với camera Tapo C222 và ổ cắm Tapo P100 trong mạng nội bộ.
 - Xây dựng và đánh giá được chức năng xác định tư thế, gồm quy tắc theo vị trí khớp và dạy tư thế theo mẫu cho
   camera gắn trần. Do độ tin cậy chưa đủ (mục 4.5), tư thế chưa được dùng trong luật điều khiển; các luật hiện
@@ -1813,7 +1822,7 @@ Sau quá trình tìm hiểu, xây dựng và thử nghiệm, đồ án đạt đ
 - Xây dựng được 170 ca kiểm thử đơn vị, 32 kịch bản kiểm thử và chương trình mô phỏng phần cứng.
 
 Bên cạnh đó, đồ án vẫn còn các hạn chế đã nêu ở mục 4.7, trong đó hạn chế lớn nhất là chưa đo được độ chính xác
-nhận diện trên dữ liệu thật và chưa chạy được mạch ESP32.
+nhận diện trên dữ liệu thật và chưa chạy được mạch ESP32-S3.
 
 ## 2. Hướng phát triển
 
@@ -1821,7 +1830,7 @@ Trong thời gian tới, đề tài có thể được phát triển theo các h
 
 - Quay video có gán nhãn để đo độ chính xác nhận diện người và tư thế.
 - Khi tư thế đạt độ tin cậy cần thiết, đưa tư thế vào luật điều khiển (ví dụ chỉnh quạt, đèn khi người nằm nghỉ).
-- Hoàn thiện mạch ESP32 (MQ-2, rơ-le 4 kênh), chạy thử trên mạch thật và hiệu chuẩn ngưỡng khí ga bằng khí ga thật.
+- Hoàn thiện mạch ESP32-S3 (MQ-2, rơ-le 4 kênh), chạy thử trên mạch thật và hiệu chuẩn ngưỡng khí ga bằng khí ga thật.
 - Thay quạt hút thường bằng quạt chống nổ hoặc dùng van cắt ga cho cảnh báo rò ga.
 - Viết lại và chạy lại các kịch bản cho luật quạt mới, thêm kịch bản rò ga và chế độ đêm.
 - Bổ sung chức năng tự động tắt thiết bị khi không còn người trong phòng.
@@ -1845,7 +1854,7 @@ Trong thời gian tới, đề tài có thể được phát triển theo các h
 
 [5] N. Dalal, B. Triggs, "Histograms of Oriented Gradients for Human Detection," trong *IEEE Conference on Computer Vision and Pattern Recognition (CVPR)*, 2005.
 
-[6] Espressif Systems, "ESP32 Series Datasheet." [Trực tuyến]. Địa chỉ: https://www.espressif.com
+[6] Espressif Systems, "ESP32-S3 Series Datasheet." [Trực tuyến]. Địa chỉ: https://www.espressif.com
 
 [7] Sensirion, "Datasheet SHT3x-DIS: Humidity and Temperature Sensor."
 
@@ -1898,7 +1907,7 @@ Sau đó mở trình duyệt tại địa chỉ `http://localhost:5037`. Hướn
 | `src/SmartHomeAI.Core/` | Thuật toán hiện diện, tự động hóa, cảnh báo, thói quen |
 | `src/SmartHomeAI.Hub/` | Hub: MQTT, API, ghi cơ sở dữ liệu, bộ nối P100 |
 | `src/SmartHomeAI.Dashboard/` | Giao diện web |
-| `firmware/esp32/` | Firmware ESP32 |
+| `firmware/esp32/` | Firmware ESP32-S3 |
 | `sim/` | Chương trình mô phỏng và kịch bản |
 | `tests/` | Kiểm thử đơn vị và kiểm thử đầu-cuối |
 | `docs/` | Tài liệu, mô tả giao thức |
@@ -1923,5 +1932,5 @@ Các tham số dưới đây (trừ hạn dữ liệu và ngưỡng độ tin c�
 | Nhắc lại cảnh báo | 5 phút | |
 | Tạm dừng tự động sau lệnh tay | 30 phút | |
 | Tự tắt khi đi vắng | Tắt (nếu bật: sau 10 phút) | Chọn đèn, quạt được phép tự tắt |
-| Chu kỳ gửi số đo của ESP32 | 10 giây | Đổi được không cần nạp lại firmware |
+| Chu kỳ gửi số đo của ESP32-S3 | 10 giây | Đổi được không cần nạp lại firmware |
 | Ngưỡng độ tin cậy phát hiện người | 0,3 | |

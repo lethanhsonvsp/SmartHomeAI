@@ -8,16 +8,17 @@
 //   home/device/{id}/state       {ts,on}                   retained, khi relay đổi và khi nối MQTT
 //   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm}  Hub gửi, retained (trang Cài đặt)
 //
-// Nối dây (ESP32 DevKit V1 30 chân):
-//   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22 (chung một bus I2C)
-//   MC-38:         một dây -> GPIO27, dây kia -> GND (dùng điện trở kéo lên bên trong)
-//   Mô-đun buzzer MH-FMD (còi thụ động, kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO25.
+// Nối dây (ESP32-S3 DevKitC-1 N16R8: flash 16 MB, PSRAM octal 8 MB). Số GPIO là số chân chip in trên bo.
+//   Không dùng: GPIO19/20 (USB), GPIO26..32 (flash), GPIO33..37 (PSRAM octal), GPIO0/3/45/46 (strapping).
+//   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO8, SCL -> GPIO9 (chung một bus I2C)
+//   MC-38:         một dây -> GPIO6, dây kia -> GND (dùng điện trở kéo lên bên trong)
+//   Mô-đun buzzer MH-FMD (còi thụ động, kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO5.
 //                  Phải cấp 3V3: cấp 5V thì mức cao 3.3V của GPIO không tắt được PNP, còi kêu mãi.
-//   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO34 (cấp 3.3V nên AO không vượt 3.3V,
-//                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO34 thuộc ADC1, dùng được khi bật WiFi (ADC2 thì không).
-//   Nguồn:         tổ ong 24V -> LM2596 #2 chỉnh 5V -> VIN, JD-VCC; LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
-//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO16, 17, 18, 19. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
-//                  IN1 quạt hút (Hub và ESP32 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
+//   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO4 (cấp 3.3V nên AO không vượt 3.3V,
+//                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO4 là ADC1_CH3, dùng được khi bật WiFi (ADC2 = GPIO11..20 thì không).
+//   Nguồn:         tổ ong 24V -> LM2596 #2 chỉnh 5V -> chân 5V của bo, JD-VCC; LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
+//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO15, 16, 17, 18. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
+//                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
 //                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 #include <Arduino.h>
 #include <PubSubClient.h>
@@ -28,8 +29,8 @@
 #include "secrets.h"
 
 #define NODE "esp1"
-const int PIN_SDA = 21, PIN_SCL = 22, PIN_DOOR = 27, PIN_BUZZER = 25, PIN_GAS = 34;
-const int PIN_RELAY[4] = {16, 17, 18, 19};
+const int PIN_SDA = 8, PIN_SCL = 9, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
+const int PIN_RELAY[4] = {15, 16, 17, 18};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
 const int RELAY_ON = LOW;
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở
@@ -49,7 +50,7 @@ const char *T_ENV = "home/sensor/" NODE "/env", *T_DOOR = "home/sensor/" NODE "/
 WiFiClient net;
 PubSubClient mqtt(net);
 
-// Còi kêu khi Hub yêu cầu hoặc khi chính ESP32 đo thấy rò ga (vẫn kêu khi mất WiFi/Hub).
+// Còi kêu khi Hub yêu cầu hoặc khi chính ESP32-S3 đo thấy rò ga (vẫn kêu khi mất WiFi/Hub).
 // Còi thụ động nên phải phát xung PWM; giữ mức thấp cố định chỉ nghe một tiếng "tách".
 void buzzer(bool on) {
   hubBuzz = on;
@@ -236,7 +237,7 @@ void setup() {
     digitalWrite(PIN_RELAY[i], !RELAY_ON);  // đặt mức tắt trước khi thành OUTPUT: không đóng relay lúc khởi động
     pinMode(PIN_RELAY[i], OUTPUT);
   }
-  analogSetPinAttenuation(PIN_GAS, ADC_11db);  // đo tới ~3.1 V
+  analogSetPinAttenuation(PIN_GAS, ADC_11db);  // đo tới ~3.1 V (ESP32-S3: 12 bit, 0..4095)
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.beginTransmission(BH1750_ADDR);
   Wire.write(0x10);  // đo liên tục, 1 lux, 120 ms/lần

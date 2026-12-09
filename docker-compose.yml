@@ -40,7 +40,7 @@ services:
       Startup__StartMosquitto: "false"
       Ai__Host: mosquitto
       Ai__Source: "${AI_SOURCE:-0}"    # rtsp://user:pass@IP:554/stream2 trong .env
-      SMARTHOME_MQTT_HOST: mosquitto   # sim (ESP32/ổ cắm giả, kịch bản)
+      SMARTHOME_MQTT_HOST: mosquitto   # sim (ESP32-S3/ổ cắm giả, kịch bản)
     ports: ["${DASHBOARD_PORT:-5037}:5037", "8090:8090"]   # giao diện + luồng camera MJPEG
     volumes: [aiconfig:/repo/ai/config]
     restart: unless-stopped

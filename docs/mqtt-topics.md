@@ -13,12 +13,12 @@ Python AI chỉ **quan sát**, gửi sự kiện qua MQTT. Hub (C#) giữ trạn
 ## Topic
 | Topic | Chiều | Tần suất | Schema |
 |---|---|---|---|
-| `home/sensor/{node}/env` | ESP32 → Hub | 10 s (theo `env_sec` của `home/sensor/config`) | `sensor-env.json` |
-| `home/sensor/{node}/gas` | ESP32 → Hub | 2 s (sau 60 s sấy nóng MQ-2) | `sensor-gas.json` |
-| `home/sensor/{node}/door` | ESP32 → Hub | khi đổi, retained | `sensor-door.json` |
-| `home/sensor/{node}/status` | ESP32 → Hub | retained + LWT | `status.json` |
-| `home/sensor/{node}/buzzer/set` | Hub → ESP32 | khi cần | `buzzer-set.json` |
-| `home/sensor/config` | Hub → mọi ESP32 | khi lưu ở trang Cài đặt và khi Hub nối MQTT, retained | `sensor-config.json` |
+| `home/sensor/{node}/env` | ESP32-S3 → Hub | 10 s (theo `env_sec` của `home/sensor/config`) | `sensor-env.json` |
+| `home/sensor/{node}/gas` | ESP32-S3 → Hub | 2 s (sau 60 s sấy nóng MQ-2) | `sensor-gas.json` |
+| `home/sensor/{node}/door` | ESP32-S3 → Hub | khi đổi, retained | `sensor-door.json` |
+| `home/sensor/{node}/status` | ESP32-S3 → Hub | retained + LWT | `status.json` |
+| `home/sensor/{node}/buzzer/set` | Hub → ESP32-S3 | khi cần | `buzzer-set.json` |
+| `home/sensor/config` | Hub → mọi ESP32-S3 | khi lưu ở trang Cài đặt và khi Hub nối MQTT, retained | `sensor-config.json` |
 | `home/device/{id}/set` | Hub → adapter P100 | khi cần | `device-set.json` |
 | `home/device/{id}/state` | adapter → Hub | khi đổi, retained | `device-state.json` |
 | `home/device/status` | adapter → Hub | retained + LWT | `status.json` |
@@ -29,7 +29,7 @@ Python AI chỉ **quan sát**, gửi sự kiện qua MQTT. Hub (C#) giữ trạn
 | `home/alert/{id}/cancel` | Hub → mọi nơi | khi hủy | chưa có schema |
 
 `{node}`: `esp1`, `esp2`. `{id}`: `light` (đèn, ổ P100), `fan`, `nightlight`, `relay1`, `relay4` (relay trên esp1, xem dưới).
-Relay 4 kênh trên esp1 dùng chung `home/device/{id}/set|state` (ESP32 nhận lệnh và báo state, không qua adapter P100): kênh 1 `relay1` quạt hút (bật tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 `fan` quạt phòng khách, kênh 3 `nightlight` đèn ngủ (hai kênh này chạy tự động như đèn, bật tay cần chế độ Manual), kênh 4 `relay4` bật tay.
+Relay 4 kênh trên esp1 dùng chung `home/device/{id}/set|state` (ESP32-S3 nhận lệnh và báo state, không qua adapter P100): kênh 1 `relay1` quạt hút (bật tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 `fan` quạt phòng khách, kênh 3 `nightlight` đèn ngủ (hai kênh này chạy tự động như đèn, bật tay cần chế độ Manual), kênh 4 `relay4` bật tay.
 
 Luật tự động (sửa ở tab Tự động hóa):
 - Đèn (`light`, P100): có người và tối thì bật; đủ sáng lâu thì tắt. Chế độ đêm (mặc định 22h–6h, giờ của máy chạy Hub): không tự bật; có người ở vùng ghế (`sofa`) thì tắt.
@@ -42,7 +42,7 @@ Luật tự động (sửa ở tab Tự động hóa):
 - `home/alert/{id}`: `{"ts","id","level":"first"|"reminder","devices_on":["light","fan"]}`. Mỗi lần phát, Hub cũng gửi `home/sensor/esp1/buzzer/set` với `on:true`.
 - `home/alert/{id}/cancel`: `{"ts","id","reason":"person_returned"|"devices_off"|"data_lost"}`. Hub gửi buzzer `on:false`.
 - Tự tắt thiết bị (mặc định tắt, bật ở tab Tự động hóa của trang Cài đặt hoặc cấu hình `Alerts`): lệnh `home/device/{id}/set` với `source:"alert"`, `on:false`.
-- Rò ga: `raw` ≥ `gas_alarm` (mặc định 1800, sửa ở tab Cảm biến) thì Hub bật còi và gửi `home/device/relay1/set` `on:true`, `source:"alert"`; hết khi `raw` < 80% ngưỡng, Hub tắt còi và relay1. ESP32 tự bật còi và relay1 khi vượt ngưỡng kể cả lúc mất Hub. Còi tắt chỉ khi không còn cả rò ga lẫn cảnh báo rời phòng.
+- Rò ga: `raw` ≥ `gas_alarm` (mặc định 1800, sửa ở tab Cảm biến) thì Hub bật còi và gửi `home/device/relay1/set` `on:true`, `source:"alert"`; hết khi `raw` < 80% ngưỡng, Hub tắt còi và relay1. ESP32-S3 tự bật còi và relay1 khi vượt ngưỡng kể cả lúc mất Hub. Còi tắt chỉ khi không còn cả rò ga lẫn cảnh báo rời phòng.
 - API: `GET /api/alerts`, `POST /api/alerts/{id}/feedback {"correct":bool}` (404 nếu id lạ).
 
 ## Giá trị cho phép

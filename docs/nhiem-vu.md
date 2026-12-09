@@ -7,14 +7,14 @@
 **Lưu ý:** nhận người ở vùng ghế và nhà vắng là hai bài khó nhất; kiểm chứng bằng dữ liệu thật trước khi đặt mục tiêu chính xác. Một camera không biết có người ở phòng ngoài vùng quan sát. Phần cứng chưa có: làm trước bằng mô phỏng (`sim/`).
 
 ## Kiến trúc
-Camera RTSP → Python AI → Hub (ASP.NET Core) ⇄ MQTT ⇄ ESP32 ×2; Hub → adapter P100 (đèn chính); Hub ⇄ MQTT ⇄ relay 4 kênh trên ESP32 (quạt phòng khách, đèn ngủ, quạt hút); Hub ⇄ PostgreSQL; Blazor Dashboard ⇄ Hub; MATLAB đọc dữ liệu xuất ra.
+Camera RTSP → Python AI → Hub (ASP.NET Core) ⇄ MQTT ⇄ ESP32-S3 ×2; Hub → adapter P100 (đèn chính); Hub ⇄ MQTT ⇄ relay 4 kênh trên ESP32-S3 (quạt phòng khách, đèn ngủ, quạt hút); Hub ⇄ PostgreSQL; Blazor Dashboard ⇄ Hub; MATLAB đọc dữ liệu xuất ra.
 
 ## 10 nhiệm vụ
 - [ ] **NV01 AI Camera và nhận diện hành động** (trọng tâm AI): đọc RTSP Tapo C222; phát hiện và theo dõi nhiều người; phân vùng phòng khách, sofa, cửa chính, lối sang khu khác; vùng đang đứng, hướng đi qua cửa, độ tin cậy, lịch sử chuyển vùng.
 - [ ] **NV02 Occupancy Engine** (trọng tâm AI): có người trong phòng khách hay không; chuyển phòng khác rời nhà; nhiều người; kết hợp camera với cảm biến cửa MC-38; trạng thái `OCCUPIED`, `OTHER_AREA`, `EXIT_PENDING`, `AWAY_CONFIRMED`, `UNKNOWN`.
 - [ ] **NV03 Habit Engine** (trọng tâm nghiên cứu): ghi thời gian, hành động, nhiệt độ, độ sáng, lần bật/tắt; phân tích thói quen đèn, quạt; đề xuất ngưỡng; học từ điều khiển thủ công; cho duyệt, sửa, tắt luật học được.
 - [ ] **NV04 Automation Engine**: có người + tối → bật đèn (ban đêm 22h–6h: không tự bật, ngồi ghế thì tắt); ngồi ghế đủ lâu → bật quạt phòng khách, ghế trống một lúc → tắt; ban đêm có người không ở ghế + tối → đèn ngủ; rò ga → còi + quạt hút; sang phòng khác → không kết luận đi vắng; nhà vắng + thiết bị bật → cảnh báo; thời gian chờ, chống bật/tắt liên tục, ưu tiên lệnh thủ công.
-- [ ] **NV05 IoT và Device Manager**: Mosquitto MQTT; nhận SHT30, BH1750, MC-38, MQ-2 từ ESP32; lệnh buzzer và relay 4 kênh; ổ Tapo P100 qua adapter LAN; theo dõi kết nối, xử lý mất kết nối.
+- [ ] **NV05 IoT và Device Manager**: Mosquitto MQTT; nhận SHT30, BH1750, MC-38, MQ-2 từ ESP32-S3; lệnh buzzer và relay 4 kênh; ổ Tapo P100 qua adapter LAN; theo dõi kết nối, xử lý mất kết nối.
 - [ ] **NV06 Alert Manager**: thiết bị còn bật khi đủ bằng chứng nhà vắng; xác minh đi vắng ~30 giây; cảnh báo đầu sau 2 phút, nhắc lại sau 5 phút; tùy chọn tự tắt sau 10 phút; hủy khi người về hoặc thiết bị tắt; lưu lịch sử đúng, sai, phản hồi.
 - [ ] **NV07 Blazor Dashboard**: camera, vùng, trạng thái người; nhiệt độ, độ ẩm, lux, cửa; điều khiển đèn, quạt, đèn ngủ, quạt hút, Auto/Manual; báo rò ga; cấu hình ngưỡng, thời gian cảnh báo, luật; lịch sử, biểu đồ, thói quen đã học.
 - [ ] **NV08 PostgreSQL và Backend API**: người dùng, thiết bị, phòng, vùng camera; dữ liệu cảm biến, hành động, hiện diện; luật, thói quen, lịch sử điều khiển; API cho Dashboard và AI; phân quyền, bảo vệ API, sao lưu.
@@ -46,7 +46,7 @@ C# / .NET 10: Hub, thiết bị, Automation, Habit. Blazor: giao diện. Python 
 ## Thứ tự làm
 Luồng lõi trước: camera → hành động → quyết định → P100 → lịch sử (dùng mô phỏng trong `sim/`). Học thói quen nâng cao sau. Phạm vi tối thiểu của đồ án: SC01–SC11 (trừ SC04 đã bỏ); SC13–SC15 là phần mở rộng; NV03 chỉ đề xuất ngưỡng.
 0. Hợp đồng dữ liệu: `docs/mqtt-topics.md`, ranh giới: Python chỉ quan sát, Hub giữ Occupancy (xong)
-1. Mô phỏng `sim/` (ESP32, P100, phát kịch bản) và Occupancy Engine trong Core, song song
+1. Mô phỏng `sim/` (ESP32-S3, P100, phát kịch bản) và Occupancy Engine trong Core, song song
 2. NV05 và NV08 mức tối thiểu (bảng cần thiết); bật ghi log cảm biến và lệnh điều khiển ngay từ đây (SC12, NV09 cần nhiều tuần dữ liệu)
 3. NV04 theo SC01–SC11 bằng test
 4. NV01 với video thật
@@ -56,5 +56,5 @@ Luồng lõi trước: camera → hành động → quyết định → P100 →
 
 Việc chạy song song, không chờ bước nào:
 - Ghi video thật (điện thoại đặt đúng góc camera dự kiến) để đánh giá nhận người ở vùng ghế.
-- Thử nhanh điều khiển P100 qua LAN khi có thiết bị (nguy cơ firmware đổi giao thức); dự phòng: relay qua ESP32 (đã có relay 4 kênh cho quạt, đèn ngủ, quạt hút).
+- Thử nhanh điều khiển P100 qua LAN khi có thiết bị (nguy cơ firmware đổi giao thức); dự phòng: relay qua ESP32-S3 (đã có relay 4 kênh cho quạt, đèn ngủ, quạt hút).
 - Đóng MQTT ẩn danh (`allow_anonymous`) và nâng gói Blazor dính cảnh báo NU1903 trước khi triển khai.

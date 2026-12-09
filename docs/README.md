@@ -5,7 +5,7 @@ Trang này dành cho người mới vào dự án, kể cả khi bạn chưa t�
 
 ## Dự án này làm gì (đọc trong 1 phút)
 
-Một phòng khách có camera gắn trần, một ổ cắm thông minh cho đèn và một mạch ESP32 đo nhiệt độ, ánh sáng,
+Một phòng khách có camera gắn trần, một ổ cắm thông minh cho đèn và một mạch ESP32-S3 đo nhiệt độ, ánh sáng,
 cửa, khí ga. Hệ thống tự làm các việc sau:
 
 1. Có người và trời tối thì bật đèn (ban đêm thì dùng đèn ngủ thay đèn chính).
@@ -20,8 +20,8 @@ Nó gồm năm phần, bạn sẽ gặp lại năm cái tên này ở mọi tài
 | **AI** | Xem hình camera, báo "có ai, ở vùng nào" | Python | `ai/` |
 | **Hub** | Bộ não: nhận tin, ra quyết định bật/tắt, lưu lịch sử | C# | `src/SmartHomeAI.Hub`, `src/SmartHomeAI.Core` |
 | **Dashboard** | Trang web để xem và điều khiển | C# (Blazor) | `src/SmartHomeAI.Dashboard` |
-| **ESP32** | Mạch đo nhiệt độ, ánh sáng, cửa, khí ga; kêu còi và đóng cắt relay | C++ | `firmware/esp32` |
-| **Mô phỏng** | Chương trình giả làm ESP32, ổ cắm, camera để thử khi chưa có phần cứng | Python | `sim/` |
+| **ESP32-S3** | Mạch đo nhiệt độ, ánh sáng, cửa, khí ga; kêu còi và đóng cắt relay | C++ | `firmware/esp32` |
+| **Mô phỏng** | Chương trình giả làm ESP32-S3, ổ cắm, camera để thử khi chưa có phần cứng | Python | `sim/` |
 
 Các phần nói chuyện với nhau bằng **MQTT** (một kiểu nhắn tin qua "bưu điện" trung gian tên Mosquitto).
 
@@ -46,11 +46,11 @@ Bạn qua bậc này khi: nhìn một dòng tin `home/sensor/esp1/env` và nói 
 
 ### Bậc 3. Ghép phần cứng thật (3 đến 5 ngày)
 
-- **Bài 6 đến Bài 8** của hướng dẫn: camera, ổ cắm P100, ESP32.
+- **Bài 6 đến Bài 8** của hướng dẫn: camera, ổ cắm P100, ESP32-S3.
 - [nhat-ky-camera-tapo.md](nhat-ky-camera-tapo.md): những lỗi đã gặp với camera thật và cách xử lý.
 - [tapo-p100.md](tapo-p100.md): chi tiết ổ cắm P100.
 
-Bạn qua bậc này khi: camera lên hình trên Dashboard, bấm nút thì ổ cắm thật đóng cắt, ESP32 gửi nhiệt độ thật (khí ga và relay nối thêm theo Bài 8).
+Bạn qua bậc này khi: camera lên hình trên Dashboard, bấm nút thì ổ cắm thật đóng cắt, ESP32-S3 gửi nhiệt độ thật (khí ga và relay nối thêm theo Bài 8).
 
 ### Bậc 4. Đọc mã, sửa luật, kiểm thử, bảo vệ (1 đến 2 tuần)
 
@@ -76,6 +76,6 @@ Bạn qua bậc này khi: camera lên hình trên Dashboard, bấm nút thì ổ
 ## Lưu ý về độ mới của tài liệu
 
 `kien-thuc-nen-tang.md` và `on-tap-bao-ve.md` viết ở giai đoạn toàn bộ còn chạy bằng mô phỏng. Từ ngày
-21/11/2026 camera Tapo C222 và ổ cắm Tapo P100 đã chạy thật, firmware ESP32 đã viết (chưa nạp thử trên mạch).
+21/11/2026 camera Tapo C222 và ổ cắm Tapo P100 đã chạy thật, firmware ESP32-S3 đã viết (chưa nạp thử trên mạch).
 Chỗ nào hai tài liệu đó ghi "chưa chạy thật" cho camera và P100 thì hiểu theo mục "Tình trạng hiện tại" của
 hướng dẫn, đó là nơi cập nhật mới nhất.

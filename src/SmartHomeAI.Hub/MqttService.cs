@@ -34,7 +34,7 @@ public class MqttService(MessageRouter router, MqttBus bus, IConfiguration cfg, 
                 {
                     await client.ConnectAsync(opts, ct);
                     await client.SubscribeAsync(sub, ct);
-                    settings.PublishSensor(); // broker mới (mất dữ liệu) vẫn có cấu hình cho ESP32
+                    settings.PublishSensor(); // broker mới (mất dữ liệu) vẫn có cấu hình cho ESP32-S3
                     logger.LogInformation("MQTT connected to {Host}:{Port}", host, port);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

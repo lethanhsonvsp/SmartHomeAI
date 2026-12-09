@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 
 namespace SmartHomeAI.Dashboard.Services;
 
-/// <summary>Một tiến trình mô phỏng (ESP32 hoặc ổ cắm); lệnh lấy từ cấu hình Sim:*, không nhận từ trình duyệt.</summary>
+/// <summary>Một tiến trình mô phỏng (ESP32-S3 hoặc ổ cắm); lệnh lấy từ cấu hình Sim:*, không nhận từ trình duyệt.</summary>
 public class SimProc(string args, string root, string python, bool disabled = false)
 {
     Process? _p;

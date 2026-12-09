@@ -102,9 +102,9 @@ public partial class ScenarioRunner : IHostedService
         try
         {
             // Bật mô phỏng mà kịch bản cần (và chờ chúng nối broker) trước khi phát.
-            // Kịch bản tự phát cảm biến; ESP32 giả sẽ đè lux/nhiệt độ mặc định nên tắt và không bật lại ("esp" trong requires bị bỏ qua).
+            // Kịch bản tự phát cảm biến; ESP32-S3 giả sẽ đè lux/nhiệt độ mặc định nên tắt và không bật lại ("esp" trong requires bị bỏ qua).
             Note = null;
-            if (_sim.Esp.On) { _sim.Esp.Set(false); Note = "Đã tắt ESP32 giả trong lúc chạy kịch bản vì kịch bản tự phát dữ liệu cảm biến"; Add(Note); }
+            if (_sim.Esp.On) { _sim.Esp.Set(false); Note = "Đã tắt ESP32-S3 giả trong lúc chạy kịch bản vì kịch bản tự phát dữ liệu cảm biến"; Add(Note); }
             if (sc.Requires.Contains("p100") && !_sim.Plug.On) { _sim.Plug.Set(true); await Task.Delay(2000); }
             if (_stopped) return null;
             var root = Repo.Root(_cfg);

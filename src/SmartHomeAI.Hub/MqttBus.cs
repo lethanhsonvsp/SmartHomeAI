@@ -5,7 +5,7 @@ namespace SmartHomeAI.Hub;
 public interface IMqttPublisher
 {
     void Publish(string topic, string payload);
-    /// <summary>retain: broker giữ tin cuối cho client nối sau (cấu hình xuống ESP32).</summary>
+    /// <summary>retain: broker giữ tin cuối cho client nối sau (cấu hình xuống ESP32-S3).</summary>
     void Publish(string topic, string payload, bool retain) => Publish(topic, payload);
 }
 

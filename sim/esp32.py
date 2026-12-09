@@ -1,4 +1,4 @@
-"""ESP32 giả: env mỗi interval giây, door khi đổi (gõ o/c + Enter), nhận buzzer/set, relay 4 kênh trả state."""
+"""ESP32-S3 giả: env mỗi interval giây, door khi đổi (gõ o/c + Enter), nhận buzzer/set, relay 4 kênh trả state."""
 import json, random, signal, sys, threading, time
 
 from .esp_control import State, serve
@@ -20,7 +20,7 @@ def run(node="esp1", host="localhost", port=1883, interval=10.0, temp=None, lux=
             validate(m.topic, cmd)
         except ValueError as e:
             return print(f"bỏ qua lệnh sai {m.topic}: {e}", flush=True)
-        if m.topic.startswith("home/device/"):  # relay: báo lại trạng thái như ESP32 thật
+        if m.topic.startswith("home/device/"):  # relay: báo lại trạng thái như ESP32-S3 thật
             return publish(c, m.topic[:-3] + "state", {"ts": now_iso(), "on": cmd["on"]}, retain=True, wait=False)
         st.v["buzzer"] = cmd["on"]
         print("buzzer/set", cmd, flush=True)

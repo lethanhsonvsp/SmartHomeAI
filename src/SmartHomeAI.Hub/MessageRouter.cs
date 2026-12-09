@@ -160,7 +160,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     void Buzzer() => bus.Publish("home/sensor/esp1/buzzer/set", $"{{\"ts\":\"{time.GetUtcNow():yyyy-MM-ddTHH:mm:ssZ}\",\"on\":{(_alertBuzz || state.GasAlarm ? "true" : "false")}}}");
 
     // Rò ga: bật còi và quạt hút khi vượt ngưỡng; hết khi xuống dưới 80% ngưỡng (trễ để không bật tắt liên tục quanh ngưỡng).
-    // Mất số đo giữa chừng thì giữ nguyên báo động: ESP32 cũng tự bật còi khi mất Hub.
+    // Mất số đo giữa chừng thì giữ nguyên báo động: ESP32-S3 cũng tự bật còi khi mất Hub.
     void RunGas()
     {
         if (state.GasRaw() is not { } raw) return;
