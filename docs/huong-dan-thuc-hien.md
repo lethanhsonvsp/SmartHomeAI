@@ -191,7 +191,7 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | MC-38 (cửa) | một dây → GPIO6, dây kia → GND |
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
-| Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO15, 16, 17, 18 |
+| Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO18, 17, 16, 15 |
 | Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của cả hai LM2596 |
 | LM2596 #2 (chỉnh 5V) | OUT+ → chân 5V của ESP32-S3 và JD-VCC; OUT− → GND |
 | LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3; OUT− → cực − của quạt, đèn |

@@ -17,7 +17,7 @@
 //   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO4 (cấp 3.3V nên AO không vượt 3.3V,
 //                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO4 là ADC1_CH3, dùng được khi bật WiFi (ADC2 = GPIO11..20 thì không).
 //   Nguồn:         tổ ong 24V -> LM2596 #2 chỉnh 5V -> chân 5V của bo, JD-VCC; LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
-//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO15, 16, 17, 18. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
+//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Mô-đun phổ biến kích mức thấp (RELAY_ON = LOW).
 //                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
 //                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 #include <Arduino.h>
@@ -30,7 +30,7 @@
 
 #define NODE "esp1"
 const int PIN_SDA = 8, PIN_SCL = 9, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
-const int PIN_RELAY[4] = {15, 16, 17, 18};
+const int PIN_RELAY[4] = {18, 17, 16, 15};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
 const int RELAY_ON = LOW;
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở

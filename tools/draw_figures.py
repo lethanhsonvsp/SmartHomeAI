@@ -68,7 +68,7 @@ def fig_wiring():
     esp = {}
     for name, y in [("GPIO4", 4.6), ("GPIO5", 1.2), ("GPIO6", -3.2)]:
         pin(ax, -2, y, name, "L"); esp[name] = (-2, y)
-    for name, y in [("GPIO8 (SDA)", 5.8), ("GPIO9 (SCL)", 5.2), ("GPIO15", -3.0), ("GPIO16", -3.6), ("GPIO17", -4.2), ("GPIO18", -4.8)]:
+    for name, y in [("GPIO8 (SDA)", 5.8), ("GPIO9 (SCL)", 5.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]:
         pin(ax, 2, y, name, "R"); esp[name] = (2, y)
     for name, x in [("3V3", -1), ("5V", 1)]:
         ax.text(x, 7.85, name, ha="center", va="top", fontsize=7.5); dot(ax, x, 8, "#555")
@@ -140,7 +140,7 @@ def fig_wiring():
     tap(-1.6, 7, R5, C5V)
     line(ax, [(RG, -2.2), (RG, YG)], CGND, 2)
     tap(-2.2, 7, RG, CGND)
-    for k, (g, y) in enumerate([("GPIO15", -3.0), ("GPIO16", -3.6), ("GPIO17", -4.2), ("GPIO18", -4.8)]):
+    for k, (g, y) in enumerate([("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]):
         line(ax, [esp[g], (7, y)], ["#e377c2", "#bcbd22", "#7f7f7f", "#ff9896"][k], 1.6)
     # tiếp điểm và tải DC 12 V của mô hình nhà
     loads = ["Quạt hút 12 V", "Quạt phòng khách 12 V", "Đèn ngủ LED 12 V", "Dự phòng"]

@@ -824,7 +824,7 @@ hình dùng khi lắp mạch thật.
 | 12 V | Nuôi quạt và đèn qua tiếp điểm rơ-le | Điện áp phổ biến của quạt và đèn LED DC |
 | 3,3 V | Điện áp làm việc của ESP32-S3, do bo ESP32-S3 tự tạo từ 5 V | Chân ESP32-S3 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
-| GPIO15, 16, 17, 18... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
+| GPIO18, 17, 16, 15... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
 | 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Hai cảm biến dùng chung dây nên cần địa chỉ khác nhau để ESP32-S3 gọi đúng |
 
 **Hai chi tiết dễ nhầm khi lắp rơ-le**
@@ -853,7 +853,7 @@ hình dùng khi lắp mạch thật.
 | MQ-2 | AO | GPIO4 (chân DO để trống) |
 | Mô-đun rơ-le 4 kênh | VCC, GND | 3V3, GND |
 | Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 (chung đường với chân 5V của ESP32-S3) |
-| Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO15, GPIO16, GPIO17, GPIO18 |
+| Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO18, GPIO17, GPIO16, GPIO15 |
 | Tiếp điểm rơ-le kênh 1, 2, 3 | COM | OUT+ của LM2596 #1 (12 V) |
 | Tiếp điểm rơ-le kênh 1, 2, 3 | NO | Cực + của quạt hút, quạt phòng khách, đèn ngủ (cực − của tải về OUT− của LM2596 #1) |
 | LM2596 #2 (5 V) | OUT+, OUT− | Chân 5V của ESP32-S3 và JD-VCC của rơ-le; GND |

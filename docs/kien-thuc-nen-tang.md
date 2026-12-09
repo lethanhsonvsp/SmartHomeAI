@@ -188,7 +188,7 @@ Giải nghĩa: `ts` là thời điểm (ISO 8601, múi giờ UTC); `seq` là s�
 
 **Rơ-le** là công tắc **cơ khí** điều khiển bằng điện: cuộn dây hút một tiếp điểm để đóng hoặc ngắt mạch. Đóng ngắt tạo tia lửa nhỏ và mài mòn tiếp điểm, nên **bật tắt dồn dập làm hỏng rơ-le nhanh** và có thể nguy hiểm với tải như quạt. Đó là lý do Mục 9 có nhiều lớp bảo vệ.
 
-**Mô-đun relay 4 kênh (trên `esp1`).** Là một bảng mạch gồm bốn rơ-le, mỗi rơ-le có một chân điều khiển `IN1`..`IN4` nối vào GPIO15, 16, 17, 18 của ESP32-S3. Tải (quạt và đèn DC 12 V của mô hình nhà) đi qua tiếp điểm của rơ-le (chân `COM` và `NO`), **không đi qua mạch điều khiển**. Ba điểm cần hiểu:
+**Mô-đun relay 4 kênh (trên `esp1`).** Là một bảng mạch gồm bốn rơ-le, mỗi rơ-le có một chân điều khiển `IN1`..`IN4` nối vào GPIO18, 17, 16, 15 của ESP32-S3. Tải (quạt và đèn DC 12 V của mô hình nhà) đi qua tiếp điểm của rơ-le (chân `COM` và `NO`), **không đi qua mạch điều khiển**. Ba điểm cần hiểu:
 - **Kích mức thấp (active LOW).** Mô-đun phổ biến đóng rơ-le khi chân IN bị kéo xuống **LOW** (mức 0), mở khi HIGH. Vì vậy trong firmware "bật" là ghi LOW (`RELAY_ON = LOW`).
 - **Đặt mức tắt trước khi chuyển chân sang OUTPUT.** Lúc mới cấp điện, chân của chip chưa có mức xác định; nếu cho thành ngõ ra trước rồi mới ghi giá trị thì có thể có một nhịp LOW ngắn làm rơ-le "tách" một tiếng, bật nhầm thiết bị. Firmware ghi mức tắt rồi mới `pinMode(OUTPUT)` để khởi động êm.
 - **Cách ly và nguồn.** Cuộn rơ-le cần dòng khá lớn so với chân ESP32-S3, nên mô-đun thường có transistor và **optocoupler** (linh kiện ghép quang: tín hiệu đi qua ánh sáng nên mạch điều khiển và mạch cuộn rơ-le cách ly điện với nhau). Nên cấp nguồn 5 V riêng cho cuộn (chân `JD-VCC`, bỏ jumper nối với `VCC`) để cuộn không làm sụt áp ESP32-S3. Dự án bỏ jumper, nối `VCC` vào 3V3 (để mức cao 3,3 V của GPIO tắt hẳn optocoupler) và `JD-VCC` vào 5 V.
@@ -575,7 +575,7 @@ Tình huống: 12:00:00, bạn ngồi trên sofa đã được 30 giây, quạt 
 6. **Automation.** Điều kiện quạt: `Occupied`, có người ở vùng sofa liên tục đủ 30 giây (`SofaFor`). Không bị chặn bởi lệnh tay (30 phút), cooldown, giới hạn giờ hay `StartupGrace` nên chẩn đoán là `WillTurnOn`.
 7. **CommandGate.** Khoảng cách từ lệnh trước tới thiết bị này đủ 3 giây nên cho gửi (nếu chưa đủ, lệnh bị giữ và gộp).
 8. **Hub → broker.** Hub gửi `home/device/fan/set` với `{"on":true,"source":"auto"}` và ghi lệnh vào hàng đợi log SQLite.
-9. **Broker → ESP32-S3.** Firmware nhận trên topic `home/device/fan/set`, ghi mức LOW ra chân GPIO16 (kênh 2, kích mức thấp) để đóng rơ-le, rồi gửi `home/device/fan/state` với `{"on":true}` (retained).
+9. **Broker → ESP32-S3.** Firmware nhận trên topic `home/device/fan/set`, ghi mức LOW ra chân GPIO17 (kênh 2, kích mức thấp) để đóng rơ-le, rồi gửi `home/device/fan/state` với `{"on":true}` (retained).
 10. **Hub xác nhận.** Hub nhận `state=on`, thôi chờ gửi lại, ghi vào nhật ký quyết định (một dòng giải thích vì sao quạt bật, chẳng hạn do có người ngồi sofa). Dashboard hiện quạt đang bật.
 11. **Sau đó.** Nếu bạn tắt quạt bằng tay, thiết bị báo `state=off` mà Hub không vừa gửi lệnh nào, nên Hub coi đó là lệnh tay và 30 phút sau đó không tự bật lại quạt. Nếu bạn rời sofa và sofa trống 2 phút, Hub tự gửi lệnh tắt quạt theo cùng đường đi này.
 
