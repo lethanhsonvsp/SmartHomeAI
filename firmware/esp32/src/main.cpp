@@ -15,7 +15,8 @@
 //   BH1750:        VCC -> 3V3, GND -> GND, SDA -> GPIO11, SCL -> GPIO12 (bus I2C 1, Wire1), ADDR bỏ trống.
 //                  Hai bus riêng: một cảm biến hỏng kéo SDA xuống không làm mất cảm biến kia.
 //   MC-38:         một dây -> GPIO6, dây kia -> GND (dùng điện trở kéo lên bên trong)
-//   Mô-đun buzzer MH-FMD (còi thụ động, kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO5.
+//   Mô-đun buzzer MH-FMD (kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO5.
+//                  Mạch thật là còi chủ động (giữ mức thấp là kêu liên tục): BUZZER_ACTIVE = true.
 //                  Phải cấp 3V3: cấp 5V thì mức cao 3.3V của GPIO không tắt được PNP, còi kêu mãi.
 //   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO4 (cấp 3.3V nên AO không vượt 3.3V,
 //                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO4 là ADC1_CH3, dùng được khi bật WiFi (ADC2 = GPIO11..20 thì không).
@@ -41,6 +42,9 @@ const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thi�
 const int RELAY_ON = HIGH;  // jumper kích mức trên mô-đun đặt ở H: 3.3V là bật, 0V là tắt
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở
 const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700, BUZZER_CH = 0;  // BUZZER_HZ: mặc định, sửa được trên trang Cài đặt; BUZZER_CH: kênh LEDC  // MH-FMD kích mức thấp: mức cao là tắt
+// true: còi chủ động, bật = giữ mức thấp (tần số, âm lượng trên trang Cài đặt không có tác dụng); false: còi thụ động, phát PWM.
+// Còi chủ động mà phát PWM thì mạch dao động bên trong không chạy được, chỉ nghe "tách".
+const bool BUZZER_ACTIVE = true;
 const uint8_t SHT30_ADDR = 0x44, BH1750_ADDR = 0x23;  // SHT30 0x45 hoặc BH1750 0x5C nếu chân ADDR nối VCC
 const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000, GAS_MS = 2000, GAS_WARMUP_MS = 60000;
 // Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
@@ -84,12 +88,16 @@ void buzzer(bool on) {
   if (want == buzzing) return;  // gọi mỗi 2 giây khi đọc ga: không khởi động lại PWM
   buzzing = want;
   // LEDC trực tiếp thay cho tone(): tone() của core 2.x chạy qua task riêng, trên S3 chỉ kêu một tiếng rồi tắt.
-  if (want) {
+  if (want && BUZZER_ACTIVE) {
+    digitalWrite(PIN_BUZZER, !BUZZER_OFF);
+  } else if (want) {
     ledcAttachPin(PIN_BUZZER, BUZZER_CH);
     ledcWrite(BUZZER_CH, buzzerDuty());
   } else {
-    ledcWrite(BUZZER_CH, 0);
-    ledcDetachPin(PIN_BUZZER);
+    if (!BUZZER_ACTIVE) {
+      ledcWrite(BUZZER_CH, 0);
+      ledcDetachPin(PIN_BUZZER);
+    }
     pinMode(PIN_BUZZER, OUTPUT);  // tách chân khỏi PWM rồi giữ mức tắt
     digitalWrite(PIN_BUZZER, BUZZER_OFF);
   }
@@ -241,11 +249,11 @@ void applyConfig(const char *buf) {
   if (jsonNum(buf, "buzzer_hz", v) && v >= 500 && v <= 5000 && (int)v != buzzerHz) {
     buzzerHz = (int)v;
     ledcSetup(BUZZER_CH, buzzerHz, 10);  // đổi tần số; đang kêu thì ghi lại độ rộng xung
-    if (buzzing) ledcWrite(BUZZER_CH, buzzerDuty());
+    if (buzzing && !BUZZER_ACTIVE) ledcWrite(BUZZER_CH, buzzerDuty());
   }
   if (jsonNum(buf, "buzzer_vol", v) && v >= 1 && v <= 100) {
     buzzerVol = (int)v;
-    if (buzzing) ledcWrite(BUZZER_CH, buzzerDuty());
+    if (buzzing && !BUZZER_ACTIVE) ledcWrite(BUZZER_CH, buzzerDuty());
   }
   Serial.printf("config: chu kỳ %u ms, nhiệt %+.1f, ẩm %+.1f, lux x%.2f, ngưỡng ga %d, còi %d Hz %d%%\n", envMs, tempOffset, humOffset, luxScale, gasAlarm, buzzerHz, buzzerVol);
 }
@@ -347,7 +355,8 @@ void loop() {
     checkGas();
   }
 
-  // Lệnh từ cầu USB: "@ping" giữ đường sống; "@topic json" chỉ dùng khi mất MQTT (đang có MQTT thì lệnh đã tới qua Wi-Fi).
+  // Lệnh từ cầu USB: "@ping" giữ đường sống; "@topic json" luôn dùng, kể cả khi MQTT trông còn nối: kết nối treo nửa vời
+  // (Wi-Fi rớt mà bo chưa biết) thì lệnh chỉ tới được qua USB. Lệnh trùng hai đường vô hại (bật hai lần vẫn là bật).
   static char line[256];
   static size_t len = 0;
   while (Serial.available()) {
@@ -358,7 +367,7 @@ void loop() {
     if (line[0] != '@') continue;
     lastUsbRx = now; usbSeen = true;
     char *sp = strchr(line, ' ');
-    if (!sp || mqtt.connected()) continue;
+    if (!sp) continue;
     *sp = 0;
     onMessage(line + 1, (byte *)(sp + 1), strlen(sp + 1));
   }
