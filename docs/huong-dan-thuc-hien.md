@@ -186,7 +186,7 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 
 | Linh kiện | Nối |
 |---|---|
-| SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO8, SCL → GPIO9 |
+| SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO9, SCL → GPIO10 |
 | BH1750 GY-302 (ánh sáng) | chung bốn chân trên với SHT30 |
 | MC-38 (cửa) | một dây → GPIO6, dây kia → GND |
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |

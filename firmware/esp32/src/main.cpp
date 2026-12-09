@@ -9,8 +9,9 @@
 //   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm}  Hub gửi, retained (trang Cài đặt)
 //
 // Nối dây (ESP32-S3 DevKitC-1 N16R8: flash 16 MB, PSRAM octal 8 MB). Số GPIO là số chân chip in trên bo.
+//   SDA, SCL chọn GPIO9, GPIO10 vì nằm liền nhau trên header trái.
 //   Không dùng: GPIO19/20 (USB), GPIO26..32 (flash), GPIO33..37 (PSRAM octal), GPIO0/3/45/46 (strapping).
-//   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO8, SCL -> GPIO9 (chung một bus I2C)
+//   SHT30, BH1750: VCC -> 3V3, GND -> GND, SDA -> GPIO9, SCL -> GPIO10 (chung một bus I2C)
 //   MC-38:         một dây -> GPIO6, dây kia -> GND (dùng điện trở kéo lên bên trong)
 //   Mô-đun buzzer MH-FMD (còi thụ động, kích mức thấp, transistor PNP có sẵn): VCC -> 3V3, GND -> GND, I/O -> GPIO5.
 //                  Phải cấp 3V3: cấp 5V thì mức cao 3.3V của GPIO không tắt được PNP, còi kêu mãi.
@@ -29,7 +30,7 @@
 #include "secrets.h"
 
 #define NODE "esp1"
-const int PIN_SDA = 8, PIN_SCL = 9, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
+const int PIN_SDA = 9, PIN_SCL = 10, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
 const int PIN_RELAY[4] = {18, 17, 16, 15};
 const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
 const int RELAY_ON = LOW;

@@ -786,7 +786,7 @@ hình dùng khi lắp mạch thật.
 2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
    - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
    - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
-   - SHT30 (nhiệt độ, độ ẩm) và BH1750 (ánh sáng) dùng chung 2 dây I2C: GPIO8 và GPIO9.
+   - SHT30 (nhiệt độ, độ ẩm) và BH1750 (ánh sáng) dùng chung 2 dây I2C: GPIO9 và GPIO10.
 3. **Đường tín hiệu, từ ESP32-S3 ra.**
    - GPIO5 điều khiển còi.
    - GPIO15 đến GPIO18 điều khiển 4 kênh rơ-le.
@@ -841,8 +841,8 @@ hình dùng khi lắp mạch thật.
 |---|---|---|
 | SHT30, BH1750 | VCC | 3V3 |
 | SHT30, BH1750 | GND | GND |
-| SHT30, BH1750 | SDA | GPIO8 |
-| SHT30, BH1750 | SCL | GPIO9 |
+| SHT30, BH1750 | SDA | GPIO9 |
+| SHT30, BH1750 | SCL | GPIO10 |
 | MC-38 | Dây 1 | GPIO6 (kéo lên bên trong) |
 | MC-38 | Dây 2 | GND |
 | Mô-đun buzzer | VCC | 3V3 |
@@ -861,7 +861,7 @@ hình dùng khi lắp mạch thật.
 
 Giải thích sơ đồ kết nối:
 
-- Hai cảm biến SHT30 và BH1750 dùng chung đường I2C của ESP32-S3 (GPIO8 là SDA, GPIO9 là SCL).
+- Hai cảm biến SHT30 và BH1750 dùng chung đường I2C của ESP32-S3 (GPIO9 là SDA, GPIO10 là SCL).
 - Cảm biến cửa MC-38 nối giữa GPIO6 và GND, chân GPIO6 được cấu hình điện trở kéo lên. Khi cửa đóng chân
   GPIO6 ở mức thấp, khi cửa mở chân GPIO6 ở mức cao. Với cách nối này nếu dây cảm biến bị đứt thì hệ thống
   hiểu là cửa đang mở.
