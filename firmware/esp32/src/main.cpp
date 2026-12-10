@@ -1,5 +1,5 @@
 // Nút cảm biến esp1 của SmartHomeAI. Hợp đồng MQTT: docs/mqtt-topics.md, docs/schemas/.
-//   home/sensor/esp1/env         {ts,temp_c,humidity,lux}  mỗi 10 giây; không có lux khi BH1750 lỗi
+//   home/sensor/esp1/env         {ts,temp_c,humidity,lux}  mỗi 10 giây; không có lux khi BH1750 lỗi (Hub thay bằng lux ước lượng từ camera)
 //   home/sensor/esp1/door        {ts,open}                 retained, khi cửa đổi trạng thái
 //   home/sensor/esp1/status      {ts,online}               retained, LWT báo offline
 //   home/sensor/esp1/gas         {ts,raw}                  mỗi 2 giây (MQ-2, ADC thô 0..4095), sau 60 giây sấy nóng
@@ -20,7 +20,8 @@
 //                  Phải cấp 3V3: cấp 5V thì mức cao 3.3V của GPIO không tắt được PNP, còi kêu mãi.
 //   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO4 (cấp 3.3V nên AO không vượt 3.3V,
 //                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO4 là ADC1_CH3, dùng được khi bật WiFi (ADC2 = GPIO11..20 thì không).
-//   Nguồn:         tổ ong 24V -> LM2596 #2 chỉnh 5V -> chân 5V của bo, JD-VCC; LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
+//   Nguồn:         tổ ong 24V -> XL4016 chỉnh 3,3V -> chân 3V3 của bo và mọi VCC 3V3 ở đây (chân 5V của bo bỏ trống;
+//                  bộ ổn áp trên bo sụt áp khi Wi-Fi phát cùng tải). LM2596 #2 chỉnh 5V -> JD-VCC. LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
 //   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Jumper chọn mức kích của mô-đun đặt ở H (RELAY_ON = HIGH): 3.3V là bật, 0V (cả lúc khởi động) là tắt.
 //                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
 //                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.

@@ -192,8 +192,9 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
 | Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO18, 17, 16, 15 |
-| Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của cả hai LM2596 |
-| LM2596 #2 (chỉnh 5V) | OUT+ → chân 5V của ESP32-S3 và JD-VCC; OUT− → GND |
+| Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của hai LM2596 và XL4016 |
+| XL4016 (chỉnh 3,3V) | OUT+ → chân 3V3 của ESP32-S3 và mọi chân VCC 3V3 ở trên; OUT− → GND. Chân 5V của bo bỏ trống |
+| LM2596 #2 (chỉnh 5V) | OUT+ → JD-VCC của relay; OUT− → GND |
 | LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3; OUT− → cực − của quạt, đèn |
 
 Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO5. Còi thụ động nên firmware phát xung PWM 2,7 kHz
@@ -207,9 +208,14 @@ jumper ở L thì mức cao 3,3 V có thể không tắt được relay (bật n
 mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt và đèn DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
 NO ra cực + của tải, cực − của tải về OUT− của LM2596 #1. Dòng tải không đi qua board.
 
-**Chỉnh LM2596 trước khi nối.** Cấp 24V vào từng mô-đun, vặn biến trở và đo bằng đồng hồ cho tới khi ra đúng 5,0V
-(mô-đun #2) và 12V (mô-đun #1), rồi mới nối ra tải. Mô-đun mới mua có thể đang ra gần 24V: nối thẳng vào chân 5V sẽ
-cháy ESP32-S3. Khi cắm USB để nạp firmware thì tháo dây nối chân 5V.
+**Chỉnh LM2596 và XL4016 trước khi nối.** Cấp 24V vào từng mô-đun, vặn biến trở và đo bằng đồng hồ cho tới khi ra
+đúng 3,3V (XL4016), 5,0V (LM2596 #2) và 12V (LM2596 #1), rồi mới nối ra tải. Mô-đun mới mua có thể đang ra gần 24V:
+nối thẳng vào chân 3V3 sẽ cháy ESP32-S3 và mọi cảm biến. XL4016 không được vượt 3,6V.
+
+Vì sao có XL4016: trước đây ESP32-S3 nhận 5V rồi tự hạ xuống 3,3V bằng bộ ổn áp trên bo, nuôi luôn cảm biến, còi,
+phần điều khiển relay. Lúc Wi-Fi phát cộng với các tải này, điện áp 3,3V bị sụt, bo khởi động lại hoặc mất cảm biến.
+XL4016 cấp thẳng 3,3V vào chân 3V3, bỏ qua bộ ổn áp trên bo. Cáp USB (nạp firmware, cầu USB khi mất MQTT) cắm cùng
+lúc vẫn được: bộ ổn áp trên bo chỉ đẩy dòng ra, không hút dòng, nên hai nguồn 3,3V không đánh nhau.
 
 Bốn kênh relay: kênh 1 quạt hút (`relay1`: bấm tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 quạt phòng khách (`fan`),
 kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 và 3 chạy tự động; bấm tay cần chuyển sang Manual.

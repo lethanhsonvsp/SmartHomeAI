@@ -76,6 +76,25 @@ public class ParserTests
 public class RouterTests
 {
     [Fact]
+    public void Camera_lux_fills_env_without_lux_while_fresh()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.Parse("2026-11-14T12:00:00Z"));
+        var state = new HubState(new OccupancyEngine(time), new AutomationEngine(time, TestOpts.NoWait), new AlertManager(time), clock: time);
+        var r = new MessageRouter(state, new RecLog(), time, NullLogger<MessageRouter>.Instance, new FakeBus());
+        const string ts = "\"ts\":\"2026-11-14T12:00:00Z\"";
+        string Json() => System.Text.Json.JsonSerializer.Serialize(state.Snapshot());
+
+        r.Handle("home/ai/livingroom/state", "{" + ts + ",\"seq\":1,\"camera_ok\":true,\"persons\":[],\"lux\":12}");
+        r.Handle("home/sensor/esp1/env", "{" + ts + ",\"temp_c\":27,\"humidity\":60}");
+        Assert.Contains("\"Lux\":12", Json());
+        r.Handle("home/sensor/esp1/env", "{" + ts + ",\"temp_c\":27,\"humidity\":60,\"lux\":300}"); // BH1750 có số thì thắng
+        Assert.Contains("\"Lux\":300", Json());
+        time.Advance(TimeSpan.FromSeconds(31)); // camera im lâu: không dùng số cũ
+        r.Handle("home/sensor/esp1/env", "{" + ts + ",\"temp_c\":27,\"humidity\":60}");
+        Assert.Contains("\"Lux\":null", Json());
+    }
+
+    [Fact]
     public void Snapshot_persons_listed_then_empty_when_stale_or_ai_offline()
     {
         var time = new FakeTimeProvider(DateTimeOffset.Parse("2026-11-14T12:00:00Z"));

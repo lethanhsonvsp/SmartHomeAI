@@ -164,3 +164,15 @@ def test_capture_posture_samples_then_use_them(tmp_path):
         assert ps[-1][0]["posture"] == "lying"
     finally:
         srv.close()
+
+
+def test_frame_lux():
+    import numpy as np
+    from smarthome_ai.pipeline import frame_lux
+    ir = np.full((64, 64, 3), 180, np.uint8)  # hồng ngoại: sáng nhưng đen trắng
+    assert frame_lux(ir) == 0
+    dark, bright = np.zeros((64, 64, 3), np.uint8), np.zeros((64, 64, 3), np.uint8)
+    dark[..., 2] = 30
+    bright[:] = (200, 255, 255)  # nắng ấm: màu, sáng
+    assert frame_lux(dark) < 50 < 400 <= frame_lux(bright)
+    check("state", {"ts": "2026-11-14T12:00:00Z", "seq": 1, "camera_ok": True, "persons": [], "lux": frame_lux(dark)})

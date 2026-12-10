@@ -25,6 +25,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
     readonly Dictionary<string, bool> _online = [];
     readonly Dictionary<string, string> _link = []; // bộ cảm biến đang gửi qua "wifi" (MQTT) hay "usb" (cầu USB khi mất MQTT)
     OccupancyState? _last;
+    (DateTimeOffset Ts, double Lux)? _camLux; // độ sáng camera, thay BH1750 khi tin env không có lux
     IReadOnlyList<Person> _persons = [];
     bool _auto = true;
 
@@ -35,7 +36,9 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
         {
             switch (m)
             {
-                case EnvMsg e: _env[e.Node] = new(e.Ts, e.TempC, e.Humidity, e.Lux); History.AddEnv(_env[e.Node]); break;
+                case EnvMsg e:
+                    var lux = e.Lux ?? (_camLux is { } cam && _clock.GetUtcNow() - cam.Ts < TimeSpan.FromSeconds(30) ? cam.Lux : null);
+                    _env[e.Node] = new(e.Ts, e.TempC, e.Humidity, lux); History.AddEnv(_env[e.Node]); break;
                 case GasMsg g: _gas[g.Node] = new(g.Ts, g.Raw); break;
                 case DoorMsg d: _door[d.Node] = (d.Ts, d.Door.Open); engine.OnDoor(d.Door); break;
                 case StatusMsg s:
@@ -69,6 +72,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                     Decisions.Add("manual", $"Bạn {(c.On ? "bật" : "tắt")} {DecisionText.DeviceName(c.Device)} bằng tay, tự động tạm dừng với thiết bị này", c.Device, c.On);
                     break;
                 case AiStateMsg a:
+                    _camLux = a.Lux is { } l ? (_clock.GetUtcNow(), l) : null;
                     _persons = a.State.Persons;
                     if (_persons.Any(p => p.Zone == automation.Options.SofaZone)) { _sofaSince ??= _clock.GetUtcNow(); _sofaEmptySince = null; }
                     else { _sofaSince = null; _sofaEmptySince ??= _clock.GetUtcNow(); }

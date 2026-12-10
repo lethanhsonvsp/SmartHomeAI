@@ -35,7 +35,7 @@ Luật tự động (sửa ở tab Tự động hóa):
 - Đèn (`light`, P100): có người và tối thì bật; đủ sáng lâu thì tắt. Chế độ đêm (mặc định 22h–6h, giờ của máy chạy Hub): không tự bật; có người ở vùng ghế (`sofa`) thì tắt.
 - Quạt phòng khách (`fan`): có người ở vùng ghế liên tục 30 s thì bật; vùng ghế trống 2 phút thì tắt; mất camera thì giữ nguyên. Không xét tư thế, nhiệt độ.
 - Đèn ngủ (`nightlight`): chỉ trong chế độ đêm; có người trong phòng nhưng không ở ghế và phòng tối thì bật; ngồi ghế, rời phòng hoặc hết giờ đêm thì tắt.
-`env`: SHT30 (nhiệt độ, độ ẩm) và BH1750 (lux). `door`: MC-38. `gas`: MQ-2, `raw` là số ADC thô 0..4095 (chưa quy ra ppm). Chưa gán ESP nào mang cảm biến nào; chốt khi có phần cứng.
+`env`: SHT30 (nhiệt độ, độ ẩm) và BH1750 (lux). Tin `env` không có `lux` (BH1750 lỗi hoặc không lắp) thì Hub điền `lux` của camera trong tin `state` gần nhất, nếu tin đó mới trong 30 giây. `door`: MC-38. `gas`: MQ-2, `raw` là số ADC thô 0..4095 (chưa quy ra ppm). Chưa gán ESP nào mang cảm biến nào; chốt khi có phần cứng.
 
 ## Cảnh báo (Hub phát)
 `{id}` dạng `alert-{yyMMddHHmmss}-N`: tiền tố là giờ Hub khởi động, nên mã không trùng sau khi khởi động lại.
@@ -54,9 +54,10 @@ Luật tự động (sửa ở tab Tự động hóa):
 ## Ví dụ
 `home/ai/livingroom/state`
 ```json
-{"ts":"2026-11-14T12:00:00Z","seq":4812,"camera_ok":true,
+{"ts":"2026-11-14T12:00:00Z","seq":4812,"camera_ok":true,"lux":96,
  "persons":[{"track_id":3,"zone":"sofa","posture":"lying","conf":0.82}]}
 ```
+`lux` (tùy chọn): độ sáng ước lượng từ khung hình, không phải lux đo thật. Bằng độ sáng trung bình của ảnh (0 đến 255) nhân 2; hình đen trắng (camera đã bật hồng ngoại vì cảm biến của nó thấy tối) thì bằng 0. Camera tự chỉnh phơi sáng nên phải chỉnh ngưỡng "phòng tối" ở trang Cài đặt theo camera thật.
 `home/ai/livingroom/transition`
 ```json
 {"ts":"2026-11-14T12:00:05Z","track_id":3,"from_zone":"livingroom","to_zone":"door","direction":"out","conf":0.74}

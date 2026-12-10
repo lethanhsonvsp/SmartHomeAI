@@ -765,7 +765,8 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | 11 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
 | 12 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
 | 13 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
-| 14 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho ESP32-S3 và cuộn rơ-le |
+| 14 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho cuộn rơ-le |
+| 14b | Mô-đun hạ áp XL4016 8 A (vào 8-40 V, ra 1,25-36 V) | 1 | Chỉnh ra 3,3 V cấp thẳng cho ESP32-S3, cảm biến, còi và phần điều khiển rơ-le |
 | 15 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
 
 ### 2.3.2. Sơ đồ kết nối
@@ -782,10 +783,11 @@ hình dùng khi lắp mạch thật.
 **Đọc hình thế nào?** Nên đọc theo hai đường riêng: đường điện (nuôi thiết bị) và đường tín hiệu (truyền dữ liệu).
 
 1. **Đường điện, bắt đầu từ góc trên bên phải.** Nguồn tổ ong đổi điện lưới 220 V xoay chiều thành 24 V một chiều.
-   Điện 24 V đi vào hai mạch hạ áp LM2596:
-   - Mạch #2 hạ xuống 5 V (dây cam), nuôi ESP32-S3 và cuộn hút của rơ-le.
-   - Mạch #1 hạ xuống 12 V (dây đỏ sẫm), nuôi quạt và đèn.
-   - ESP32-S3 tự tạo ra 3,3 V (dây đỏ) để nuôi các cảm biến, còi và phần điều khiển của rơ-le.
+   Điện 24 V đi vào hai mạch hạ áp LM2596 và một mạch XL4016:
+   - LM2596 #2 hạ xuống 5 V (dây cam), nuôi cuộn hút của rơ-le.
+   - LM2596 #1 hạ xuống 12 V (dây đỏ sẫm), nuôi quạt và đèn.
+   - XL4016 hạ xuống 3,3 V (dây đỏ), cấp vào chân 3V3 của ESP32-S3 và nuôi các cảm biến, còi, phần điều khiển của
+     rơ-le. Chân 5V của bo để trống (dấu ×).
 2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
    - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
    - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
@@ -824,9 +826,9 @@ hình dùng khi lắp mạch thật.
 |---|---|---|
 | 24 V, 300 W | Điện áp và công suất của nguồn tổ ong. Nguồn cho dòng tối đa 300 W / 24 V = 12,5 A | Dư nhiều so với nhu cầu của mô hình |
 | 4 đến 35 V, 1 đến 30 V, 3 A | LM2596 nhận điện vào 4 đến 35 V, cho ra 1 đến 30 V (chỉnh bằng biến trở), dòng ra tối đa 3 A | Nhận được 24 V và chỉnh ra được cả 5 V lẫn 12 V |
-| 5 V | Nuôi ESP32-S3 (chân 5V) và cuộn hút rơ-le (chân JD-VCC) | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA; 4 cuộn rơ-le khoảng 4 × 70 = 280 mA; tổng dưới 1 A, nhỏ hơn nhiều 3 A |
+| 5 V | Nuôi cuộn hút rơ-le (chân JD-VCC) | 4 cuộn rơ-le khoảng 4 × 70 = 280 mA, nhỏ hơn nhiều 3 A |
 | 12 V | Nuôi quạt và đèn qua tiếp điểm rơ-le | Điện áp phổ biến của quạt và đèn LED DC |
-| 3,3 V | Điện áp làm việc của ESP32-S3, do bo ESP32-S3 tự tạo từ 5 V | Chân ESP32-S3 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
+| 3,3 V | Điện áp làm việc của ESP32-S3, do XL4016 cấp thẳng vào chân 3V3 | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA (đỉnh tới 500 mA) cộng 150 mA của MQ-2; bộ ổn áp trên bo bị sụt áp ở mức này, XL4016 (8 A) dư nhiều. Chân ESP32-S3 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
 | GPIO18, 17, 16, 15... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
 | 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Địa chỉ mặc định của từng cảm biến (chân ADDR bỏ trống); mỗi cảm biến nằm trên một đường I2C riêng |
@@ -843,7 +845,7 @@ hình dùng khi lắp mạch thật.
 
 | Linh kiện | Chân linh kiện | Chân ESP32-S3 |
 |---|---|---|
-| SHT30, BH1750 | VCC | 3V3 |
+| SHT30, BH1750 | VCC | 3V3 (đường 3,3 V của XL4016) |
 | SHT30, BH1750 | GND | GND |
 | SHT30 | SDA, SCL | GPIO9, GPIO10 (I2C thứ nhất) |
 | BH1750 | SDA, SCL | GPIO11, GPIO12 (I2C thứ hai); ADDR để trống |
@@ -856,12 +858,13 @@ hình dùng khi lắp mạch thật.
 | MQ-2 | GND | GND |
 | MQ-2 | AO | GPIO4 (chân DO để trống) |
 | Mô-đun rơ-le 4 kênh | VCC, GND | 3V3, GND |
-| Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 (chung đường với chân 5V của ESP32-S3) |
+| Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 |
 | Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO18, GPIO17, GPIO16, GPIO15 |
 | Tiếp điểm rơ-le kênh 1, 2, 3 | COM | OUT+ của LM2596 #1 (12 V) |
 | Tiếp điểm rơ-le kênh 1, 2, 3 | NO | Cực + của quạt hút, quạt phòng khách, đèn ngủ (cực − của tải về OUT− của LM2596 #1) |
-| LM2596 #2 (5 V) | OUT+, OUT− | Chân 5V của ESP32-S3 và JD-VCC của rơ-le; GND |
-| LM2596 #1, #2 | IN+, IN− | +24 V, 0 V của nguồn tổ ong |
+| LM2596 #2 (5 V) | OUT+, OUT− | JD-VCC của rơ-le; GND |
+| XL4016 (3,3 V) | OUT+, OUT− | Chân 3V3 của ESP32-S3 (chân 5V của bo để trống); GND |
+| LM2596 #1, #2, XL4016 | IN+, IN− | +24 V, 0 V của nguồn tổ ong |
 
 Giải thích sơ đồ kết nối:
 
@@ -889,19 +892,25 @@ Camera được gắn ở góc trần của căn phòng để quan sát được
 
 ### 2.3.3. Nguồn cấp
 
-Toàn bộ mô hình dùng một nguồn tổ ong 24 V DC (300 W) và hai mô-đun hạ áp LM2596:
+Toàn bộ mô hình dùng một nguồn tổ ong 24 V DC (300 W), hai mô-đun hạ áp LM2596 và một mô-đun hạ áp XL4016:
 
 - LM2596 #1 chỉnh ra 12 V, cấp cho quạt hút, quạt phòng khách và đèn ngủ qua tiếp điểm rơ-le.
-- LM2596 #2 chỉnh ra 5 V, cấp cho chân 5V của ESP32-S3 và chân JD-VCC của mô-đun rơ-le.
+- LM2596 #2 chỉnh ra 5 V, cấp cho chân JD-VCC của mô-đun rơ-le.
+- XL4016 chỉnh ra 3,3 V, cấp thẳng vào chân 3V3 của ESP32-S3 và nuôi cảm biến, còi, phần điều khiển rơ-le.
 
-Ước tính công suất: phía 5 V dưới 1 A (khoảng 5 W), phía 12 V gồm 2 quạt nhỏ và 1 đèn LED, mỗi thiết bị thường
-dưới 0,3 A, tổng dưới 1 A (khoảng 12 W). Cả hai nằm trong mức 3 A của LM2596 và rất nhỏ so với 300 W của nguồn, nên
+Lý do thêm XL4016: bản đầu cấp 5 V vào chân 5V của bo, bo tự hạ xuống 3,3 V. Khi lắp thật, lúc ESP32-S3 phát Wi-Fi
+cùng với sợi đốt MQ-2 và các mô-đun khác, đường 3,3 V bị sụt áp. Cấp thẳng 3,3 V từ XL4016 bỏ qua bộ ổn áp trên bo.
+Cáp USB vẫn cắm được cùng lúc (nạp firmware, cầu USB khi mất MQTT): bộ ổn áp trên bo chỉ đẩy dòng ra, không hút dòng,
+nên hai nguồn 3,3 V không đánh nhau.
+
+Ước tính công suất: phía 3,3 V dưới 1 A (khoảng 3 W), phía 5 V dưới 0,3 A, phía 12 V gồm 2 quạt nhỏ và 1 đèn LED, mỗi thiết bị thường
+dưới 0,3 A, tổng dưới 1 A (khoảng 12 W). Các mức này nằm trong định mức của LM2596 (3 A), XL4016 (8 A) và rất nhỏ so với 300 W của nguồn, nên
 nguồn và mạch hạ áp làm việc nhẹ, ít nóng.
 
-Phải chỉnh điện áp ra của hai mô-đun LM2596 bằng đồng hồ đo trước khi nối tải, vì mô-đun mới có thể đang ở mức ra
-bất kỳ (tới gần 24 V), nối vào chân 5V sẽ làm hỏng ESP32-S3. LM2596 không cách ly nên 0 V của nguồn 24 V, 0 V của
-đường 12 V và GND của ESP32-S3 là chung một điểm. Khi cắm cáp USB để nạp firmware thì nên tháo dây nối chân 5V để hai nguồn
-5 V không nối vào nhau.
+Phải chỉnh điện áp ra của các mô-đun hạ áp bằng đồng hồ đo trước khi nối tải, vì mô-đun mới có thể đang ở mức ra
+bất kỳ (tới gần 24 V), nối vào chân 3V3 sẽ làm hỏng ESP32-S3 và các cảm biến. XL4016 chỉnh đúng 3,3 V, không vượt
+3,6 V. Các mô-đun không cách ly nên 0 V của nguồn 24 V, 0 V của
+đường 12 V và GND của ESP32-S3 là chung một điểm.
 
 ## 2.4. Thiết kế giao thức truyền dữ liệu
 
@@ -1450,8 +1459,10 @@ Chi tiết từng bước:
   khi rơ-le đổi trạng thái và mỗi khi nối lại MQTT, ESP32-S3 báo trạng thái các kênh lên `home/device/{id}/state`.
 - ESP32-S3 đọc trạng thái chân GPIO6. Nếu trạng thái thay đổi và giữ ổn định trong 50 ms thì gửi tin trạng thái
   cửa.
-- Sau mỗi 10 giây, ESP32-S3 đọc cảm biến SHT30 và BH1750 rồi gửi tin môi trường. Nếu một trong hai cảm biến không
-  phản hồi thì không gửi tin.
+- Sau mỗi 10 giây, ESP32-S3 đọc cảm biến SHT30 và BH1750 rồi gửi tin môi trường. SHT30 không phản hồi thì không gửi
+  tin. BH1750 không phản hồi thì vẫn gửi nhiệt độ, độ ẩm và bỏ trường `lux`; khi đó Hub dùng độ sáng ước lượng từ
+  camera (AI gửi kèm trong tin trạng thái): độ sáng trung bình của khung hình, hoặc 0 khi hình đen trắng vì camera đã
+  bật hồng ngoại (cảm biến ánh sáng trong camera thấy tối).
 - Sau 60 giây đầu (thời gian sấy nóng MQ-2), cứ 2 giây ESP32-S3 đọc MQ-2 trên GPIO4 và gửi tin khí ga. Khi giá trị
   đọc được lớn hơn hoặc bằng ngưỡng, ESP32-S3 tự bật còi và quạt hút (kênh rơ-le 1) ngay mà không chờ Hub; mức ngưỡng
   nhận từ Hub qua `home/sensor/config` (mặc định 1800). Cảnh báo chỉ hết khi giá trị xuống dưới 80% ngưỡng. Việc đo

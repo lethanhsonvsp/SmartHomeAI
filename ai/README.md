@@ -41,6 +41,7 @@ Cùng tiến trình mở HTTP ở `--stream-port` (mặc định 8090, `0` = t�
 - Chống nhiễu: tư thế bỏ phiếu số đông `--posture-window` khung (mặc định 8 ≈ 2 s ở 4 fps); track mới phát `unknown` cho tới khi đủ 4 khung; hòa phiếu giữ tư thế đang phát (chưa có thì `unknown`). Track mất tạm (≤ 8 khung ≈ 2 s) vẫn nằm trong `persons` với tư thế/vùng cuối, hết hạn mới biến mất.
 - Transition phát khi vùng mới ổn định `--zone-stable` khung (mặc định 6 ≈ 1,5 s); `direction` suy từ cặp vùng (phòng -> door/other_exit = out, ngược lại = in).
 - RTSP mất luồng: publish `camera_ok:false` và thử mở lại mỗi 2 s.
+- Tin `state` kèm `lux` ước lượng từ khung hình (`frame_lux` trong `pipeline.py`): độ sáng trung bình × 2, hình đen trắng (camera bật hồng ngoại) = 0. Hub dùng số này khi ESP32 không gửi `lux` (BH1750 lỗi). Không phải lux thật: chỉnh ngưỡng tối ở trang Cài đặt theo camera.
 - `conf` là độ tin cậy detector, chưa hiệu chuẩn.
 
 

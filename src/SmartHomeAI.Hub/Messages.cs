@@ -10,7 +10,7 @@ public record DoorMsg(DateTimeOffset Ts, string Node, DoorEvent Door) : Msg(Ts);
 public record StatusMsg(DateTimeOffset Ts, string Source, AiStatus Status, string? Link = null) : Msg(Ts);
 public record DeviceStateMsg(DateTimeOffset Ts, string Device, bool On) : Msg(Ts);
 public record DeviceSetMsg(DateTimeOffset Ts, string Device, bool On, string Source) : Msg(Ts);
-public record AiStateMsg(DateTimeOffset Ts, AiState State) : Msg(Ts);
+public record AiStateMsg(DateTimeOffset Ts, AiState State, double? Lux = null) : Msg(Ts);  // Lux: độ sáng camera ước lượng
 public record AiTransitionMsg(DateTimeOffset Ts, AiTransition Transition, string FromZone, string ToZone, double Conf, string Raw) : Msg(Ts);
 
 /// <summary>Topic + payload to typed message per docs/mqtt-topics.md. Returns null for unknown topics; throws FormatException on bad payload.</summary>
@@ -35,7 +35,7 @@ public static class MqttParser
             (4, "device", var d) when t[3] == "state" => e => new DeviceStateMsg(Ts(e), d, Bool(e, "on")),
             (4, "device", var d) when t[3] == "set" => e => new DeviceSetMsg(Ts(e), d, Bool(e, "on"), Enum(e, "source", Sources)),
             (3, "ai", "status") => e => new StatusMsg(Ts(e), "ai", new AiStatus(Bool(e, "online"))),
-            (4, "ai", "livingroom") when t[3] == "state" => e => new AiStateMsg(Ts(e), ParseState(e)),
+            (4, "ai", "livingroom") when t[3] == "state" => e => new AiStateMsg(Ts(e), ParseState(e), e.TryGetProperty("lux", out _) ? Num(e, "lux", 0) : null),
             (4, "ai", "livingroom") when t[3] == "transition" => e => ParseTransition(e, payload),
             _ => null,
         };

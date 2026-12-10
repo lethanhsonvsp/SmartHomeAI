@@ -73,19 +73,24 @@ def fig_wiring():
     for name, x in [("3V3", -1), ("5V", 1)]:
         ax.text(x, 7.85, name, ha="center", va="top", fontsize=7.5); dot(ax, x, 8, "#555")
     ax.text(0, -9.85, "GND", ha="center", va="bottom", fontsize=7.5); dot(ax, 0, -10, "#555")
-    ax.text(-1.2, -12.1, "ESP32-S3 lấy 5 V từ LM2596 #2 qua chân 5V (tháo dây này khi cắm USB để nạp firmware)", ha="center", fontsize=7.5)
+    ax.text(-1.2, -12.1, "ESP32-S3 lấy 3,3 V từ XL4016 qua chân 3V3; chân 5V để trống", ha="center", fontsize=7.5)
 
     # đường nguồn: 3V3 (đỏ), 5V (cam), GND (đen)
     L3, L5, LG, R3, R5, RG = -4.4, -5.2, -6.0, 4.4, 5.2, 6.0
     YT3, YT5, YG = 9.5, 10.3, -10.8
     line(ax, [(L3, 1.8), (L3, YT3), (R3, YT3), (R3, -1.0)], C3V3, 2)
     line(ax, [(-1, 8), (-1, YT3)], C3V3, 2); dot(ax, -1, YT3, C3V3)
-    line(ax, [(1, YT5), (R5, YT5), (R5, -1.6)], C5V, 2)
-    line(ax, [(1, 8), (1, YT5)], C5V, 2); dot(ax, 1, YT5, C5V)
+    line(ax, [(R5, YT5), (R5, -1.6)], C5V, 2)
+    line(ax, [(1, 8), (1, 8.4)], "#999"); ax.text(1, 8.45, "×", ha="center", va="bottom", color="#999", fontsize=8)
     line(ax, [(LG, 5.8), (LG, YG), (RG, YG), (RG, 6.4)], CGND, 2)
     line(ax, [(0, -10), (0, YG)], CGND, 2); dot(ax, 0, YG, CGND)
-    ax.text(0, YT3 + 0.15, "3,3 V", color=C3V3, ha="center", va="bottom", fontsize=8, weight="bold")
-    ax.text(3, YT5 + 0.15, "5 V (LM2596 #2)", color=C5V, ha="center", va="bottom", fontsize=8, weight="bold")
+    ax.text(2.6, YT3 + 0.15, "3,3 V (XL4016)", color=C3V3, ha="center", va="bottom", fontsize=8, weight="bold")
+    ax.text(R5, YT5 + 0.15, "5 V (LM2596 #2)", color=C5V, ha="center", va="bottom", fontsize=8, weight="bold")
+    # XL4016: 3,3 V thẳng vào đường 3V3 (chân 3V3 của bo và mọi VCC), bỏ qua bộ ổn áp trên bo
+    box(ax, -3.2, 10.9, 0.8, 12.4, "XL4016", sub="chỉnh ra 3,3 V", fs=8)
+    line(ax, [(-0.6, 10.9), (-0.6, YT3)], C3V3, 2); dot(ax, -0.6, YT3, C3V3)
+    line(ax, [(-2.6, 10.9), (-2.6, 10.0), (LG, 10.0), (LG, 5.8)], CGND, 2)
+    ax.text(-0.5, 10.82, "OUT+", fontsize=6.5, va="top"); ax.text(-2.5, 10.82, "OUT−", fontsize=6.5, va="top")
     ax.text(3, YG - 0.15, "GND", color=CGND, ha="center", va="top", fontsize=8, weight="bold")
 
     def tap(y, x_from, x_rail, color):
@@ -159,7 +164,7 @@ def fig_wiring():
     line(ax, [(XN, -4.6), (XN, ys[2] - 0.25)], "#1a1a80", 1.8)
     ax.text(XL - 0.15, -4.5, "+12 V", ha="right", va="bottom", fontsize=8, weight="bold", color="#b22222")
     ax.text(XN + 0.15, -4.5, "0 V", ha="left", va="bottom", fontsize=8, weight="bold", color="#1a1a80")
-    # nguồn: tổ ong 24 V -> LM2596 #1 (12 V cho tải), LM2596 #2 (5 V cho chân 5V và JD-VCC)
+    # nguồn: tổ ong 24 V -> LM2596 #1 (12 V cho tải), LM2596 #2 (5 V cho JD-VCC), XL4016 (3,3 V cho ESP32-S3)
     box(ax, 7.4, 8.7, 10.4, 11.1, "Nguồn tổ ong", sub="24 V DC, 300 W", fs=8)
     box(ax, 12.2, 8.7, 15.2, 11.1, "LM2596 #2", sub="chỉnh ra 5 V", fs=8)
     box(ax, 16.6, 8.7, 19.6, 11.1, "LM2596 #1", sub="chỉnh ra 12 V", fs=8)
@@ -170,7 +175,9 @@ def fig_wiring():
     ax.text(10.5, 9.2, "0 V", ha="left", va="top", fontsize=7, color="#1a1a80")
     line(ax, [(11.0, 10.3), (11.0, 11.7), (16.0, 11.7), (16.0, 10.3), (16.6, 10.3)], "#b22222", 1.6); dot(ax, 11.0, 10.3, "#b22222")
     line(ax, [(11.6, 9.3), (11.6, 12.1), (16.3, 12.1), (16.3, 9.3), (16.6, 9.3)], "#1a1a80", 1.6); dot(ax, 11.6, 9.3, "#1a1a80")
-    # LM2596 #2: 5 V vào đường 5 V (chân 5V, JD-VCC), 0 V vào GND chung
+    line(ax, [(11.0, 11.7), (0.8, 11.7)], "#b22222", 1.6); dot(ax, 11.0, 11.7, "#b22222")  # 24 V vào XL4016
+    line(ax, [(11.6, 12.1), (0.8, 12.1)], "#1a1a80", 1.6); dot(ax, 11.6, 12.1, "#1a1a80")
+    # LM2596 #2: 5 V vào đường 5 V (chỉ JD-VCC), 0 V vào GND chung
     line(ax, [(13.0, 8.7), (13.0, 8.4), (R5, 8.4)], C5V, 2); dot(ax, R5, 8.4, C5V)
     line(ax, [(14.4, 8.7), (14.4, 8.1), (RG, 8.1), (RG, 6.4)], CGND, 2)
     ax.text(13.1, 8.62, "OUT+", fontsize=6.5, va="top"); ax.text(14.5, 8.62, "OUT−", fontsize=6.5, va="top")

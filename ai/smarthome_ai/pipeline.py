@@ -5,6 +5,17 @@ from . import posture as pos
 from . import transitions
 from .tracker import Tracker, center
 
+LUX_PER_LEVEL = 2.0  # shortcut: độ sáng ảnh 0..255 nhân 2 ra "lux" ước lượng (camera tự chỉnh phơi sáng, không phải lux thật); chỉnh ngưỡng tối ở trang Cài đặt theo camera thật
+
+
+def frame_lux(frame):
+    """Lux ước lượng từ khung BGR. Hình đen trắng = camera đã bật hồng ngoại vì cảm biến của nó thấy tối: trả 0."""
+    small = frame[::8, ::8].astype("int16")
+    b, g, r = small[..., 0], small[..., 1], small[..., 2]
+    if (abs(b - g) + abs(g - r)).mean() < 3:  # nén H.264 để lại chút nhiễu màu trên ảnh hồng ngoại
+        return 0
+    return round(float(small.mean()) * LUX_PER_LEVEL)
+
 
 def run(source, detector, zones, pub, aspect=16 / 9, detect_fps=4.0, state_hz=1.0,
         stable_frames=6, posture_window=8, now_iso=None, retry_s=2.0, viewer=None, sofa_lying=False):
@@ -72,4 +83,7 @@ def run(source, detector, zones, pub, aspect=16 / 9, detect_fps=4.0, state_hz=1.
             viewer.update(frame, shown)
         if last_state is None or t - last_state >= 1 / state_hz - 1e-6:
             last_state, seq = t, seq + 1
-            pub.send("state", {"ts": now_iso(), "seq": seq, "camera_ok": True, "persons": persons})
+            msg = {"ts": now_iso(), "seq": seq, "camera_ok": True, "persons": persons}
+            if frame is not None:
+                msg["lux"] = frame_lux(frame)
+            pub.send("state", msg)
