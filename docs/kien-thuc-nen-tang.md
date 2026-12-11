@@ -179,7 +179,7 @@ Giải nghĩa: `ts` là thời điểm (ISO 8601, múi giờ UTC); `seq` là s�
 
 **Các cảm biến:**
 - **SHT30**: đo **nhiệt độ** (°C) và **độ ẩm** (%).
-- **BH1750**: đo **ánh sáng** theo đơn vị **lux** (50 lux ≈ phòng khá tối; ngưỡng "tối" mặc định của dự án).
+- **Ánh sáng**: không dùng cảm biến riêng (BH1750 đã bỏ). Khối AI ước lượng độ sáng từ khung hình camera, quy về thang gần **lux** (50 lux ≈ phòng khá tối; ngưỡng "tối" mặc định của dự án). Camera bật hồng ngoại (hình đen trắng) thì độ sáng = 0.
 - **MC-38**: **công tắc từ** báo cửa. Một nam châm gắn cánh cửa, một cảm biến gắn khung; khi cửa mở, nam châm rời ra và mạch hở, ESP32-S3 gửi `{"open":true}`.
 - **MQ-2**: cảm biến **khí gas và khói** (xem bên dưới). Cấp nguồn 3,3 V, chân AO nối thẳng GPIO4 của `esp1`.
 - **Buzzer**: loa nhỏ kêu bíp, Hub bật khi có cảnh báo rời phòng hoặc rò ga; ESP32-S3 cũng tự bật khi tự đo thấy rò ga.
@@ -641,7 +641,6 @@ Mọi bước từ 2 đến 10 đã được kiểm bằng mô phỏng; mô ph�
 | Schema | Bản mô tả hình dạng hợp lệ của JSON |
 | SHA-256 | Hàm băm một chiều |
 | SHT30 | Cảm biến nhiệt độ và độ ẩm |
-| BH1750 | Cảm biến ánh sáng |
 | SVM | Bộ phân loại dùng cùng HOG |
 | systemd | Trình quản lý dịch vụ Linux |
 | TLS | Mã hóa đường truyền |

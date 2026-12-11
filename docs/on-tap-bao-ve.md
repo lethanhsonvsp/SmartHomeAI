@@ -120,7 +120,7 @@ Không phần cứng riêng; số đo CPU/RAM khi chạy toàn bộ cần RTSP t
 - **Retained**: broker giữ tin cuối cùng của topic, người đến sau nhận ngay (dùng cho trạng thái thiết bị, trạng thái cửa).
 - **LWT (Last Will and Testament)**: tin "offline" do broker tự phát khi nguồn chết đột ngột. Mỗi nguồn gửi `status online` retained và đặt LWT `offline` cùng topic.
 
-**ESP32-S3** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), BH1750 (ánh sáng lux), MC-38 (công tắc từ báo cửa mở), MQ-2 (khí gas), và điều khiển buzzer cùng mô-đun relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ). **Tapo P100** là ổ cắm thông minh điều khiển đèn chính.
+**ESP32-S3** là vi điều khiển có Wi-Fi, đọc cảm biến: SHT30 (nhiệt độ, độ ẩm), MC-38 (công tắc từ báo cửa mở), MQ-2 (khí gas), và điều khiển buzzer cùng mô-đun relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ). **Tapo P100** là ổ cắm thông minh điều khiển đèn chính.
 
 ### 2.2 Từng bước làm
 1. Chạy `docker compose up -d` để có Mosquitto, Hub và Dashboard.
@@ -208,7 +208,7 @@ Mô-đun có jumper chọn mức kích. Đặt ở L thì phải dùng mức cao
 `infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`, `firmware/esp32/src/main.cpp`.
 
 ### 2.5 Ghi chú chạy thật
-- Ghép ESP32-S3 (SHT30, BH1750, MC-38, MQ-2, relay 4 kênh), firmware có LWT và mật khẩu MQTT. Đo `raw` của MQ-2 trong không khí sạch và gần nguồn ga thử (bật lửa không cháy) để chỉnh ngưỡng; thử relay không đóng nhầm lúc khởi động.
+- Ghép ESP32-S3 (SHT30, MC-38, MQ-2, relay 4 kênh), firmware có LWT và mật khẩu MQTT. Đo `raw` của MQ-2 trong không khí sạch và gần nguồn ga thử (bật lửa không cháy) để chỉnh ngưỡng; thử relay không đóng nhầm lúc khởi động.
 - Thử P100 qua LAN sớm; nếu hỏng dùng relay.
 - Thử `mosquitto_pub` ẩn danh bị từ chối trên broker `secure`.
 

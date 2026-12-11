@@ -62,8 +62,8 @@ Xin chân thành cảm ơn!
 Đồ án trình bày việc thiết kế và xây dựng một hệ thống nhà thông minh cho phòng khách. Hệ thống sử dụng một
 camera IP kết hợp với mô hình ước lượng tư thế người để nhận biết trong phòng có người hay không và người đang ở
 khu vực nào. Tư thế người cũng được nghiên cứu và đánh giá, nhưng do camera gắn trần dễ nhầm ngồi với nằm
-nên chưa được dùng để điều khiển. Khối cảm biến được thiết kế với ESP32-S3 để đo nhiệt độ, độ ẩm, cường độ ánh sáng, khí ga (MQ-2), theo dõi trạng
-thái cửa và điều khiển mô-đun rơ-le 4 kênh. Từ các thông tin thu được, bộ xử lý trung tâm tự động bật đèn khi có người và trời tối,
+nên chưa được dùng để điều khiển. Khối cảm biến được thiết kế với ESP32-S3 để đo nhiệt độ, độ ẩm, khí ga (MQ-2), theo dõi trạng
+thái cửa và điều khiển mô-đun rơ-le 4 kênh; cường độ ánh sáng được ước lượng từ ảnh camera. Từ các thông tin thu được, bộ xử lý trung tâm tự động bật đèn khi có người và trời tối,
 bật quạt phòng khách khi có người ngồi ở ghế đủ lâu, bật đèn ngủ vào ban đêm, bật còi và quạt hút khi phát hiện rò ga, phát cảnh báo khi cả nhà đã đi vắng mà thiết bị vẫn còn bật.
 
 Hệ thống gồm khối AI viết bằng Python, bộ xử lý trung tâm và giao diện web viết bằng C#, firmware ESP32-S3 viết
@@ -267,7 +267,8 @@ Cụ thể:
 - Đọc được hình ảnh từ camera IP, phát hiện người và xác định khu vực của người trong phòng.
 - Nghiên cứu và đánh giá khả năng xác định tư thế người (đứng, ngồi, nằm) bằng camera gắn trần, làm cơ sở
   để đưa tư thế vào luật điều khiển.
-- Thu thập được nhiệt độ, độ ẩm, cường độ ánh sáng, nồng độ khí ga và trạng thái cửa bằng ESP32-S3.
+- Thu thập được nhiệt độ, độ ẩm, nồng độ khí ga và trạng thái cửa bằng ESP32-S3; ước lượng cường độ ánh sáng
+  từ ảnh camera.
 - Xây dựng được bộ xử lý trung tâm có nhiệm vụ tổng hợp dữ liệu và ra quyết định điều khiển.
 - Điều khiển được ổ cắm Wi-Fi qua mạng nội bộ.
 - Xây dựng được giao diện web để theo dõi, điều khiển và cài đặt hệ thống.
@@ -278,7 +279,7 @@ Cụ thể:
 Đối tượng nghiên cứu:
 
 - Giao thức MQTT.
-- Vi điều khiển ESP32-S3, các cảm biến SHT30, BH1750, MC-38, MQ-2 và mô-đun rơ-le 4 kênh.
+- Vi điều khiển ESP32-S3, các cảm biến SHT30, MC-38, MQ-2 và mô-đun rơ-le 4 kênh; độ sáng ước lượng từ camera.
 - Các mô hình ước lượng tư thế người YOLOv8-pose, YOLO26-pose, RTMO.
 - Phương pháp xác định trạng thái hiện diện bằng máy trạng thái.
 
@@ -432,19 +433,18 @@ CRC. Giá trị nhiệt độ và độ ẩm được tính theo công thức c�
 
 Trong đó S_T và S_RH là giá trị 16 bit đọc được từ cảm biến.
 
-### 1.3.3. Cảm biến cường độ ánh sáng BH1750
+### 1.3.3. Đo độ sáng bằng camera
 
-BH1750 là cảm biến đo cường độ ánh sáng của hãng ROHM, cho kết quả trực tiếp theo đơn vị lux [8].
+Thiết kế ban đầu dùng cảm biến ánh sáng BH1750 của hãng ROHM, đo trực tiếp theo đơn vị lux qua I2C [8]. Khi lắp thử,
+module BH1750 bị lỗi kéo dây SDA xuống 0, làm mất luôn SHT30 trên cùng đường I2C. Vì vậy đồ án bỏ BH1750 và ước lượng
+độ sáng ngay từ khung hình của camera mà khối AI đã dùng, không cần thêm linh kiện:
 
-Thông số kỹ thuật chính:
+- Độ sáng được tính từ độ sáng trung bình của các điểm ảnh, quy đổi về thang gần với lux.
+- Khi camera chuyển sang chế độ hồng ngoại (hình đen trắng) thì độ sáng bằng 0, vì cảm biến ánh sáng của camera đã
+  thấy phòng tối.
 
-- Điện áp hoạt động: 2,4 V đến 3,6 V.
-- Chuẩn giao tiếp: I2C, địa chỉ mặc định 0x23.
-- Dải đo: 1 đến 65535 lux.
-
-Cường độ ánh sáng được tính theo công thức: lux = giá trị đọc được / 1,2. Do SHT30 và BH1750 có địa chỉ I2C
-khác nhau nên có thể nối chung một đường I2C, nhưng đồ án cho mỗi cảm biến một đường riêng (ESP32-S3 có hai bộ
-I2C): khi lắp thử, một module BH1750 lỗi kéo dây SDA xuống 0 làm mất luôn SHT30 trên cùng đường.
+Số này không phải lux đo thật, vì camera tự cân sáng, nhưng đủ để phân biệt phòng sáng và phòng tối. Các ngưỡng tối,
+sáng vẫn ghi theo đơn vị lux cho dễ hiểu và chỉnh được trên trang Cài đặt theo số đo thực tế của camera.
 
 ### 1.3.4. Cảm biến cửa MC-38
 
@@ -564,7 +564,7 @@ Chương này trình bày yêu cầu của hệ thống, sơ đồ khối tổng
 |---|---|---|
 | 1 | Nhận biết người | Phát hiện, theo dõi nhiều người; xác định khu vực (phòng khách, vùng ghế sofa, cửa chính, lối sang khu khác). Tư thế vẫn được tính nhưng không dùng để điều khiển và không hiển thị |
 | 2 | Theo dõi hiện diện | Kết luận phòng có người, người sang khu khác, đang chờ xác minh đi vắng, đã đi vắng hoặc chưa rõ |
-| 3 | Thu thập môi trường | Đo nhiệt độ, độ ẩm, ánh sáng mỗi 10 giây, khí ga mỗi 2 giây; báo trạng thái cửa ngay khi thay đổi |
+| 3 | Thu thập môi trường | Đo nhiệt độ, độ ẩm mỗi 10 giây, khí ga mỗi 2 giây; ước lượng độ sáng từ camera; báo trạng thái cửa ngay khi thay đổi |
 | 4 | Tự động điều khiển | Có người và tối thì bật đèn; ngồi ở ghế đủ lâu thì bật quạt phòng khách, rời ghế thì tắt; ban đêm dùng đèn ngủ thay đèn chính |
 | 5 | Ưu tiên lệnh tay | Người dùng bật/tắt bằng tay thì hệ thống không tự làm ngược lại |
 | 6 | Cảnh báo | Đi vắng mà thiết bị còn bật thì kêu còi và hiện cảnh báo, có nhắc lại; rò ga thì kêu còi, bật quạt hút và hiện cảnh báo |
@@ -644,7 +644,7 @@ Riêng cảnh báo rò ga không phụ thuộc có người hay không: bất c�
 | 1800 và 1440 | Số đo ga từ 1800 trở lên thì báo động; xuống dưới 1440 (80% của 1800) mới hết báo động | Hai ngưỡng cách xa nhau để còi không bật tắt liên tục khi số đo dao động quanh một ngưỡng |
 
 **Đơn vị lux.** Lux (lx) là đơn vị đo độ sáng chiếu lên một bề mặt. 1 lux là độ sáng khi ánh sáng 1 lumen chiếu đều
-lên 1 m². Cảm biến BH1750 đo chính xác tới 1 lux. Để so sánh: phòng tối chỉ bật đèn ngủ khoảng 5 đến 30 lux, phòng
+lên 1 m². Đồ án ước lượng độ sáng từ ảnh camera (mục 1.3.3). Để so sánh: phòng tối chỉ bật đèn ngủ khoảng 5 đến 30 lux, phòng
 bật đèn trần khoảng 100 đến 300 lux, cạnh cửa sổ ban ngày từ 500 lux trở lên.
 
 **Số đo khí ga 0 đến 4095.** Cảm biến MQ-2 xuất ra một điện áp: càng nhiều khí ga thì điện áp càng cao. ESP32-S3 đổi
@@ -727,7 +727,7 @@ Chức năng của từng khối:
 - Khối camera: quan sát căn phòng và truyền hình ảnh về máy tính qua giao thức RTSP.
 - Khối AI: đọc hình ảnh từ camera, phát hiện người, xác định khu vực của người (và tư thế, nhưng tư thế không
   được dùng để điều khiển) rồi gửi kết quả lên MQTT broker.
-- Khối cảm biến (ESP32-S3): đo nhiệt độ, độ ẩm, ánh sáng, nồng độ khí ga, đọc trạng thái cửa, điều khiển còi và
+- Khối cảm biến (ESP32-S3): đo nhiệt độ, độ ẩm, nồng độ khí ga, đọc trạng thái cửa, điều khiển còi và
   mô-đun rơ-le 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
 - Khối xử lý trung tâm (Hub): nhận toàn bộ dữ liệu, xác định trạng thái hiện diện, ra quyết định điều khiển,
   gửi lệnh đến thiết bị và lưu dữ liệu vào cơ sở dữ liệu.
@@ -735,7 +735,7 @@ Chức năng của từng khối:
 - Khối giao diện (Dashboard): hiển thị thông tin và nhận thao tác của người dùng.
 
 Trong quá trình hoạt động, camera truyền hình ảnh về khối AI. Khối AI xử lý các khung hình và
-mỗi giây gửi một tin lên MQTT broker cho biết trong hình có bao nhiêu người và mỗi người ở khu vực nào. Đồng thời ESP32-S3 cứ 10 giây gửi một tin chứa nhiệt độ, độ ẩm, ánh sáng và cứ 2 giây gửi một tin chứa số đo khí ga. Hub nhận các tin này, xác định trạng
+mỗi giây gửi một tin lên MQTT broker cho biết trong hình có bao nhiêu người, mỗi người ở khu vực nào và độ sáng của phòng. Đồng thời ESP32-S3 cứ 10 giây gửi một tin chứa nhiệt độ, độ ẩm và cứ 2 giây gửi một tin chứa số đo khí ga. Hub nhận các tin này, xác định trạng
 thái hiện diện của căn phòng, sau đó so sánh với các điều kiện điều khiển. Nếu thỏa mãn điều kiện thì Hub gửi
 lệnh bật đến khối điều khiển ổ cắm hoặc đến ESP32-S3 (với các thiết bị nối qua rơ-le). Khi phát hiện cả nhà đã đi vắng mà thiết bị vẫn còn bật thì Hub gửi lệnh
 bật còi đến ESP32-S3 và hiển thị cảnh báo trên giao diện. Khi số đo khí ga vượt ngưỡng, Hub bật còi và quạt hút.
@@ -756,18 +756,17 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | 2 | Ổ cắm Wi-Fi Tapo P100 | 1 | Đóng cắt nguồn cho đèn chính |
 | 3 | ESP32-S3 DevKitC-1 N16R8 (flash 16 MB, PSRAM 8 MB) | 1 | Vi điều khiển của nút cảm biến |
 | 4 | SHT30 I2C dạng đầu dò | 1 | Đo nhiệt độ, độ ẩm |
-| 5 | BH1750 GY-302 | 1 | Đo cường độ ánh sáng |
-| 6 | MC-38 loại NC | 1 | Phát hiện cửa mở/đóng |
-| 7 | Mô-đun còi buzzer MH-FMD (thụ động, kích mức thấp) | 1 | Phát âm thanh cảnh báo |
-| 8 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO4) |
-| 9 | Mô-đun rơ-le 4 kênh 5V (jumper mức kích đặt ở H) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
-| 10 | Quạt DC 12 V (quạt phòng khách) | 1 | Tải nối kênh rơ-le 2, bật khi có người ngồi ở ghế đủ lâu |
-| 11 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
-| 12 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
-| 13 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
-| 14 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho cuộn rơ-le |
-| 14b | Mô-đun hạ áp XL4016 8 A (vào 8-40 V, ra 1,25-36 V) | 1 | Chỉnh ra 3,3 V cấp thẳng cho ESP32-S3, cảm biến, còi và phần điều khiển rơ-le |
-| 15 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
+| 5 | MC-38 loại NC | 1 | Phát hiện cửa mở/đóng |
+| 6 | Mô-đun còi buzzer MH-FMD (thụ động, kích mức thấp) | 1 | Phát âm thanh cảnh báo |
+| 7 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO4) |
+| 8 | Mô-đun rơ-le 4 kênh 5V (jumper mức kích đặt ở H) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
+| 9 | Quạt DC 12 V (quạt phòng khách) | 1 | Tải nối kênh rơ-le 2, bật khi có người ngồi ở ghế đủ lâu |
+| 10 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
+| 11 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
+| 12 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
+| 13 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho cuộn rơ-le |
+| 13b | Mô-đun hạ áp XL4016 8 A (vào 8-40 V, ra 1,25-36 V) | 1 | Chỉnh ra 3,3 V cấp thẳng cho ESP32-S3, cảm biến, còi và phần điều khiển rơ-le |
+| 14 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
 
 ### 2.3.2. Sơ đồ kết nối
 
@@ -791,8 +790,7 @@ hình dùng khi lắp mạch thật.
 2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
    - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
    - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
-   - SHT30 (nhiệt độ, độ ẩm) dùng đường I2C thứ nhất: GPIO9 và GPIO10. BH1750 (ánh sáng) dùng đường I2C thứ hai:
-     GPIO11 và GPIO12.
+   - SHT30 (nhiệt độ, độ ẩm) dùng đường I2C: GPIO9 và GPIO10. Độ sáng lấy từ camera nên không có cảm biến ánh sáng.
 3. **Đường tín hiệu, từ ESP32-S3 ra.**
    - GPIO5 điều khiển còi.
    - GPIO15 đến GPIO18 điều khiển 4 kênh rơ-le.
@@ -804,13 +802,12 @@ hình dùng khi lắp mạch thật.
 - Màu dây: đỏ là 3,3 V, cam là 5 V, đen là GND, đỏ sẫm là +12 V, xanh đậm là 0 V của phần tải. GND (mát) là mức 0 V
   của phần điều khiển. Các dây tín hiệu có màu riêng để dễ lần theo.
 - Chấm tròn đặc ở chỗ hai dây gặp nhau là có nối. Hai dây cắt nhau mà không có chấm là không nối.
-- Dấu "×" ở một chân (DO của MQ-2, ADDR của BH1750) nghĩa là chân đó để trống.
+- Dấu "×" ở một chân (DO của MQ-2, chân 5V của ESP32-S3) nghĩa là chân đó để trống.
 
 **Vì sao làm như vậy?**
 
 - Chân của ESP32-S3 chỉ chịu được tối đa 3,3 V. Vì vậy mọi mô-đun gửi tín hiệu vào ESP32-S3 đều được nuôi bằng 3,3 V.
   Nếu nuôi bằng 5 V, tín hiệu có thể làm hỏng chân ESP32-S3, hoặc còi và rơ-le không tắt được.
-- Mỗi cảm biến I2C một đường riêng (ESP32-S3 có hai bộ I2C): một cảm biến hỏng không làm mất cảm biến kia.
 - MQ-2 nối vào GPIO4 vì chân này thuộc bộ ADC1 (kênh ADC1_CH3), vẫn đọc được điện áp khi Wi-Fi đang bật.
 - Các chân được chọn tránh chân strapping, chân USB và các chân flash, PSRAM octal đã bị chiếm trên bản N16R8.
 - Quạt và đèn chạy điện 12 V, tách riêng khỏi mạch điều khiển qua tiếp điểm rơ-le. Như vậy dòng điện lớn của tải
@@ -828,10 +825,10 @@ hình dùng khi lắp mạch thật.
 | 4 đến 35 V, 1 đến 30 V, 3 A | LM2596 nhận điện vào 4 đến 35 V, cho ra 1 đến 30 V (chỉnh bằng biến trở), dòng ra tối đa 3 A | Nhận được 24 V và chỉnh ra được cả 5 V lẫn 12 V |
 | 5 V | Nuôi cuộn hút rơ-le (chân JD-VCC) | 4 cuộn rơ-le khoảng 4 × 70 = 280 mA, nhỏ hơn nhiều 3 A |
 | 12 V | Nuôi quạt và đèn qua tiếp điểm rơ-le | Điện áp phổ biến của quạt và đèn LED DC |
-| 3,3 V | Điện áp làm việc của ESP32-S3, do XL4016 cấp thẳng vào chân 3V3 | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA (đỉnh tới 500 mA) cộng 150 mA của MQ-2; bộ ổn áp trên bo bị sụt áp ở mức này, XL4016 (8 A) dư nhiều. Chân ESP32-S3 chịu tối đa 3,3 V; BH1750 chịu tối đa 3,6 V |
+| 3,3 V | Điện áp làm việc của ESP32-S3, do XL4016 cấp thẳng vào chân 3V3 | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA (đỉnh tới 500 mA) cộng 150 mA của MQ-2; bộ ổn áp trên bo bị sụt áp ở mức này, XL4016 (8 A) dư nhiều. Chân ESP32-S3 chịu tối đa 3,3 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
 | GPIO18, 17, 16, 15... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
-| 0x44, 0x23 | Địa chỉ I2C của SHT30 và BH1750, viết dạng thập lục phân (bằng 68 và 35) | Địa chỉ mặc định của từng cảm biến (chân ADDR bỏ trống); mỗi cảm biến nằm trên một đường I2C riêng |
+| 0x44 | Địa chỉ I2C của SHT30, viết dạng thập lục phân (bằng 68) | Địa chỉ mặc định của cảm biến (chân ADDR bỏ trống) |
 
 **Hai chi tiết dễ nhầm khi lắp rơ-le**
 
@@ -845,10 +842,9 @@ hình dùng khi lắp mạch thật.
 
 | Linh kiện | Chân linh kiện | Chân ESP32-S3 |
 |---|---|---|
-| SHT30, BH1750 | VCC | 3V3 (đường 3,3 V của XL4016) |
-| SHT30, BH1750 | GND | GND |
-| SHT30 | SDA, SCL | GPIO9, GPIO10 (I2C thứ nhất) |
-| BH1750 | SDA, SCL | GPIO11, GPIO12 (I2C thứ hai); ADDR để trống |
+| SHT30 | VCC | 3V3 (đường 3,3 V của XL4016) |
+| SHT30 | GND | GND |
+| SHT30 | SDA, SCL | GPIO9, GPIO10 (I2C) |
 | MC-38 | Dây 1 | GPIO6 (kéo lên bên trong) |
 | MC-38 | Dây 2 | GND |
 | Mô-đun buzzer | VCC | 3V3 |
@@ -868,8 +864,7 @@ hình dùng khi lắp mạch thật.
 
 Giải thích sơ đồ kết nối:
 
-- SHT30 nối đường I2C thứ nhất (GPIO9 là SDA, GPIO10 là SCL), BH1750 nối đường I2C thứ hai (GPIO11 là SDA,
-  GPIO12 là SCL). Tách hai đường để một cảm biến lỗi giữ dây SDA ở mức 0 không làm mất cảm biến còn lại.
+- SHT30 nối đường I2C (GPIO9 là SDA, GPIO10 là SCL). Không có cảm biến ánh sáng: độ sáng lấy từ camera (mục 1.3.3).
 - Cảm biến cửa MC-38 nối giữa GPIO6 và GND, chân GPIO6 được cấu hình điện trở kéo lên. Khi cửa đóng chân
   GPIO6 ở mức thấp, khi cửa mở chân GPIO6 ở mức cao. Với cách nối này nếu dây cảm biến bị đứt thì hệ thống
   hiểu là cửa đang mở.
@@ -921,7 +916,7 @@ Các khối trong hệ thống trao đổi dữ liệu qua MQTT. Dữ liệu tro
 
 | Chủ đề | Chiều | Tần suất | Nội dung |
 |---|---|---|---|
-| `home/sensor/esp1/env` | ESP32-S3 → Hub | 10 giây | `ts`, `temp_c`, `humidity`, `lux` |
+| `home/sensor/esp1/env` | ESP32-S3 → Hub | 10 giây | `ts`, `temp_c`, `humidity` |
 | `home/sensor/esp1/gas` | ESP32-S3 → Hub | 2 giây (sau 60 giây sấy nóng) | `ts`, `raw` (ADC thô 0 đến 4095) |
 | `home/sensor/esp1/door` | ESP32-S3 → Hub | khi đổi, retained | `ts`, `open` |
 | `home/sensor/esp1/status` | ESP32-S3 → Hub | retained, LWT | `ts`, `online` |
@@ -944,7 +939,7 @@ Tất cả các tin đều có trường `ts` là thời điểm gửi tin theo 
 Ví dụ một tin môi trường do ESP32-S3 gửi:
 
 ```json
-{"ts": "2026-11-21T11:28:44Z", "temp_c": 28.0, "humidity": 60.0, "lux": 150}
+{"ts": "2026-11-21T11:28:44Z", "temp_c": 28.0, "humidity": 60.0}
 ```
 
 ## 2.5. Thiết kế khối AI
@@ -1167,7 +1162,7 @@ lần đánh giá, tức ít nhất 1 lần mỗi giây.
 
 | Con số | Ý nghĩa | Vì sao chọn |
 |---|---|---|
-| E | Độ sáng của phòng, đơn vị lux, đo bằng BH1750 | |
+| E | Độ sáng của phòng, đơn vị lux, ước lượng từ ảnh camera (mục 1.3.3) | |
 | 50 lux | Dưới mức này là "phòng tối", được phép bật đèn | Phòng buổi tối không bật đèn trần chỉ khoảng 5 đến 30 lux |
 | 400 lux, 10 phút | Sáng từ 400 lux trở lên liên tục 10 phút thì coi là trời đã sáng, tắt đèn | Cảm biến đo cả ánh sáng của chính bóng đèn. Đèn bật thì phòng chỉ khoảng 100 đến 300 lux, chưa tới 400 lux, nên đèn không tự tắt ngay sau khi bật. 10 phút bỏ qua thay đổi thoáng qua như mây che hay người đi qua cảm biến |
 | 22 giờ đến 6 giờ | Khung giờ đêm mặc định, theo giờ của máy chạy Hub | Giờ ngủ thông thường; chỉnh được trên trang cài đặt |
@@ -1446,7 +1441,7 @@ Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên Platfo
 | 80% | Ngưỡng hết rò ga bằng 80% ngưỡng báo | Độ trễ, xem Hình 2.9 |
 | 5 giây | Khoảng cách giữa hai lần thử nối lại MQTT | Không thử dồn dập khi broker đang khởi động lại |
 | 50 ms | Chân cửa phải giữ nguyên 50 mili giây (1 ms = 1/1000 giây) mới tính là cửa đổi trạng thái | Lúc đóng mở cửa, tiếp điểm bị rung (dội) tạo nhiều lần đổi giả |
-| 10 giây | Chu kỳ đọc SHT30, BH1750 và gửi tin env | Nhiệt độ, độ ẩm, ánh sáng thay đổi chậm; chỉnh được từ 2 đến 3600 giây trên trang cài đặt |
+| 10 giây | Chu kỳ đọc SHT30 và gửi tin env | Nhiệt độ, độ ẩm thay đổi chậm; chỉnh được từ 2 đến 3600 giây trên trang cài đặt |
 | NTP | Giao thức lấy giờ chuẩn qua mạng | Mỗi tin gửi đi phải kèm thời gian (ts), nên phải có giờ trước khi gửi |
 
 Chi tiết từng bước:
@@ -1459,10 +1454,10 @@ Chi tiết từng bước:
   khi rơ-le đổi trạng thái và mỗi khi nối lại MQTT, ESP32-S3 báo trạng thái các kênh lên `home/device/{id}/state`.
 - ESP32-S3 đọc trạng thái chân GPIO6. Nếu trạng thái thay đổi và giữ ổn định trong 50 ms thì gửi tin trạng thái
   cửa.
-- Sau mỗi 10 giây, ESP32-S3 đọc cảm biến SHT30 và BH1750 rồi gửi tin môi trường. SHT30 không phản hồi thì không gửi
-  tin. BH1750 không phản hồi thì vẫn gửi nhiệt độ, độ ẩm và bỏ trường `lux`; khi đó Hub dùng độ sáng ước lượng từ
-  camera (AI gửi kèm trong tin trạng thái): độ sáng trung bình của khung hình, hoặc 0 khi hình đen trắng vì camera đã
-  bật hồng ngoại (cảm biến ánh sáng trong camera thấy tối).
+- Sau mỗi 10 giây, ESP32-S3 đọc cảm biến SHT30 rồi gửi tin môi trường (nhiệt độ, độ ẩm). SHT30 không phản hồi thì
+  không gửi tin. Tin không có trường `lux`; Hub điền độ sáng ước lượng từ camera (AI gửi kèm trong tin trạng thái,
+  dùng nếu mới trong 30 giây): độ sáng trung bình của khung hình, hoặc 0 khi hình đen trắng vì camera đã bật hồng
+  ngoại (cảm biến ánh sáng trong camera thấy tối).
 - Sau 60 giây đầu (thời gian sấy nóng MQ-2), cứ 2 giây ESP32-S3 đọc MQ-2 trên GPIO4 và gửi tin khí ga. Khi giá trị
   đọc được lớn hơn hoặc bằng ngưỡng, ESP32-S3 tự bật còi và quạt hút (kênh rơ-le 1) ngay mà không chờ Hub; mức ngưỡng
   nhận từ Hub qua `home/sensor/config` (mặc định 1800). Cảnh báo chỉ hết khi giá trị xuống dưới 80% ngưỡng. Việc đo

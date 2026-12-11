@@ -68,7 +68,7 @@ def fig_wiring():
     esp = {}
     for name, y in [("GPIO4", 4.6), ("GPIO5", 1.2), ("GPIO6", -3.2)]:
         pin(ax, -2, y, name, "L"); esp[name] = (-2, y)
-    for name, y in [("GPIO9 (SDA)", 5.8), ("GPIO10 (SCL)", 5.2), ("GPIO11 (SDA)", 1.8), ("GPIO12 (SCL)", 1.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]:
+    for name, y in [("GPIO9 (SDA)", 5.8), ("GPIO10 (SCL)", 5.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]:
         pin(ax, 2, y, name, "R"); esp[name] = (2, y)
     for name, x in [("3V3", -1), ("5V", 1)]:
         ax.text(x, 7.85, name, ha="center", va="top", fontsize=7.5); dot(ax, x, 8, "#555")
@@ -118,22 +118,15 @@ def fig_wiring():
     line(ax, [(-7, -3.2), esp["GPIO6"]], CSIG[2], 1.6)
     tap(-4.2, -7, LG, CGND)
     # chân 3V3 bên trái chỉ cần tới hàng VCC thấp nhất (mô-đun còi)
-    # bên phải: SHT30, BH1750, mô-đun rơ-le
+    # bên phải: SHT30, mô-đun rơ-le
     box(ax, 7, 4.6, 11.5, 7.9, "SHT30", sub="nhiệt độ,\nđộ ẩm", tx=10.1)
     for n, y in [("VCC", 7.0), ("GND", 6.4), ("SDA", 5.8), ("SCL", 5.2)]:
         pin(ax, 7, y, n, "L")
-    box(ax, 7, 0.4, 11.5, 3.9, "BH1750", sub="GY-302,\nánh sáng", tx=10.1)
-    for n, y in [("VCC", 3.0), ("GND", 2.4), ("SDA", 1.8), ("SCL", 1.2), ("ADDR", 0.6)]:
-        pin(ax, 7, y, n, "L")
     line(ax, [(R3, 7.0), (R3, YT3)], C3V3, 2)
     tap(7.0, 7, R3, C3V3); tap(6.4, 7, RG, CGND)
-    tap(3.0, 7, R3, C3V3); tap(2.4, 7, RG, CGND)
-    line(ax, [(7, 0.6), (6.6, 0.6)], "#999"); ax.text(6.55, 0.6, "×", va="center", ha="right", color="#999", fontsize=8)
-    # hai bus I2C riêng: SHT30 trên GPIO9/10, BH1750 trên GPIO11/12
+    # SHT30 trên I2C GPIO9/10; ánh sáng ước lượng từ camera nên không còn BH1750
     line(ax, [esp["GPIO9 (SDA)"], (7, 5.8)], CSIG[3], 1.6)
     line(ax, [esp["GPIO10 (SCL)"], (7, 5.2)], CSIG[4], 1.6)
-    line(ax, [esp["GPIO11 (SDA)"], (7, 1.8)], CSIG[3], 1.6)
-    line(ax, [esp["GPIO12 (SCL)"], (7, 1.2)], CSIG[4], 1.6)
 
     box(ax, 7, -10.2, 11.5, -0.4, "Rơ-le\n4 kênh\n5 V", sub=None, tx=10.3)
     ax.texts[-1].set_position((10.3, -0.9)); ax.texts[-1].set_va("top")
@@ -321,7 +314,7 @@ def fig_light_flow():
     f.edge("cmdoff.B", "e.R", via=[(10.5, -14.2)])
     for k, y in [("occ", -3.7), ("night", -5.8), ("dark", -8.0), ("guard", -10.1)]:
         f.edge(f"{k}.L", "e.L", "Có" if k == "night" else "Không", via=[(-4.5, y), (-4.5, -14.2)] if k == "occ" else [(-4.5, y)], lpos=(-0.4, y + 0.2))
-    f.note(-6.3, -15.2, "E: cường độ ánh sáng đo bởi BH1750. Các ngưỡng, thời gian là giá trị mặc định, sửa được trên trang Cài đặt.")
+    f.note(-6.3, -15.2, "E: cường độ ánh sáng ước lượng từ ảnh camera. Các ngưỡng, thời gian là giá trị mặc định, sửa được trên trang Cài đặt.")
     f.save("hinh-luu-do-den.png")
 
 
@@ -408,7 +401,7 @@ def fig_alert_flow():
 def fig_esp_flow():
     f = Flow((-7, 15), (-17.2, 1))
     f.term("s", 3, 0, "Cấp nguồn")
-    f.proc("init", 3, -1.5, "Đặt mức tắt cho 4 chân rơ-le, còi; khởi tạo\nI2C, BH1750; nối Wi-Fi; lấy giờ NTP", w=6.4, h=1.1)
+    f.proc("init", 3, -1.5, "Đặt mức tắt cho 4 chân rơ-le, còi; khởi tạo\nI2C, SHT30; nối Wi-Fi; lấy giờ NTP", w=6.4, h=1.1)
     f.dec("gas", 3, -3.6, "Đã qua 60 giây sấy\nvà đủ 2 giây?", w=5.0, h=1.6)
     f.proc("rg", 10.6, -3.6, "Đọc MQ-2 (GPIO4), gửi tin gas\nnếu đã nối MQTT; so ngưỡng\ncó trễ 80%", w=5.4, h=1.3)
     f.dec("hi", 10.6, -5.9, "Vượt ngưỡng?", w=3.6, h=1.4)
@@ -419,7 +412,7 @@ def fig_esp_flow():
     f.dec("door", 3, -10.6, "Cửa đổi trạng thái\n(ổn định 50 ms)?", w=5.0, h=1.6)
     f.io("pd", 9.6, -10.6, "Gửi tin door", w=3.4)
     f.dec("env", 3, -12.9, "Đủ chu kỳ 10 giây?", w=4.6, h=1.4)
-    f.proc("re", 9.6, -12.9, "Đọc SHT30, BH1750", w=3.8)
+    f.proc("re", 9.6, -12.9, "Đọc SHT30", w=3.8)
     f.io("pe", 9.6, -14.6, "Gửi tin env", w=3.4)
     f.edge("s.B", "init.T"); f.edge("init.B", "gas.T")
     f.edge("gas.R", "rg.L", "Có"); f.edge("rg.B", "hi.T"); f.edge("hi.B", "act.T", "Có")
@@ -456,7 +449,7 @@ def fig_block():
     fig, ax = canvas(12.4, 6.2, (-1.6, 25), (-0.6, 12.6))
     # thiết bị trong phòng
     box(ax, 0, 10, 5, 12, "Camera Tapo C222", sub="RTSP, 4MP")
-    box(ax, 0, 6.2, 5, 9.2, "Nút cảm biến ESP32-S3", sub="SHT30, BH1750, MC-38,\nMQ-2, còi, rơ-le 4 kênh")
+    box(ax, 0, 6.2, 5, 9.2, "Nút cảm biến ESP32-S3", sub="SHT30, MC-38, MQ-2,\ncòi, rơ-le 4 kênh")
     box(ax, 0, 3.4, 5, 5.4, "Ổ cắm Tapo P100", sub="đèn chính")
     box(ax, 0, 0, 5, 2.6, "Quạt, đèn ngủ, quạt hút", sub="12 V DC qua rơ-le", fc="#fff7e6")
     ax.plot([0, -0.6, -0.6], [7.0, 7.0, 1.3], color="black", lw=1.2)
@@ -529,7 +522,7 @@ def fig_model():
     cols = [
         ("1. THU THẬP", "Hệ thống thấy gì?", "#fff3cd", [
             "Camera + AI:", "  có mấy người, ở vùng nào", "Cảm biến cửa:", "  cửa đang mở hay đóng",
-            "BH1750: phòng sáng hay tối", "SHT30: nhiệt độ, độ ẩm", "MQ-2: có khí ga không",
+            "Camera: phòng sáng hay tối", "SHT30: nhiệt độ, độ ẩm", "MQ-2: có khí ga không",
             "Đồng hồ: mấy giờ, ngày/đêm", "Thiết bị nào đang bật"]),
         ("2. HIỂU TÌNH HUỐNG", "Trong nhà đang thế nào?", "#e8f0fe", [
             "Chọn 1 trong 5 trạng thái:", "", "• Có người trong phòng", "• Người ở khu khác",

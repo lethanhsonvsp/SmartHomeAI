@@ -187,7 +187,6 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | Linh kiện | Nối |
 |---|---|
 | SHT30 (nhiệt độ, độ ẩm) | VCC → 3V3, GND → GND, SDA → GPIO9, SCL → GPIO10 |
-| BH1750 GY-302 (ánh sáng) | VCC → 3V3, GND → GND, SDA → GPIO11, SCL → GPIO12; ADDR bỏ trống (đường I2C riêng) |
 | MC-38 (cửa) | một dây → GPIO6, dây kia → GND |
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
@@ -228,7 +227,7 @@ kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 v�
 3. Tắt "Mô phỏng cảm biến (ESP32-S3)" trên Dashboard.
 
 **Bạn sẽ thấy.** Cửa sổ monitor in `MQTT đã nối`, một dòng `config: ...` (cấu hình nhận từ Hub), rồi mỗi
-10 giây một dòng `env {...}`. Trên Dashboard, che tay lên BH1750 thì lux giảm; tách nam châm khỏi MC-38 thì
+10 giây một dòng `env {...}`. Dòng `env` không có `lux`: Dashboard hiện lux ước lượng từ camera (cần chạy AI), che ống kính thì lux giảm; tách nam châm khỏi MC-38 thì
 Cửa báo "Mở". MQ-2 cần sấy nóng 60 giây sau khi cấp điện, sau đó mỗi 2 giây gửi một tin `gas` (ô Khí ga trên
 Dashboard hiện `raw / 4095`). Trong Dashboard, bấm các nút relay thì monitor in `relay1 on`, `fan off`... và relay kêu tách.
 Thử rò ga: đưa bật lửa gas (không đánh lửa) lại gần MQ-2 cho `raw` vượt 1800: còi kêu, quạt hút (relay 1) bật, Dashboard
