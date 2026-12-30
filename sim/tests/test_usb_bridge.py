@@ -20,6 +20,11 @@ def test_parse_rejects_bad_payload():
         parse('@n home/sensor/esp1/env {"ts":"2026-12-09T10:00:00Z","temp_c":"nóng","humidity":80}')
 
 
+def test_heartbeat_mang_gio_may_tinh(monkeypatch):
+    monkeypatch.setattr(usb_bridge.time, "time", lambda: 1800000000.7)
+    assert usb_bridge.heartbeat() == b"@time 1800000000\n"
+
+
 def test_windows_chon_cong_esp_bo_qua_com1(monkeypatch):
     from types import SimpleNamespace as P
     monkeypatch.setattr(usb_bridge.sys, "platform", "win32")

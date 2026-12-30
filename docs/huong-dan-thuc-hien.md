@@ -235,7 +235,7 @@ nóng. Khóa từ (mất điện là mở) thì nối vào NC thay cho NO, firmw
 **Làm.** Cần PlatformIO (tiện ích mở rộng của VS Code).
 1. Chép `firmware/esp32/include/secrets.example.h` thành `secrets.h`, điền `MQTT_HOST` là IP mặc định của máy
    chạy Docker (không phải `localhost`). Wi-Fi không điền ở đây (xem "Đổi Wi-Fi" bên dưới).
-2. Cắm cáp vào cổng USB-C ghi "USB" của bo (firmware in log ra cổng này). Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi
+2. Cắm cáp vào cổng USB-C "USB" hoặc "COM" của bo (firmware in log ra cả hai), đóng ứng dụng nếu đang chạy vì nó giữ cổng. Trong thư mục `firmware/esp32`: `pio run -t upload`, rồi
    `pio device monitor`. Nếu không nạp được: giữ nút BOOT, nhấn RST, thả BOOT rồi nạp lại.
 3. Tắt "Mô phỏng cảm biến (ESP32-S3)" trên Dashboard.
 

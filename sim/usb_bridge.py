@@ -1,6 +1,7 @@
 """Cầu USB: khi ESP32-S3 mất MQTT (Wi-Fi hỏng), firmware gửi tin qua cổng USB dạng "@r topic json" (r: retained)
 hoặc "@n topic json"; cầu này đưa lên Mosquitto trên máy nên Hub vẫn nhận như thường. Chiều xuống: lệnh relay, còi,
 cấu hình trên broker được ghi xuống USB dạng "@topic json"; firmware chỉ dùng khi đang mất MQTT.
+Mỗi 5 giây gửi "@time <giây Unix>": báo cầu còn sống và cho bo mượn giờ máy tính khi không có Internet (NTP).
 Dòng không bắt đầu bằng "@" là log của firmware, in ra như cũ."""
 import glob, json, sys, threading, time
 
@@ -22,6 +23,10 @@ def parse(line: str):
     payload = json.loads(body)
     validate(topic, payload)
     return topic, payload, line[1] == "r"
+
+
+def heartbeat() -> bytes:
+    return f"@time {int(time.time())}\n".encode()
 
 
 def find_port():
@@ -52,7 +57,7 @@ def run(host="localhost", port=1883, dev=None):
             with lock:
                 if ser is not None:
                     try:
-                        ser.write(b"@ping\n")
+                        ser.write(heartbeat())
                     except serial.SerialException:
                         pass
             time.sleep(5)
@@ -66,7 +71,7 @@ def run(host="localhost", port=1883, dev=None):
             time.sleep(2)
             continue
         try:
-            s = serial.Serial(path, 115200, timeout=1)
+            s = serial.Serial(path, 115200, timeout=1, write_timeout=1)
         except serial.SerialException as e:
             print(f"không mở được {path}: {e}", flush=True)
             time.sleep(2)

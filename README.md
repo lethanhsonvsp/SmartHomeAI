@@ -15,7 +15,7 @@ Nhà thông minh tự chủ: nhận diện hành động, theo dõi hiện diệ
 ## Chạy trên Windows (không cần Docker)
 Nháy đúp `run.bat` ở thư mục gốc. Lần đầu nó tạo môi trường Python, tải mô hình YOLOv8m, dựng mã (mất vài phút; thiếu .NET 10, Python hay Mosquitto thì cài bằng `winget`), các lần sau chỉ kiểm tra rồi mở http://localhost:5037. Đóng cửa sổ đó là tắt ứng dụng.
 
-ESP32-S3 thật cần nối được vào Mosquitto qua mạng LAN. Nếu Mosquitto chạy dạng dịch vụ Windows, mặc định nó chỉ nhận kết nối từ chính máy đó: thêm `listener 1883` và `allow_anonymous true` vào `C:\Program Files\mosquitto\mosquitto.conf`, khởi động lại dịch vụ và mở cổng 1883 ở Windows Firewall (chỉ làm trong mạng nhà tin cậy). Cắm ESP32-S3 bằng cáp USB thì không cần bước này.
+ESP32-S3 thật cần nối được vào Mosquitto qua mạng LAN. Nếu Mosquitto chạy dạng dịch vụ Windows, mặc định nó chỉ nhận kết nối từ chính máy đó: thêm `listener 1883` và `allow_anonymous true` vào `C:\Program Files\mosquitto\mosquitto.conf`, khởi động lại dịch vụ và mở cổng 1883 ở Windows Firewall (chỉ làm trong mạng nhà tin cậy). Cắm ESP32-S3 bằng cáp USB (cổng "USB" hay "COM" của bo đều được) thì không cần bước này, cũng không cần Wi-Fi: dữ liệu, lệnh và giờ đều đi qua cáp. Muốn nạp firmware thì đóng `run.bat` trước vì ứng dụng đang giữ cổng COM.
 
 ## Chạy nhanh trên Linux (Debian/Ubuntu)
     ./run.sh      # cài .NET 10, Python venv, Docker, mô hình pose, dựng mã, bật Mosquitto

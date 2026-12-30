@@ -403,8 +403,8 @@ Thông số kỹ thuật chính:
 - Kết nối không dây: Wi-Fi 2.4 GHz (802.11 b/g/n), Bluetooth 5 (LE).
 - Điện áp hoạt động của chân GPIO: 3,3 V.
 - Nguồn cấp: 5 V qua cổng USB-C hoặc chân 5V.
-- Hai cổng USB-C: cổng "COM" qua chip chuyển USB-UART (dùng để nạp firmware và xem log) và cổng "USB" nối thẳng
-  USB của chip.
+- Hai cổng USB-C: cổng "COM" qua chip chuyển USB-UART và cổng "USB" nối thẳng USB của chip. Cả hai đều
+  dùng được để nạp firmware, xem log và truyền dữ liệu qua cáp khi mất MQTT.
 - Hai bộ ADC 12 bit: ADC1 (GPIO1 đến GPIO10) và ADC2 (GPIO11 đến GPIO20).
 - Hỗ trợ các chuẩn giao tiếp: I2C, SPI, UART, USB.
 
@@ -1454,7 +1454,7 @@ Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên Platfo
 **Đọc hình thế nào?**
 
 1. **Khi vừa cấp điện:** đặt các chân rơ-le và còi về mức "tắt" trước tiên; khởi tạo cảm biến; kết nối Wi-Fi; lấy
-   giờ chuẩn qua mạng (NTP).
+   giờ chuẩn qua mạng (NTP); không có Internet thì lấy giờ của máy tính qua cáp USB.
 2. **Vòng lặp chính, lặp mãi:**
    - Đến lượt đo ga (mỗi 2 giây) thì đọc MQ-2. Vượt ngưỡng thì tự bật còi và quạt hút, không chờ Hub.
    - Khóa cửa đã mở đủ 3 giây thì ngắt điện. Đọc HC-SR505 để bật hoặc tắt quạt kênh 4 (Hình 2.8b).
@@ -1482,7 +1482,7 @@ Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên Platfo
 | 5 giây | Khoảng cách giữa hai lần thử nối lại MQTT | Không thử dồn dập khi broker đang khởi động lại |
 | 50 ms | Chân cửa phải giữ nguyên 50 mili giây (1 ms = 1/1000 giây) mới tính là cửa đổi trạng thái | Lúc đóng mở cửa, tiếp điểm bị rung (dội) tạo nhiều lần đổi giả |
 | 10 giây | Chu kỳ đọc SHT30 và gửi tin env | Nhiệt độ, độ ẩm thay đổi chậm; chỉnh được từ 2 đến 3600 giây trên trang cài đặt |
-| NTP | Giao thức lấy giờ chuẩn qua mạng | Mỗi tin gửi đi phải kèm thời gian (ts), nên phải có giờ trước khi gửi |
+| NTP | Giao thức lấy giờ chuẩn qua mạng | Mỗi tin gửi đi phải kèm thời gian (ts), nên phải có giờ trước khi gửi; không có Internet thì lấy giờ máy tính qua cáp USB |
 
 Chi tiết từng bước:
 
