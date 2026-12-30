@@ -63,12 +63,12 @@ Xin chân thành cảm ơn!
 camera IP kết hợp với mô hình ước lượng tư thế người để nhận biết trong phòng có người hay không và người đang ở
 khu vực nào. Tư thế người cũng được nghiên cứu và đánh giá, nhưng do camera gắn trần dễ nhầm ngồi với nằm
 nên chưa được dùng để điều khiển. Khối cảm biến được thiết kế với ESP32-S3 để đo nhiệt độ, độ ẩm, khí ga (MQ-2), theo dõi trạng
-thái cửa và điều khiển mô-đun rơ-le 4 kênh; cường độ ánh sáng được ước lượng từ ảnh camera. Từ các thông tin thu được, bộ xử lý trung tâm tự động bật đèn khi có người và trời tối,
-bật quạt phòng khách khi có người ngồi ở ghế đủ lâu, bật đèn ngủ vào ban đêm, bật còi và quạt hút khi phát hiện rò ga, phát cảnh báo khi cả nhà đã đi vắng mà thiết bị vẫn còn bật.
+thái cửa, phát hiện chuyển động (HC-SR505), điều khiển mô-đun rơ-le 4 kênh và khóa cửa; cường độ ánh sáng được ước lượng từ ảnh camera. Từ các thông tin thu được, bộ xử lý trung tâm tự động bật đèn khi có người và trời tối,
+bật quạt phòng khách khi có người ngồi ở ghế đủ lâu, bật quạt khi có chuyển động, bật còi và quạt hút khi phát hiện rò ga, phát cảnh báo khi cả nhà đã đi vắng mà thiết bị vẫn còn bật.
 
 Hệ thống gồm khối AI viết bằng Python, bộ xử lý trung tâm và giao diện web viết bằng C#, firmware ESP32-S3 viết
 bằng C++. Các khối trao đổi dữ liệu với nhau qua giao thức MQTT. Kết quả đạt được: hệ thống đã chạy được với
-camera Tapo C222 và ổ cắm Tapo P100 thật, 170 ca kiểm thử đơn vị đều đạt, 20/20 kịch bản thực tế chạy trên mô
+camera Tapo C222 và ổ cắm Tapo P100 thật, 173 ca kiểm thử đơn vị đều đạt, 20/20 kịch bản thực tế chạy trên mô
 phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đổi luật điều khiển quạt, xem mục 4.3). Phần mạch ESP32-S3 và việc đo độ chính xác nhận diện người chưa hoàn thành.
 
 **Từ khóa:** nhà thông minh, IoT, MQTT, ESP32-S3, ước lượng tư thế, YOLO, cảnh báo rò ga.
@@ -163,7 +163,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 | Broker | Broker | Máy chủ trung gian của MQTT, nhận tin từ bên gửi và chuyển cho các bên đã đăng ký |
 | Bộ đếm thời gian | Timer | Biến lưu một điều kiện đã đúng liên tục bao lâu, ví dụ sofa đã trống bao nhiêu giây |
 | Chế độ Auto / Manual | Auto / Manual mode | Auto: Hub tự điều khiển thiết bị; Manual: chỉ người dùng bật tắt |
-| Chế độ đêm | Night mode | Khung giờ (mặc định 22 giờ đến 6 giờ) đèn chính không tự bật, dùng đèn ngủ thay |
+| Chế độ đêm | Night mode | Khung giờ (mặc định 22 giờ đến 6 giờ) đèn chính không tự bật |
 | Chống dội | Debounce | Chỉ nhận trạng thái công tắc khi đã ổn định một khoảng (50 ms) để bỏ rung tiếp điểm |
 | Chủ đề | Topic | Tên kênh của tin MQTT, ví dụ home/sensor/esp1/env |
 | Cuộn hút | Relay coil | Cuộn dây trong rơ-le, có điện thì hút tiếp điểm đóng lại |
@@ -226,7 +226,7 @@ phỏng đều đạt (kết quả kịch bản thực tế đo trước khi đ�
 - Hình 2.5. Sơ đồ chuyển trạng thái hiện diện
 - Hình 2.6. Lưu đồ xử lý chung của Hub
 - Hình 2.7. Lưu đồ luật điều khiển đèn chính
-- Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ
+- Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và quạt theo chuyển động
 - Hình 2.9. Lưu đồ cảnh báo đi vắng và cảnh báo rò ga
 - Hình 3.1. Lưu đồ thuật toán firmware ESP32-S3
 - Hình 3.2. Giao diện trang chính
@@ -279,14 +279,14 @@ Cụ thể:
 Đối tượng nghiên cứu:
 
 - Giao thức MQTT.
-- Vi điều khiển ESP32-S3, các cảm biến SHT30, MC-38, MQ-2 và mô-đun rơ-le 4 kênh; độ sáng ước lượng từ camera.
+- Vi điều khiển ESP32-S3, các cảm biến SHT30, MC-38, MQ-2, HC-SR505, mô-đun rơ-le 4 kênh và khóa cửa điện; độ sáng ước lượng từ camera.
 - Các mô hình ước lượng tư thế người YOLOv8-pose, YOLO26-pose, RTMO.
 - Phương pháp xác định trạng thái hiện diện bằng máy trạng thái.
 
 Phạm vi nghiên cứu:
 
 - Hệ thống áp dụng cho một phòng với một camera.
-- Thiết bị được điều khiển là thiết bị bật/tắt: đèn qua ổ cắm, quạt và đèn ngủ (quạt, đèn DC 12 V trong mô hình nhà) qua mô-đun rơ-le 4 kênh.
+- Thiết bị được điều khiển là thiết bị bật/tắt: đèn qua ổ cắm, quạt (DC 12 V trong mô hình nhà) qua mô-đun rơ-le 4 kênh, khóa cửa qua một rơ-le đơn.
 - Hệ thống không nhận dạng danh tính của từng người.
 - Phần học thói quen của người dùng mới dừng ở mức thuật toán, chưa được tích hợp vào Hub; luật bật quạt hiện
   tại không còn dùng đến thói quen.
@@ -477,6 +477,25 @@ cho đầu vào optocoupler) với chân JD-VCC (nguồn cho cuộn rơ-le). Đ�
 3,3 V của GPIO tắt hẳn được optocoupler, và cấp JD-VCC bằng 5 V cho cuộn rơ-le. Nếu để jumper và cấp VCC 5 V thì
 mức cao 3,3 V vẫn còn chênh khoảng 1,7 V so với VCC, optocoupler có thể vẫn dẫn và rơ-le không nhả.
 
+### 1.3.8. Cảm biến chuyển động HC-SR505
+
+HC-SR505 là cảm biến hồng ngoại thụ động (PIR) cỡ nhỏ. Cảm biến nhận ra sự thay đổi bức xạ hồng ngoại khi người hoặc vật
+ấm di chuyển trong vùng quan sát (khoảng 3 m). Khi có chuyển động, chân OUT lên mức cao 3,3 V và giữ khoảng 8 giây sau
+lần phát hiện cuối. Cảm biến cần nguồn 4,5 đến 20 V nên được cấp 5 V; chân OUT chỉ ra 3,3 V nên nối thẳng vào GPIO7.
+
+Cảm biến PIR không thấy người ngồi yên và không phân biệt được là ai. Vì vậy đồ án chỉ dùng nó để bật một quạt, không
+dùng để xác định hiện diện hay mở khóa cửa.
+
+### 1.3.9. Khóa chốt điện và rơ-le đơn 5 V
+
+Khóa chốt điện 12 V có một cuộn dây: có điện thì chốt thụt vào, cửa mở được; mất điện thì lò xo đẩy chốt ra. Dòng của
+khóa cỡ 0,5 đến 1 A, lớn hơn nhiều khả năng của chân GPIO, nên khóa được đóng cắt qua một rơ-le đơn 5 V điều khiển từ
+GPIO8. Rơ-le đơn phải là loại kích mức cao: loại kích mức thấp cấp 5 V thì mức cao 3,3 V của GPIO có thể không nhả được
+rơ-le, giống trường hợp ở mục 1.3.7.
+
+Khi ngắt điện, cuộn dây của khóa sinh ra xung điện áp ngược. Một diode 1N4007 mắc song song với khóa (cực âm về phía
++12 V) dập xung này. Khóa chỉ được cấp điện 3 giây mỗi lần mở để cuộn dây không nóng.
+
 ## 1.4. Camera IP và giao thức RTSP
 
 Camera IP là loại camera truyền hình ảnh qua mạng. Đồ án sử dụng camera TP-Link Tapo C222, độ phân giải 4MP,
@@ -565,8 +584,8 @@ Chương này trình bày yêu cầu của hệ thống, sơ đồ khối tổng
 | 1 | Nhận biết người | Phát hiện, theo dõi nhiều người; xác định khu vực (phòng khách, vùng ghế sofa, cửa chính, lối sang khu khác). Tư thế vẫn được tính nhưng không dùng để điều khiển và không hiển thị |
 | 2 | Theo dõi hiện diện | Kết luận phòng có người, người sang khu khác, đang chờ xác minh đi vắng, đã đi vắng hoặc chưa rõ |
 | 3 | Thu thập môi trường | Đo nhiệt độ, độ ẩm mỗi 10 giây, khí ga mỗi 2 giây; ước lượng độ sáng từ camera; báo trạng thái cửa ngay khi thay đổi |
-| 4 | Tự động điều khiển | Có người và tối thì bật đèn; ngồi ở ghế đủ lâu thì bật quạt phòng khách, rời ghế thì tắt; ban đêm dùng đèn ngủ thay đèn chính |
-| 5 | Ưu tiên lệnh tay | Người dùng bật/tắt bằng tay thì hệ thống không tự làm ngược lại |
+| 4 | Tự động điều khiển | Có người và tối thì bật đèn; ngồi ở ghế đủ lâu thì bật quạt phòng khách, rời ghế thì tắt; ban đêm không tự bật đèn chính; có chuyển động thì bật quạt kênh 4 |
+| 5 | Ưu tiên lệnh tay | Người dùng bật/tắt bằng tay thì hệ thống không tự làm ngược lại; khóa cửa chỉ mở bằng tay và tự khóa lại sau 3 giây |
 | 6 | Cảnh báo | Đi vắng mà thiết bị còn bật thì kêu còi và hiện cảnh báo, có nhắc lại; rò ga thì kêu còi, bật quạt hút và hiện cảnh báo |
 | 7 | Giao diện | Xem camera, trạng thái, nhật ký; điều khiển; cài đặt camera, mô hình, ổ cắm |
 | 8 | Lưu trữ | Lưu số liệu cảm biến, sự kiện, lệnh điều khiển để phân tích về sau |
@@ -669,7 +688,7 @@ từ 0 đến 4095. Dải đo khoảng 0 đến 3,1 V, nên mỗi mức khoảng
 | τ | Các bộ đếm thời gian | Đã 25 giây không thấy ai |
 | S(t) | Trạng thái hiện diện, 1 trong 5 trạng thái | Occupied (có người) |
 | F | Cách chọn trạng thái, chính là máy trạng thái ở Hình 2.5 | |
-| Gk | Luật của thiết bị thứ k: G1 đèn chính, G2 quạt phòng khách, G3 đèn ngủ, G4 quạt hút, G5 còi | G1: có người và E < 50 lux thì bật |
+| Gk | Luật của thiết bị thứ k: G1 đèn chính, G2 quạt phòng khách, G3 quạt theo chuyển động, G4 quạt hút, G5 còi | G1: có người và E < 50 lux thì bật |
 | B | Bước kiểm tra an toàn (Bảng 2.6) | Chặn lệnh nếu thiết bị vừa đổi trạng thái chưa tới 10 giây |
 | uk(t) | Lệnh cuối cùng gửi tới thiết bị k: bật, tắt hoặc giữ nguyên | u1 = bật đèn |
 
@@ -690,7 +709,7 @@ Dựa trên các yêu cầu đã nêu, sơ đồ khối của hệ thống đư�
 **Đọc hình thế nào?**
 
 1. **Cột bên trái** là các thiết bị đặt trong phòng: camera, ESP32-S3 (kèm cảm biến, còi, rơ-le), ổ cắm Tapo P100 và
-   các tải (quạt, đèn ngủ, quạt hút).
+   các tải (bốn quạt và khóa cửa).
 2. **Khung nét đứt bên phải** là máy tính. Mọi phần mềm (khối AI, Hub, bộ nối ổ cắm, cơ sở dữ liệu, trang web) đều
    chạy trên máy tính này.
 3. **Ở giữa máy tính là MQTT broker**, giống như một "bưu điện": khối nào cần gửi tin thì gửi tới broker, khối nào
@@ -705,7 +724,7 @@ broker; Hub nhận tin, quyết định bật quạt, gửi lệnh lên broker; 
 - Có "bưu điện" MQTT ở giữa thì thêm hoặc thay một thiết bị không phải sửa các khối khác. Khi chưa có camera hay
   ESP32-S3 thật, có thể dùng chương trình mô phỏng gửi tin giống hệt để thử Hub.
 - Hình ảnh camera chỉ được xử lý trên máy tính trong nhà, không gửi ra Internet, nên giữ được riêng tư.
-- Quạt và đèn ngủ dùng rơ-le thay vì ổ cắm Wi-Fi vì rẻ hơn, và ESP32-S3 tự bật được quạt hút khi rò ga kể cả lúc mất
+- Quạt dùng rơ-le thay vì ổ cắm Wi-Fi vì rẻ hơn, và ESP32-S3 tự bật được quạt hút khi rò ga kể cả lúc mất
   mạng.
 
 **Các chữ và con số trong hình**
@@ -716,7 +735,7 @@ broker; Hub nhận tin, quyết định bật quạt, gửi lệnh lên broker; 
 | RTSP | Giao thức khối AI dùng để lấy luồng hình từ camera |
 | MQTT | Giao thức gửi tin qua broker, dùng giữa ESP32-S3, khối AI, Hub và bộ nối ổ cắm |
 | KLAP | Giao thức có mã hóa mà ổ cắm Tapo P100 dùng để nhận lệnh bật/tắt |
-| "đóng cắt qua rơ-le" | Quạt, đèn ngủ và quạt hút không nối mạng; ESP32-S3 bật tắt chúng qua rơ-le, chạy điện 12 V một chiều (DC) |
+| "đóng cắt qua rơ-le" | Các quạt và khóa cửa không nối mạng; ESP32-S3 bật tắt chúng qua rơ-le, chạy điện 12 V một chiều (DC) |
 | i7-10610U | Vi xử lý Intel thế hệ 10 của máy tính: 4 nhân, 8 luồng, 1,8 GHz, không có card đồ họa rời |
 | state, transition | Hai loại tin của khối AI: state gửi mỗi 1 giây (có mấy người, ở vùng nào); transition gửi khi có người đổi vùng |
 | set / state | set là lệnh bật/tắt gửi tới ổ cắm; state là trạng thái ổ cắm báo về |
@@ -727,8 +746,8 @@ Chức năng của từng khối:
 - Khối camera: quan sát căn phòng và truyền hình ảnh về máy tính qua giao thức RTSP.
 - Khối AI: đọc hình ảnh từ camera, phát hiện người, xác định khu vực của người (và tư thế, nhưng tư thế không
   được dùng để điều khiển) rồi gửi kết quả lên MQTT broker.
-- Khối cảm biến (ESP32-S3): đo nhiệt độ, độ ẩm, nồng độ khí ga, đọc trạng thái cửa, điều khiển còi và
-  mô-đun rơ-le 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
+- Khối cảm biến (ESP32-S3): đo nhiệt độ, độ ẩm, nồng độ khí ga, đọc trạng thái cửa, phát hiện chuyển động, điều khiển còi,
+  mô-đun rơ-le 4 kênh (quạt hút, quạt phòng khách, quạt bật tay, quạt theo chuyển động) và khóa cửa.
 - Khối xử lý trung tâm (Hub): nhận toàn bộ dữ liệu, xác định trạng thái hiện diện, ra quyết định điều khiển,
   gửi lệnh đến thiết bị và lưu dữ liệu vào cơ sở dữ liệu.
 - Khối điều khiển ổ cắm: nhận lệnh từ Hub và điều khiển ổ cắm Tapo P100 qua mạng nội bộ.
@@ -759,12 +778,15 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | 5 | MC-38 loại NC | 1 | Phát hiện cửa mở/đóng |
 | 6 | Mô-đun còi buzzer MH-FMD (thụ động, kích mức thấp) | 1 | Phát âm thanh cảnh báo |
 | 7 | Cảm biến khí ga MQ-2 | 1 | Phát hiện rò ga (đọc giá trị tương tự qua GPIO4) |
-| 8 | Mô-đun rơ-le 4 kênh 5V (jumper mức kích đặt ở H) | 1 | Đóng cắt quạt hút, quạt phòng khách, đèn ngủ và 1 kênh dự phòng |
+| 8 | Mô-đun rơ-le 4 kênh 5V (jumper mức kích đặt ở H) | 1 | Đóng cắt quạt hút, quạt phòng khách, quạt bật tay và quạt theo chuyển động |
 | 9 | Quạt DC 12 V (quạt phòng khách) | 1 | Tải nối kênh rơ-le 2, bật khi có người ngồi ở ghế đủ lâu |
 | 10 | Quạt DC 12 V (quạt hút) | 1 | Tải nối kênh rơ-le 1, bật khi phát hiện rò ga |
-| 11 | Đèn LED 12 V (đèn phụ, đèn ngủ) | 1 | Tải nối kênh rơ-le 3, bật vào ban đêm |
+| 11 | Quạt DC 12 V (quạt bật tay, quạt theo chuyển động) | 2 | Tải nối kênh rơ-le 3 và 4 |
+| 11b | Cảm biến chuyển động HC-SR505 | 1 | Phát hiện chuyển động để bật quạt kênh 4 |
+| 11c | Rơ-le đơn 5 V (kích mức cao) | 1 | Đóng cắt khóa cửa |
+| 11d | Khóa chốt điện 12 V, kèm diode 1N4007 và điện trở 10 kΩ | 1 | Khóa cửa, mở từ trang web |
 | 12 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
-| 13 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và đèn, một mạch chỉnh ra 5 V cho cuộn rơ-le |
+| 13 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và khóa cửa, một mạch chỉnh ra 5 V cho cuộn rơ-le và HC-SR505 |
 | 13b | Mô-đun hạ áp XL4016 8 A (vào 8-40 V, ra 1,25-36 V) | 1 | Chỉnh ra 3,3 V cấp thẳng cho ESP32-S3, cảm biến, còi và phần điều khiển rơ-le |
 | 14 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
 
@@ -783,19 +805,21 @@ hình dùng khi lắp mạch thật.
 
 1. **Đường điện, bắt đầu từ góc trên bên phải.** Nguồn tổ ong đổi điện lưới 220 V xoay chiều thành 24 V một chiều.
    Điện 24 V đi vào hai mạch hạ áp LM2596 và một mạch XL4016:
-   - LM2596 #2 hạ xuống 5 V (dây cam), nuôi cuộn hút của rơ-le.
-   - LM2596 #1 hạ xuống 12 V (dây đỏ sẫm), nuôi quạt và đèn.
+   - LM2596 #2 hạ xuống 5 V (dây cam), nuôi cuộn hút của rơ-le, rơ-le đơn và HC-SR505.
+   - LM2596 #1 hạ xuống 12 V (dây đỏ sẫm), nuôi quạt và khóa cửa.
    - XL4016 hạ xuống 3,3 V (dây đỏ), cấp vào chân 3V3 của ESP32-S3 và nuôi các cảm biến, còi, phần điều khiển của
      rơ-le. Chân 5V của bo để trống (dấu ×).
 2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
    - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
    - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
+   - HC-SR505 (chuyển động) báo có người di chuyển qua GPIO7.
    - SHT30 (nhiệt độ, độ ẩm) dùng đường I2C: GPIO9 và GPIO10. Độ sáng lấy từ camera nên không có cảm biến ánh sáng.
 3. **Đường tín hiệu, từ ESP32-S3 ra.**
    - GPIO5 điều khiển còi.
    - GPIO15 đến GPIO18 điều khiển 4 kênh rơ-le.
-4. **Phần tải.** Khi một kênh rơ-le đóng, điện 12 V đi qua tiếp điểm của rơ-le tới quạt hoặc đèn, làm thiết bị đó
-   chạy.
+   - GPIO8 điều khiển rơ-le đơn của khóa cửa.
+4. **Phần tải.** Khi một kênh rơ-le đóng, điện 12 V đi qua tiếp điểm của rơ-le tới quạt, làm quạt
+   chạy. Rơ-le đơn làm tương tự với khóa cửa: có điện thì khóa mở.
 
 **Cách đọc ký hiệu trong hình**
 
@@ -807,10 +831,11 @@ hình dùng khi lắp mạch thật.
 **Vì sao làm như vậy?**
 
 - Chân của ESP32-S3 chỉ chịu được tối đa 3,3 V. Vì vậy mọi mô-đun gửi tín hiệu vào ESP32-S3 đều được nuôi bằng 3,3 V.
+  Riêng HC-SR505 nuôi bằng 5 V vì chân OUT của nó chỉ ra 3,3 V.
   Nếu nuôi bằng 5 V, tín hiệu có thể làm hỏng chân ESP32-S3, hoặc còi và rơ-le không tắt được.
 - MQ-2 nối vào GPIO4 vì chân này thuộc bộ ADC1 (kênh ADC1_CH3), vẫn đọc được điện áp khi Wi-Fi đang bật.
 - Các chân được chọn tránh chân strapping, chân USB và các chân flash, PSRAM octal đã bị chiếm trên bản N16R8.
-- Quạt và đèn chạy điện 12 V, tách riêng khỏi mạch điều khiển qua tiếp điểm rơ-le. Như vậy dòng điện lớn của tải
+- Quạt và khóa cửa chạy điện 12 V, tách riêng khỏi mạch điều khiển qua tiếp điểm rơ-le. Như vậy dòng điện lớn của tải
   không đi qua bo ESP32-S3, và điện áp thấp nên an toàn khi làm mô hình.
 - Một nguồn 24 V cộng hai mạch hạ áp giúp cả mô hình chỉ cần cắm vào một ổ điện.
 
@@ -823,8 +848,9 @@ hình dùng khi lắp mạch thật.
 |---|---|---|
 | 24 V, 300 W | Điện áp và công suất của nguồn tổ ong. Nguồn cho dòng tối đa 300 W / 24 V = 12,5 A | Dư nhiều so với nhu cầu của mô hình |
 | 4 đến 35 V, 1 đến 30 V, 3 A | LM2596 nhận điện vào 4 đến 35 V, cho ra 1 đến 30 V (chỉnh bằng biến trở), dòng ra tối đa 3 A | Nhận được 24 V và chỉnh ra được cả 5 V lẫn 12 V |
-| 5 V | Nuôi cuộn hút rơ-le (chân JD-VCC) | 4 cuộn rơ-le khoảng 4 × 70 = 280 mA, nhỏ hơn nhiều 3 A |
-| 12 V | Nuôi quạt và đèn qua tiếp điểm rơ-le | Điện áp phổ biến của quạt và đèn LED DC |
+| 5 V | Nuôi cuộn hút rơ-le (chân JD-VCC), rơ-le đơn và HC-SR505 | 5 cuộn rơ-le khoảng 5 × 70 = 350 mA, nhỏ hơn nhiều 3 A |
+| 12 V | Nuôi quạt và khóa cửa qua tiếp điểm rơ-le | Điện áp phổ biến của quạt DC và khóa chốt điện |
+| 10 kΩ | Điện trở nối IN của rơ-le đơn xuống GND | Giữ rơ-le tắt khi chân GPIO8 còn thả nổi lúc khởi động |
 | 3,3 V | Điện áp làm việc của ESP32-S3, do XL4016 cấp thẳng vào chân 3V3 | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA (đỉnh tới 500 mA) cộng 150 mA của MQ-2; bộ ổn áp trên bo bị sụt áp ở mức này, XL4016 (8 A) dư nhiều. Chân ESP32-S3 chịu tối đa 3,3 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
 | GPIO18, 17, 16, 15... | Số hiệu chân của chip ESP32-S3 (GPIO là chân vào/ra đa năng), không phải thứ tự chân trên bo | Tránh chân strapping (GPIO0, 3, 45, 46), chân của flash và PSRAM octal (GPIO26 đến 37) và chân USB (GPIO19, 20) |
@@ -833,8 +859,8 @@ hình dùng khi lắp mạch thật.
 **Hai chi tiết dễ nhầm khi lắp rơ-le**
 
 - Mỗi kênh rơ-le có chân điều khiển IN và hai tiếp điểm COM (chân chung) và NO (thường hở). Khi IN ở mức cao
-  (3,3 V) thì rơ-le hút, COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1, NO2, NO3 nối cực + của quạt hút, quạt
-  phòng khách, đèn ngủ; cực − của tải về 0 V của nguồn 12 V. Kênh 4 để trống.
+  (3,3 V) thì rơ-le hút, COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1 đến NO4 nối cực + của quạt hút, quạt
+  phòng khách, quạt bật tay, quạt theo chuyển động; cực − của tải về 0 V của nguồn 12 V. Rơ-le đơn của khóa cửa nối tương tự.
 - Phải tháo jumper JD-VCC trên mô-đun rơ-le. Khi đó phần điều khiển (chân VCC) được nuôi 3,3 V, còn cuộn hút (chân
   JD-VCC) được nuôi 5 V. Nếu để jumper, phần điều khiển chạy 5 V và mức 3,3 V của ESP32-S3 không tắt hẳn được rơ-le.
 
@@ -853,12 +879,18 @@ hình dùng khi lắp mạch thật.
 | MQ-2 | VCC | 3V3 |
 | MQ-2 | GND | GND |
 | MQ-2 | AO | GPIO4 (chân DO để trống) |
+| HC-SR505 | VCC | 5 V từ LM2596 #2 |
+| HC-SR505 | GND | GND |
+| HC-SR505 | OUT | GPIO7 (kéo xuống bên trong) |
+| Rơ-le đơn (khóa cửa) | VCC, GND | 5 V từ LM2596 #2, GND |
+| Rơ-le đơn (khóa cửa) | IN | GPIO8 (thêm điện trở 10 kΩ từ IN xuống GND) |
+| Tiếp điểm rơ-le đơn | COM, NO | OUT+ của LM2596 #1 (12 V); cực + của khóa (cực − về OUT−, diode 1N4007 song song khóa) |
 | Mô-đun rơ-le 4 kênh | VCC, GND | 3V3, GND |
 | Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 |
 | Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO18, GPIO17, GPIO16, GPIO15 |
-| Tiếp điểm rơ-le kênh 1, 2, 3 | COM | OUT+ của LM2596 #1 (12 V) |
-| Tiếp điểm rơ-le kênh 1, 2, 3 | NO | Cực + của quạt hút, quạt phòng khách, đèn ngủ (cực − của tải về OUT− của LM2596 #1) |
-| LM2596 #2 (5 V) | OUT+, OUT− | JD-VCC của rơ-le; GND |
+| Tiếp điểm rơ-le kênh 1, 2, 3, 4 | COM | OUT+ của LM2596 #1 (12 V) |
+| Tiếp điểm rơ-le kênh 1, 2, 3, 4 | NO | Cực + của quạt hút, quạt phòng khách, quạt bật tay, quạt theo chuyển động (cực − của tải về OUT− của LM2596 #1) |
+| LM2596 #2 (5 V) | OUT+, OUT− | JD-VCC của rơ-le 4 kênh, VCC của rơ-le đơn và HC-SR505; GND |
 | XL4016 (3,3 V) | OUT+, OUT− | Chân 3V3 của ESP32-S3 (chân 5V của bo để trống); GND |
 | LM2596 #1, #2, XL4016 | IN+, IN− | +24 V, 0 V của nguồn tổ ong |
 
@@ -875,8 +907,9 @@ Giải thích sơ đồ kết nối:
 - Mô-đun rơ-le kích ở mức cao (jumper đặt ở H: chân IN ở mức cao thì rơ-le đóng). Khi khởi động, ESP32-S3 đặt mức tắt cho các chân
   này trước khi chuyển sang chế độ xuất để không làm rơ-le đóng nhầm.
 - Bốn kênh rơ-le có vai trò: kênh 1 (`relay1`) là quạt hút, kênh 2 (`fan`) là quạt phòng khách, kênh 3
-  (`nightlight`) là đèn ngủ, kênh 4 (`relay4`) chỉ dùng điều khiển bằng tay.
-- Trong mô hình nhà, các tải là quạt và đèn DC 12 V lấy điện từ LM2596 #1. Chân COM nối 12 V, chân NO nối cực +
+  (`relay3`) là quạt bật bằng tay, kênh 4 (`relay4`) là quạt tự bật khi HC-SR505 thấy chuyển động.
+- Khóa cửa dùng rơ-le đơn riêng (`lock`), chỉ mở bằng tay từ trang web và tự ngắt sau 3 giây.
+- Trong mô hình nhà, các tải là quạt và khóa cửa DC 12 V lấy điện từ LM2596 #1. Chân COM nối 12 V, chân NO nối cực +
   của tải, cực − của tải về 0 V.
 
 Lưu ý an toàn: quạt hút thông thường có thể phát tia lửa ở cổng đóng cắt hoặc chổi than trong lúc đang có ga
@@ -889,8 +922,8 @@ Camera được gắn ở góc trần của căn phòng để quan sát được
 
 Toàn bộ mô hình dùng một nguồn tổ ong 24 V DC (300 W), hai mô-đun hạ áp LM2596 và một mô-đun hạ áp XL4016:
 
-- LM2596 #1 chỉnh ra 12 V, cấp cho quạt hút, quạt phòng khách và đèn ngủ qua tiếp điểm rơ-le.
-- LM2596 #2 chỉnh ra 5 V, cấp cho chân JD-VCC của mô-đun rơ-le.
+- LM2596 #1 chỉnh ra 12 V, cấp cho bốn quạt và khóa cửa qua tiếp điểm rơ-le.
+- LM2596 #2 chỉnh ra 5 V, cấp cho chân JD-VCC của mô-đun rơ-le, rơ-le đơn và HC-SR505.
 - XL4016 chỉnh ra 3,3 V, cấp thẳng vào chân 3V3 của ESP32-S3 và nuôi cảm biến, còi, phần điều khiển rơ-le.
 
 Lý do thêm XL4016: bản đầu cấp 5 V vào chân 5V của bo, bo tự hạ xuống 3,3 V. Khi lắp thật, lúc ESP32-S3 phát Wi-Fi
@@ -898,9 +931,9 @@ cùng với sợi đốt MQ-2 và các mô-đun khác, đường 3,3 V bị sụ
 Cáp USB vẫn cắm được cùng lúc (nạp firmware, cầu USB khi mất MQTT): bộ ổn áp trên bo chỉ đẩy dòng ra, không hút dòng,
 nên hai nguồn 3,3 V không đánh nhau.
 
-Ước tính công suất: phía 3,3 V dưới 1 A (khoảng 3 W), phía 5 V dưới 0,3 A, phía 12 V gồm 2 quạt nhỏ và 1 đèn LED, mỗi thiết bị thường
-dưới 0,3 A, tổng dưới 1 A (khoảng 12 W). Các mức này nằm trong định mức của LM2596 (3 A), XL4016 (8 A) và rất nhỏ so với 300 W của nguồn, nên
-nguồn và mạch hạ áp làm việc nhẹ, ít nóng.
+Ước tính công suất: phía 3,3 V dưới 1 A (khoảng 3 W), phía 5 V dưới 0,5 A, phía 12 V gồm 4 quạt nhỏ, mỗi quạt thường
+dưới 0,3 A, và khóa cửa tối đa khoảng 1 A trong 3 giây mỗi lần mở, tổng lớn nhất khoảng 2,2 A (26 W). Dòng của khóa cần đối chiếu với loại khóa mua được. Các mức này nằm trong định mức của LM2596 (3 A), XL4016 (8 A) và rất nhỏ so với 300 W của nguồn, nên
+nguồn và mạch hạ áp còn dư công suất.
 
 Phải chỉnh điện áp ra của các mô-đun hạ áp bằng đồng hồ đo trước khi nối tải, vì mô-đun mới có thể đang ở mức ra
 bất kỳ (tới gần 24 V), nối vào chân 3V3 sẽ làm hỏng ESP32-S3 và các cảm biến. XL4016 chỉnh đúng 3,3 V, không vượt
@@ -929,8 +962,8 @@ Các khối trong hệ thống trao đổi dữ liệu qua MQTT. Dữ liệu tro
 | `home/ai/status` | AI → Hub | retained, LWT | `ts`, `online` |
 | `home/alert/{id}` | Hub → mọi nơi | khi cảnh báo | mã cảnh báo, mức, thiết bị đang bật |
 
-Mã thiết bị `{id}` gồm: `light` (đèn chính, ổ cắm P100) và 4 kênh rơ-le của ESP32-S3 là `relay1` (quạt hút), `fan` (quạt
-phòng khách), `nightlight` (đèn ngủ), `relay4`. Với các kênh rơ-le, ESP32-S3 nhận lệnh `set` và tự báo `state`, không đi qua
+Mã thiết bị `{id}` gồm: `light` (đèn chính, ổ cắm P100) 4 kênh rơ-le của ESP32-S3 là `relay1` (quạt hút), `fan` (quạt
+phòng khách), `relay3` (quạt bật tay), `relay4` (quạt theo chuyển động), và rơ-le đơn `lock` (khóa cửa, `on` là mở). Với các rơ-le, ESP32-S3 nhận lệnh `set` và tự báo `state`, không đi qua
 bộ nối P100.
 
 Tất cả các tin đều có trường `ts` là thời điểm gửi tin theo giờ UTC. Tọa độ của người trong tin của khối AI
@@ -1082,9 +1115,9 @@ trong khoảng 10 giây sau khi không còn phát hiện người.
 
 ## 2.7. Thiết kế khối tự động điều khiển
 
-Hub điều khiển 3 thiết bị tự động: đèn chính (`light`, ổ cắm P100), quạt phòng khách (`fan`, kênh rơ-le 2) và đèn ngủ
-(`nightlight`, kênh rơ-le 3). Kênh rơ-le 1 (quạt hút) và kênh 4 chỉ bật tắt bằng tay, riêng kênh 1 còn được bật
-khi rò ga (mục 2.8). Hình 2.6 là lưu đồ xử lý chung của Hub: mỗi khi có tin MQTT mới hoặc đến nhịp 1 giây, Hub
+Hub điều khiển 2 thiết bị tự động: đèn chính (`light`, ổ cắm P100) và quạt phòng khách (`fan`, kênh rơ-le 2). Hub không
+tự điều khiển kênh rơ-le 1, 3, 4 và khóa cửa, trừ kênh 1 (quạt hút) được bật khi rò ga (mục 2.8). Kênh 4 do ESP32-S3 tự
+bật theo cảm biến chuyển động. Hình 2.6 là lưu đồ xử lý chung của Hub: mỗi khi có tin MQTT mới hoặc đến nhịp 1 giây, Hub
 cập nhật dữ liệu, tính lại trạng thái hiện diện, áp dụng các luật điều khiển và luật cảnh báo.
 
 ![Hình 2.6. Lưu đồ xử lý chung của Hub](hinh/hinh-luu-do-hub.png)
@@ -1102,7 +1135,7 @@ lần có dữ liệu mới.
 3. Nếu có tin mới: kiểm tra tin có đúng định dạng không. Tin sai (thiếu trường, sai kiểu dữ liệu) bị bỏ và ghi lỗi;
    tin đúng được cập nhật vào dữ liệu hiện tại và lưu vào cơ sở dữ liệu. Nếu chỉ là nhịp 1 giây thì bỏ qua bước này.
 4. Tính trạng thái hiện diện (Hình 2.5).
-5. Chạy các luật điều khiển đèn, quạt, đèn ngủ (Hình 2.7 và 2.8); mỗi lệnh phải qua các lớp bảo vệ ở Bảng 2.6.
+5. Chạy các luật điều khiển đèn, quạt phòng khách (Hình 2.7 và 2.8a); mỗi lệnh phải qua các lớp bảo vệ ở Bảng 2.6.
 6. Chạy các luật cảnh báo (Hình 2.9).
 7. Gửi các lệnh lên MQTT, rồi quay lại bước 2.
 
@@ -1153,7 +1186,7 @@ lần đánh giá, tức ít nhất 1 lần mỗi giây.
 
 - Các câu hỏi xếp từ quan trọng nhất (có người không) tới chi tiết nhất. Khi đèn không bật, lý do hiện cho người
   dùng luôn là lý do chính.
-- Ban đêm không bật đèn chính vì gây chói; đèn ngủ được dùng thay (Hình 2.8).
+- Ban đêm không bật đèn chính vì gây chói; người dùng cần sáng thì bật bằng tay.
 - Hệ thống chủ yếu tự bật, ít khi tự tắt. Tắt nhầm đèn khi người đang ở trong phòng khó chịu hơn nhiều so với để đèn
   sáng thêm một lúc.
 - Chỉ tắt đèn "do hệ thống bật": đèn người dùng tự bật thì hệ thống không tắt theo điều kiện trời sáng.
@@ -1176,20 +1209,26 @@ lần đánh giá, tức ít nhất 1 lần mỗi giây.
 - Luật này không xét tư thế và không xét nhiệt độ. Luật bật quạt cũ (người nằm nghỉ và nhiệt độ từ 28 °C trở lên) và
   việc để phần học thói quen quyết định bật quạt đã được bỏ.
 
-**Đèn ngủ**
+**Quạt theo chuyển động (kênh rơ-le 4)**
 
-- Chỉ hoạt động trong chế độ đêm. Bật khi trong phòng có người nhưng không ở vùng ghế sofa (đang đi lại) và phòng
-  tối (dưới 50 lux).
-- Tắt khi người đang ngồi ở ghế sofa, phòng không còn người (`OtherArea` hoặc `AwayConfirmed`) hoặc hết giờ đêm.
+- Luật này chạy ngay trên ESP32-S3, không qua Hub. Bật quạt khi cảm biến HC-SR505 thấy chuyển động, tắt khi đã 60 giây
+  không còn chuyển động.
+- Quạt do người dùng bật bằng tay thì chạy đến khi được tắt bằng tay. Người dùng tắt bằng tay thì trong 30 phút tiếp theo
+  cảm biến không bật lại quạt.
+- Tín hiệu của HC-SR505 không dùng để xác định hiện diện và không mở khóa cửa.
 
-Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ được thể hiện ở Hình 2.8.
+**Khóa cửa**
 
-![Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ](hinh/hinh-luu-do-quat-den-ngu.png)
+- Chỉ mở bằng nút "Mở khóa" trên trang web. ESP32-S3 cấp điện cho khóa 3 giây rồi tự ngắt và báo lại trạng thái.
 
-**Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và đèn ngủ**
+Lưu đồ luật điều khiển quạt phòng khách và quạt theo chuyển động được thể hiện ở Hình 2.8.
 
-**Hình này cho biết gì?** Hai lưu đồ: (a) khi nào bật, tắt quạt phòng khách; (b) khi nào bật, tắt đèn ngủ. Cả hai
-thiết bị nối qua rơ-le của ESP32-S3.
+![Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và quạt theo chuyển động](hinh/hinh-luu-do-quat.png)
+
+**Hình 2.8. Lưu đồ luật điều khiển quạt phòng khách và quạt theo chuyển động**
+
+**Hình này cho biết gì?** Hai lưu đồ: (a) khi nào bật, tắt quạt phòng khách; (b) khi nào bật, tắt quạt theo chuyển động. Cả hai
+quạt nối qua rơ-le của ESP32-S3; lưu đồ (a) chạy trên Hub, lưu đồ (b) chạy trên ESP32-S3.
 
 **Đọc hình (a), quạt phòng khách:**
 
@@ -1197,19 +1236,19 @@ thiết bị nối qua rơ-le của ESP32-S3.
 2. Quạt đang bật: nếu sofa trống liên tục đủ 2 phút thì tắt quạt.
 3. Camera mất dữ liệu (Unknown) thì giữ nguyên quạt, vì không biết chắc sofa có trống hay không.
 
-**Đọc hình (b), đèn ngủ:**
+**Đọc hình (b), quạt theo chuyển động:**
 
-1. Ngoài giờ đêm: đèn ngủ luôn tắt (đang bật thì tắt).
-2. Trong giờ đêm: có người đang đi lại trong phòng (có người nhưng không ngồi sofa) và phòng tối thì bật đèn ngủ.
-3. Người ngồi xuống sofa, hoặc rời khỏi phòng, thì tắt đèn ngủ.
+1. Có chuyển động: nếu quạt đang tắt và người dùng không vừa tắt tay trong 30 phút thì bật quạt.
+2. Không có chuyển động: nếu quạt do cảm biến bật và đã đủ 60 giây kể từ chuyển động cuối thì tắt quạt.
+3. Các trường hợp còn lại giữ nguyên quạt.
 
 **Vì sao làm như vậy?**
 
 - Quạt gắn với vùng sofa vì đó là chỗ người ngồi lâu và cần quạt. Người chỉ đi ngang qua ghế thì không cần.
 - Luật không dùng tư thế (ngồi, nằm) vì camera gắn trần dễ nhầm ngồi với nằm (Bảng 3.2). Dùng vùng sofa thì không
   phụ thuộc vào độ chính xác này.
-- Đèn ngủ dùng để soi đường khi người đi lại ban đêm. Khi người đã ngồi xuống hoặc đã rời phòng thì tắt để đỡ tốn
-  điện và không gây chói.
+- Quạt theo chuyển động do ESP32-S3 tự quyết định nên vẫn chạy khi mất camera, Hub hoặc Wi-Fi.
+- Chỉ tắt quạt do cảm biến bật: quạt người dùng tự bật thì cảm biến không tắt.
 
 **Các con số trong hình**
 
@@ -1217,10 +1256,11 @@ thiết bị nối qua rơ-le của ESP32-S3.
 |---|---|---|
 | 30 giây | Ngồi sofa liên tục 30 giây mới bật quạt | Người đi ngang qua ghế không làm quạt bật |
 | 2 phút | Sofa trống liên tục 2 phút mới tắt quạt | Người đứng dậy lấy đồ rồi ngồi lại không làm quạt tắt bật liên tục |
-| 22 giờ đến 6 giờ | Khung giờ đêm, chỉ trong khung này đèn ngủ mới hoạt động | Dùng chung với đèn chính (Hình 2.7) |
-| 50 lux | Dưới mức này là phòng tối, được bật đèn ngủ | Dùng chung ngưỡng với đèn chính |
+| 60 giây | Không còn chuyển động đủ 60 giây mới tắt quạt theo chuyển động | Người đứng yên một lát không làm quạt tắt bật liên tục |
+| 30 phút | Sau khi tắt tay, cảm biến không bật lại quạt | Bằng thời gian nhường lệnh tay của Hub |
 
-Cả lệnh bật và lệnh tắt đều phải qua các lớp bảo vệ ở Bảng 2.6, giống đèn chính.
+Lệnh bật và tắt quạt phòng khách phải qua các lớp bảo vệ ở Bảng 2.6, giống đèn chính. Quạt theo chuyển động không qua
+Hub nên không dùng bảng này; thời gian chờ 60 giây giữ cho rơ-le không đóng cắt dồn dập.
 
 **Quy tắc chung**
 
@@ -1228,8 +1268,8 @@ Cả lệnh bật và lệnh tắt đều phải qua các lớp bảo vệ ở B
   số lần đổi mỗi giờ, khoảng nghỉ giữa hai lệnh.
 - Khi người dùng bật hoặc tắt thiết bị bằng tay thì trong 30 phút tiếp theo hệ thống không tự động điều khiển
   thiết bị đó. Lệnh tay luôn được ưu tiên.
-- Các thiết bị tự động (đèn, quạt phòng khách, đèn ngủ) chỉ bật tắt tay được khi đang ở chế độ Manual; kênh 1 và
-  kênh 4 bật tắt tay được cả khi ở chế độ Auto.
+- Các thiết bị tự động (đèn, quạt phòng khách) chỉ bật tắt tay được khi đang ở chế độ Manual; kênh 1, 3,
+  4 và khóa cửa bật tắt tay được cả khi ở chế độ Auto.
 
 Ngoài các điều kiện tắt kể trên, hệ thống chỉ tự động bật thiết bị; việc tắt khác do người dùng thực hiện,
 hoặc do khối cảnh báo nếu người dùng bật chức năng tự tắt khi đi vắng. Ngưỡng tắt đèn khi trời sáng được đặt cao hơn nhiều so
@@ -1420,6 +1460,7 @@ Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên Platfo
    giờ chuẩn qua mạng (NTP).
 2. **Vòng lặp chính, lặp mãi:**
    - Đến lượt đo ga (mỗi 2 giây) thì đọc MQ-2. Vượt ngưỡng thì tự bật còi và quạt hút, không chờ Hub.
+   - Khóa cửa đã mở đủ 3 giây thì ngắt điện. Đọc HC-SR505 để bật hoặc tắt quạt kênh 4 (Hình 2.8b).
    - Kiểm tra kết nối MQTT. Nếu mất kết nối thì thử nối lại (mỗi 5 giây) rồi quay lại đầu vòng lặp.
    - Nếu có kết nối: làm theo lệnh từ Hub (bật tắt còi, rơ-le); khi cửa đóng hay mở thì gửi tin báo cửa; đến chu kỳ
      (mỗi 10 giây) thì đọc nhiệt độ, độ ẩm, ánh sáng rồi gửi lên.
@@ -1439,6 +1480,8 @@ Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên Platfo
 | 60 giây | Thời gian sấy nóng MQ-2 sau khi cấp điện; số đo trong khoảng này bị bỏ | Sợi đốt chưa nóng thì số đo cao giả |
 | 2 giây | Chu kỳ đọc MQ-2 và gửi tin gas | Phát hiện rò ga sớm |
 | 80% | Ngưỡng hết rò ga bằng 80% ngưỡng báo | Độ trễ, xem Hình 2.9 |
+| 3 giây | Thời gian cấp điện cho khóa mỗi lần mở | Đủ để đẩy cửa, cuộn khóa không nóng |
+| 30 giây | Thời gian bỏ qua HC-SR505 sau khi cấp điện | Cảm biến báo giả khi chưa ổn định |
 | 5 giây | Khoảng cách giữa hai lần thử nối lại MQTT | Không thử dồn dập khi broker đang khởi động lại |
 | 50 ms | Chân cửa phải giữ nguyên 50 mili giây (1 ms = 1/1000 giây) mới tính là cửa đổi trạng thái | Lúc đóng mở cửa, tiếp điểm bị rung (dội) tạo nhiều lần đổi giả |
 | 10 giây | Chu kỳ đọc SHT30 và gửi tin env | Nhiệt độ, độ ẩm thay đổi chậm; chỉnh được từ 2 đến 3600 giây trên trang cài đặt |
@@ -1446,7 +1489,7 @@ Chương trình cho ESP32-S3 được viết bằng ngôn ngữ C++ trên Platfo
 
 Chi tiết từng bước:
 
-- ESP32-S3 khởi tạo các chân GPIO (đặt mức tắt cho 4 chân rơ-le trước khi chuyển sang chế độ xuất), đường I2C, kết
+- ESP32-S3 khởi tạo các chân GPIO (đặt mức tắt cho 5 chân rơ-le trước khi chuyển sang chế độ xuất), đường I2C, kết
   nối Wi-Fi và lấy thời gian từ máy chủ NTP.
 - Trong vòng lặp chính, ESP32-S3 kiểm tra kết nối MQTT. Nếu chưa kết nối thì tắt còi (trừ khi đang có rò ga) và thử kết nối lại sau mỗi
   5 giây.
@@ -1462,13 +1505,18 @@ Chi tiết từng bước:
   đọc được lớn hơn hoặc bằng ngưỡng, ESP32-S3 tự bật còi và quạt hút (kênh rơ-le 1) ngay mà không chờ Hub; mức ngưỡng
   nhận từ Hub qua `home/sensor/config` (mặc định 1800). Cảnh báo chỉ hết khi giá trị xuống dưới 80% ngưỡng. Việc đo
   khí ga vẫn chạy khi mất mạng.
+- Sau 30 giây đầu, ESP32-S3 đọc HC-SR505 trên GPIO7 ở mỗi vòng lặp: có chuyển động thì bật quạt kênh 4, đủ 60 giây không
+  còn chuyển động thì tắt. Việc này cũng chạy khi mất mạng.
+- Khi nhận lệnh mở khóa, ESP32-S3 đóng rơ-le của khóa và đặt một bộ định thời 3 giây để ngắt. Bộ định thời độc lập với
+  vòng lặp chính nên khóa vẫn được ngắt đúng lúc khi vòng lặp đang bận nối lại MQTT.
+- Khi vừa mất kết nối MQTT, ESP32-S3 tắt tất cả rơ-le; quạt hút và quạt kênh 4 vẫn có thể được bật lại theo cảm biến.
 
 Hai cảm biến được đọc trực tiếp bằng thư viện Wire. Với SHT30, chương trình có kiểm tra mã CRC của dữ liệu,
 nếu sai thì bỏ qua lần đo đó. Còi do lệnh của Hub được tắt khi mất kết nối MQTT để tránh trường hợp còi đang kêu mà Hub gặp sự
 cố thì không có lệnh tắt; còi do rò ga thì vẫn kêu cho đến khi hết ga.
 
 Phần chương trình đo môi trường và cửa đã biên dịch thành công. Do hạn chế về thời gian nên chương trình chưa được nạp và chạy thử trên
-mạch thật; phần đọc MQ-2 và điều khiển rơ-le 4 kênh mới bổ sung cũng chưa được thử trên mạch. Trong các lần thử nghiệm, dữ liệu cảm biến được lấy từ chương trình mô phỏng ESP32-S3.
+mạch thật; phần đọc MQ-2, HC-SR505, điều khiển rơ-le 4 kênh và khóa cửa mới bổ sung cũng chưa được thử trên mạch. Trong các lần thử nghiệm, dữ liệu cảm biến được lấy từ chương trình mô phỏng ESP32-S3.
 
 ## 3.3. Xây dựng khối AI
 
@@ -1606,8 +1654,8 @@ Sau khi máy tính khởi động lại, các container tự chạy lại, khố
 ## 3.9. Kết luận chương 3
 
 Chương 3 đã trình bày quá trình xây dựng các khối của hệ thống. Khối AI, Hub, giao diện và phần điều khiển ổ
-cắm đã hoạt động được với camera và ổ cắm thật. Chương trình cho ESP32-S3 (đo môi trường, cửa, khí ga, điều khiển còi
-và rơ-le 4 kênh) đã viết xong nhưng chưa chạy trên mạch thật.
+cắm đã hoạt động được với camera và ổ cắm thật. Chương trình cho ESP32-S3 (đo môi trường, cửa, khí ga, chuyển động, điều khiển còi,
+rơ-le 4 kênh và khóa cửa) đã viết xong nhưng chưa chạy trên mạch thật.
 
 ---
 
@@ -1619,19 +1667,19 @@ Chương này trình bày kết quả kiểm thử phần mềm, kết quả ch�
 
 Kiểm thử đơn vị dùng để kiểm tra từng phần của chương trình với dữ liệu đầu vào cho trước. Kết quả như sau:
 
-**Bảng 4.1. Kết quả kiểm thử đơn vị (chạy lại ngày 28/11/2026 sau khi đổi luật)**
+**Bảng 4.1. Kết quả kiểm thử đơn vị (chạy lại ngày 30/12/2026)**
 
 | Bộ kiểm thử | Nội dung | Số ca | Đạt |
 |---|---|---|---|
-| Core | Hiện diện, tự động hóa (đèn, quạt theo vùng ghế, chế độ đêm, đèn ngủ), cảnh báo, học thói quen | 71 | 71 |
-| Hub | Phân tích tin MQTT, chống dồn lệnh, nhật ký quyết định, bộ nối P100, rò ga, rơ-le | 76 | 76 |
-| AI | Chuỗi xử lý, tư thế, vùng, giải mã mô hình, ghi mẫu tư thế | 23 | 23 |
-| **Tổng** | | **170** | **170** |
+| Core | Hiện diện, tự động hóa (đèn, quạt theo vùng ghế, chế độ đêm), cảnh báo, học thói quen | 70 | 70 |
+| Hub | Phân tích tin MQTT, chống dồn lệnh, nhật ký quyết định, bộ nối P100, rò ga, rơ-le, khóa cửa | 79 | 79 |
+| AI | Chuỗi xử lý, tư thế, vùng, giải mã mô hình, ghi mẫu tư thế | 24 | 24 |
+| **Tổng** | | **173** | **173** |
 
-Ngoài ra còn có 93 ca kiểm thử cho chương trình mô phỏng và 62 ca kiểm thử toàn hệ thống theo kịch bản.
+Ngoài ra còn có 95 ca kiểm thử cho chương trình mô phỏng (chạy lại ngày 30/12/2026, đều đạt) và 62 ca kiểm thử toàn hệ thống theo kịch bản.
 
-Lưu ý: Core và Hub đã chạy lại sau khi đổi luật điều khiển quạt, thêm chế độ đêm, đèn ngủ, cảm biến khí ga và
-rơ-le 4 kênh. Số ca kiểm thử mô phỏng và toàn hệ thống ở trên đo trước thay đổi này; một số ca trong đó còn theo luật
+Lưu ý: Core và Hub đã chạy lại sau khi đổi luật điều khiển quạt, thêm chế độ đêm, cảm biến khí ga,
+rơ-le 4 kênh và khóa cửa. Số ca kiểm thử toàn hệ thống ở trên đo trước thay đổi này; một số ca trong đó còn theo luật
 quạt cũ (nằm sofa, trời nóng) và cần sửa, chạy lại trước khi nộp.
 
 ## 4.2. Kết quả kiểm thử theo kịch bản cơ bản
@@ -1662,12 +1710,14 @@ quạt đã đổi sang theo vị trí ngồi ở ghế, không còn điều ki�
 theo luật mới; kết quả "Đạt" của luật cũ không còn áp dụng và kịch bản mới cần được chạy lại. Kết quả của SC01,
 SC02 và SC05 đến SC11 là kết quả của các lần chạy trước ngày 21/11/2026; sau các chỉnh sửa mới chưa chạy lại toàn bộ.
 
-Hai kịch bản bổ sung cho các tính năng mới cần được xây dựng và chạy trên mô phỏng:
+Bốn kịch bản bổ sung cho các tính năng mới cần được xây dựng và chạy trên mô phỏng:
 
 - Rò ga: số đo `raw` vượt ngưỡng thì còi và quạt hút (kênh 1) bật, hiện chip "Phát hiện rò ga"; `raw` xuống dưới
   80% ngưỡng thì còi và quạt hút tắt. Còi cảnh báo đi vắng không làm tắt còi rò ga và ngược lại.
-- Chế độ đêm: trong khung đêm, đèn chính không tự bật; đèn đang bật mà có người ngồi ở ghế thì tự tắt; người đi
-  lại trong phòng tối thì đèn ngủ bật, ngồi xuống ghế thì đèn ngủ tắt.
+- Chế độ đêm: trong khung đêm, đèn chính không tự bật; đèn đang bật mà có người ngồi ở ghế thì tự tắt.
+- Quạt theo chuyển động (cần mạch thật): có chuyển động thì quạt kênh 4 bật, 60 giây không còn chuyển động thì tắt; vừa
+  tắt tay thì không bật lại trong 30 phút.
+- Khóa cửa: bấm "Mở khóa" thì khóa có điện 3 giây rồi tự ngắt, nhật ký ghi "Cửa đã mở khóa", "Cửa đã khóa lại".
 
 
 ## 4.3. Kết quả kiểm thử theo kịch bản thực tế
@@ -1773,7 +1823,7 @@ quyết định bật tắt thiết bị. Đồ án vì vậy chỉ dùng vị t
   (khung xương mặc định tắt). Có thể đổi địa chỉ IP, tài khoản camera và đổi mô hình trên trang cài đặt.
 - Ổ cắm Tapo P100: đăng nhập và bật tắt được từ giao diện. Khi bấm nút trực tiếp trên ổ cắm, Hub nhận biết được
   đây là thao tác bằng tay và ghi vào nhật ký.
-- ESP32-S3 (kể cả cảm biến MQ-2 và mô-đun rơ-le 4 kênh): chưa chạy với mạch thật; phần xử lý rò ga phía Hub mới được kiểm tra bằng kiểm thử phần mềm.
+- ESP32-S3 (kể cả cảm biến MQ-2, HC-SR505, mô-đun rơ-le 4 kênh và khóa cửa): chưa chạy với mạch thật; phần xử lý rò ga phía Hub mới được kiểm tra bằng kiểm thử phần mềm.
 - Hệ thống chạy bằng Docker trên một máy tính. Sau khi khởi động lại, khối AI tự chạy lại.
 
 ## 4.7. Đánh giá hệ thống
@@ -1784,7 +1834,7 @@ quyết định bật tắt thiết bị. Đồ án vì vậy chỉ dùng vị t
 |---|---|---|
 | Phát hiện người, xác định khu vực (tư thế được tính nhưng không dùng điều khiển) | Chạy được trên camera thật; với camera gắn trần tư thế cần dạy mẫu; chưa đo độ chính xác | Đạt một phần |
 | Thu thập môi trường, khí ga và điều khiển rơ-le bằng ESP32-S3 | Firmware đã viết, chưa chạy trên mạch | Đạt một phần |
-| Bộ xử lý trung tâm suy luận hiện diện và ra quyết định | Đã xây dựng; các bộ Core, Hub và AI có 170 ca kiểm thử đạt | Đạt |
+| Bộ xử lý trung tâm suy luận hiện diện và ra quyết định | Đã xây dựng; các bộ Core, Hub và AI có 173 ca kiểm thử đạt | Đạt |
 | Điều khiển ổ cắm thương mại qua mạng nội bộ | Chạy thật với Tapo P100 | Đạt |
 | Giao diện theo dõi, điều khiển, cài đặt | Hoàn thành | Đạt |
 | Bộ kịch bản kiểm thử | 11/12 kịch bản cơ bản và 20/20 kịch bản thực tế từng đạt trên mô phỏng với luật cũ; SC03, SC04 và các kịch bản về quạt (R03, R13, R15, R16, R18) cần viết lại và chạy lại theo luật mới | Đạt một phần |
@@ -1804,15 +1854,15 @@ Hạn chế:
 - Với một camera, hệ thống không biết được người đang ở phòng khác.
 - Cấu hình mặc định chưa tự động tắt thiết bị theo điều kiện trong phòng; chức năng tắt sau cảnh báo được
   thiết kế nhưng mặc định không bật.
-- Giao diện chưa có chức năng đăng nhập.
-- Hiện mới có một ổ cắm cho đèn chính; quạt, đèn ngủ và quạt hút nối qua rơ-le 4 kênh nhưng chưa được kiểm tra trên mạch thật.
+- Giao diện chưa có chức năng đăng nhập, nên ai vào được mạng nội bộ đều mở được khóa cửa.
+- Hiện mới có một ổ cắm cho đèn chính; các quạt và khóa cửa nối qua rơ-le nhưng chưa được kiểm tra trên mạch thật.
 - Cảnh báo rò ga dùng giá trị ADC thô, chưa hiệu chuẩn ra ppm và chưa thử với khí ga thật. Quạt hút thông thường có thể phát tia lửa khi có ga; lắp đặt thực tế cần quạt chống nổ hoặc van cắt ga.
 - Phần học thói quen của người dùng chưa được đưa vào hệ thống và luật bật quạt hiện tại không dùng đến nó.
 
 ## 4.8. Kết luận chương 4
 
 Qua kiểm thử, camera và ổ cắm đã hoạt động với hệ thống; các kịch bản điều khiển và cảnh báo được kiểm tra
-chủ yếu trên mô phỏng. Kết quả nhận diện người và vị trí mới chỉ là bước đầu, cần thêm dữ liệu thực tế để đánh giá; phần cảm biến khí ga và rơ-le 4 kênh cần được thử trên mạch thật.
+chủ yếu trên mô phỏng. Kết quả nhận diện người và vị trí mới chỉ là bước đầu, cần thêm dữ liệu thực tế để đánh giá; phần cảm biến khí ga, cảm biến chuyển động, rơ-le 4 kênh và khóa cửa cần được thử trên mạch thật.
 
 ---
 
@@ -1829,8 +1879,8 @@ Sau quá trình tìm hiểu, xây dựng và thử nghiệm, đồ án đạt đ
 - Xây dựng và đánh giá được chức năng xác định tư thế, gồm quy tắc theo vị trí khớp và dạy tư thế theo mẫu cho
   camera gắn trần. Do độ tin cậy chưa đủ (mục 4.5), tư thế chưa được dùng trong luật điều khiển; các luật hiện
   dùng vị trí của người.
-- Xây dựng được luật điều khiển đèn chính, quạt phòng khách và đèn ngủ theo vị trí, có chế độ đêm, và cảnh báo rò ga bằng MQ-2 kèm quạt hút.
-- Xây dựng được 170 ca kiểm thử đơn vị, 32 kịch bản kiểm thử và chương trình mô phỏng phần cứng.
+- Xây dựng được luật điều khiển đèn chính và quạt phòng khách theo vị trí, có chế độ đêm, quạt theo chuyển động, khóa cửa mở từ trang web, và cảnh báo rò ga bằng MQ-2 kèm quạt hút.
+- Xây dựng được 173 ca kiểm thử đơn vị, 32 kịch bản kiểm thử và chương trình mô phỏng phần cứng.
 
 Bên cạnh đó, đồ án vẫn còn các hạn chế đã nêu ở mục 4.7, trong đó hạn chế lớn nhất là chưa đo được độ chính xác
 nhận diện trên dữ liệu thật và chưa chạy được mạch ESP32-S3.
@@ -1841,7 +1891,7 @@ Trong thời gian tới, đề tài có thể được phát triển theo các h
 
 - Quay video có gán nhãn để đo độ chính xác nhận diện người và tư thế.
 - Khi tư thế đạt độ tin cậy cần thiết, đưa tư thế vào luật điều khiển (ví dụ chỉnh quạt, đèn khi người nằm nghỉ).
-- Hoàn thiện mạch ESP32-S3 (MQ-2, rơ-le 4 kênh), chạy thử trên mạch thật và hiệu chuẩn ngưỡng khí ga bằng khí ga thật.
+- Hoàn thiện mạch ESP32-S3 (MQ-2, HC-SR505, rơ-le 4 kênh, khóa cửa), chạy thử trên mạch thật và hiệu chuẩn ngưỡng khí ga bằng khí ga thật.
 - Thay quạt hút thường bằng quạt chống nổ hoặc dùng van cắt ga cho cảnh báo rò ga.
 - Viết lại và chạy lại các kịch bản cho luật quạt mới, thêm kịch bản rò ga và chế độ đêm.
 - Bổ sung chức năng tự động tắt thiết bị khi không còn người trong phòng.
@@ -1933,7 +1983,7 @@ Các tham số dưới đây (trừ hạn dữ liệu và ngưỡng độ tin c�
 |---|---|---|
 | Ngưỡng tối | 50 lux | Dưới mức này thì coi là tối |
 | Ngưỡng tắt đèn khi sáng | 400 lux trong 10 phút | Chỉ áp dụng cho đèn hệ thống tự bật; 0 là không dùng |
-| Chế độ đêm | 22 giờ đến 6 giờ (giờ của máy chạy Hub) | Đèn chính không tự bật, bật đèn ngủ thay thế; hai giá trị bằng nhau là tắt |
+| Chế độ đêm | 22 giờ đến 6 giờ (giờ của máy chạy Hub) | Đèn chính không tự bật; hai giá trị bằng nhau là tắt |
 | Ngồi ghế bao lâu thì bật quạt | 30 giây | Có người ở vùng ghế sofa liên tục đủ lâu mới bật quạt phòng khách |
 | Rời ghế bao lâu thì tắt quạt | 2 phút | Vùng ghế sofa trống liên tục đủ lâu thì tắt quạt |
 | Ngưỡng báo rò ga (MQ-2) | 1800 (ADC thô 0 đến 4095) | Từ mức này thì bật còi và quạt hút; hết khi dưới 80% ngưỡng; chỉnh ở thẻ "Cảm biến" |

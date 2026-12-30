@@ -6,12 +6,15 @@ Trang này dành cho người mới vào dự án, kể cả khi bạn chưa t�
 ## Dự án này làm gì (đọc trong 1 phút)
 
 Một phòng khách có camera gắn trần, một ổ cắm thông minh cho đèn và một mạch ESP32-S3 đo nhiệt độ, ánh sáng,
-cửa, khí ga. Hệ thống tự làm các việc sau:
+cửa, khí ga, chuyển động. Hệ thống tự làm các việc sau:
 
-1. Có người và trời tối thì bật đèn (ban đêm thì dùng đèn ngủ thay đèn chính).
+1. Có người và trời tối thì bật đèn (ban đêm thì không tự bật).
 2. Có người ngồi ở ghế một lúc thì bật quạt phòng khách, rời ghế một lúc thì tắt.
 3. Cả nhà ra ngoài mà đèn, quạt vẫn bật thì kêu còi cảnh báo.
 4. Phát hiện rò ga thì kêu còi và bật quạt hút.
+5. Có chuyển động trước cảm biến SR505 thì bật một quạt khác, hết chuyển động một lúc thì tắt.
+
+Cửa có khóa điện, mở bằng nút trên trang web và tự khóa lại sau 3 giây.
 
 Nó gồm năm phần, bạn sẽ gặp lại năm cái tên này ở mọi tài liệu:
 
@@ -58,7 +61,7 @@ Bạn qua bậc này khi: camera lên hình trên Dashboard, bấm nút thì ổ
 - [kien-thuc-nen-tang.md](kien-thuc-nen-tang.md) Mục 10 đến 18 (phần khó: đồng thời, kiểm thử, bảo mật, thống kê).
 - [kich-ban-thuc-te.md](kich-ban-thuc-te.md): 20 kịch bản thực tế và những gì chúng phát hiện.
 - [nhiem-vu.md](nhiem-vu.md): 10 nhiệm vụ của đề tài và 15 kịch bản phải qua.
-- [on-tap-bao-ve.md](on-tap-bao-ve.md): 170 câu hỏi hội đồng có gợi ý trả lời.
+- [on-tap-bao-ve.md](on-tap-bao-ve.md): 184 câu hỏi hội đồng có gợi ý trả lời.
 - [thuyet-minh-do-an.md](thuyet-minh-do-an.md): bản thuyết minh đồ án.
 
 ## Tra nhanh: tôi muốn... thì đọc gì

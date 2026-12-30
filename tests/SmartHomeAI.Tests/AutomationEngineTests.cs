@@ -10,8 +10,8 @@ public class AutomationEngineTests
     static readonly AutomationOptions NoWait = new() { StartupGrace = TimeSpan.Zero };
     AutomationEngine E() => new(_t, NoWait);
     static AutomationInput In(OccupancyState s = OccupancyState.Occupied, string zone = "livingroom", string posture = "sitting",
-        double? lux = 100, double? temp = 25, bool light = false, bool fan = false, TimeSpan? empty = null, bool night = false, bool noPerson = false)
-        => new(s, noPerson ? [] : [new Person(1, zone, posture)], lux, temp, light, fan, null, empty, night);
+        double? lux = 100, double? temp = 25, bool light = false, bool fan = false, TimeSpan? empty = null, bool noPerson = false)
+        => new(s, noPerson ? [] : [new Person(1, zone, posture)], lux, temp, light, fan, null, empty);
     static AutomationInput Sofa(bool fan = false) => In(zone: "sofa", fan: fan);
     void At(int hour) => _t.Advance(TimeSpan.FromHours((hour - _t.GetUtcNow().Hour + 24) % 24)); // tới giờ đó (giờ địa phương của FakeTimeProvider = UTC)
 
@@ -44,18 +44,6 @@ public class AutomationEngineTests
         Assert.Contains(new DeviceCommand("light", false, Why: DiagnosisCode.NightOff), e.Evaluate(In(zone: "sofa", lux: 5, light: true, fan: true)));
         At(7);
         Assert.Contains(new DeviceCommand("light", true), E().Evaluate(In(lux: 5)));
-    }
-
-    [Fact] public void Night_light_walking_on_sofa_off_morning_off()
-    {
-        var e = E();
-        At(2);
-        Assert.Equal([new DeviceCommand("nightlight", true)], e.Evaluate(In(posture: "moving", lux: 5)));
-        Assert.Empty(E().Evaluate(In(zone: "sofa", lux: 5, fan: true))); // ngồi ghế: không bật đèn ngủ
-        Assert.Contains(new DeviceCommand("nightlight", false, Why: DiagnosisCode.NightLightOff), E().Evaluate(In(zone: "sofa", lux: 5, fan: true, night: true)));
-        Assert.Contains(new DeviceCommand("nightlight", false, Why: DiagnosisCode.NightLightOff), E().Evaluate(In(OccupancyState.AwayConfirmed, night: true, noPerson: true)));
-        At(6);
-        Assert.Contains(new DeviceCommand("nightlight", false, Why: DiagnosisCode.NightLightOff), E().Evaluate(In(lux: 5, light: true, night: true)));
     }
 
     [Theory]

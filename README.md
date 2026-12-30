@@ -7,7 +7,7 @@ Nhà thông minh tự chủ: nhận diện hành động, theo dõi hiện diệ
 - `src/SmartHomeAI.Hub` — ASP.NET Core API, MQTT, thiết bị.
 - `src/SmartHomeAI.Dashboard` — Blazor (server + client, Auto).
 - `ai/` — Python: camera RTSP, tracking, hành động.
-- `firmware/esp32` — firmware ESP32-S3: SHT30, MC-38, buzzer, MQ-2 (khí ga), relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ).
+- `firmware/esp32` — firmware ESP32-S3: SHT30, MC-38, buzzer, MQ-2 (khí ga), relay 4 kênh (quạt hút, quạt phòng khách, quạt bật tay, quạt theo chuyển động SR505), relay đơn khóa cửa.
 - `sim/` — mô phỏng ESP32-S3 (kể cả relay), P100, camera (chưa có phần cứng).
 - `matlab/` — phân tích thực nghiệm.
 - `infra/` — Mosquitto, unit systemd. `docker-compose.yml` chạy Mosquitto, Hub và Dashboard; nhật ký lưu SQLite (`data/smarthome.db`).

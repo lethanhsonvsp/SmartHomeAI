@@ -1,4 +1,4 @@
-"""ESP32-S3 giả: env mỗi interval giây, door khi đổi (gõ o/c + Enter), nhận buzzer/set, relay 4 kênh trả state."""
+"""ESP32-S3 giả: env mỗi interval giây, door khi đổi (gõ o/c + Enter), nhận buzzer/set, relay và khóa cửa trả state."""
 import json, random, signal, sys, threading, time
 
 from .esp_control import State, serve
@@ -21,14 +21,19 @@ def run(node="esp1", host="localhost", port=1883, interval=10.0, temp=None, lux=
         except ValueError as e:
             return print(f"bỏ qua lệnh sai {m.topic}: {e}", flush=True)
         if m.topic.startswith("home/device/"):  # relay: báo lại trạng thái như ESP32-S3 thật
-            return publish(c, m.topic[:-3] + "state", {"ts": now_iso(), "on": cmd["on"]}, retain=True, wait=False)
+            state = m.topic[:-3] + "state"
+            if m.topic == "home/device/lock/set" and cmd["on"]:  # khóa cửa tự ngắt sau 3 giây như firmware
+                t = threading.Timer(3, lambda: publish(c, state, {"ts": now_iso(), "on": False}, retain=True, wait=False))
+                t.daemon = True
+                t.start()
+            return publish(c, state, {"ts": now_iso(), "on": cmd["on"]}, retain=True, wait=False)
         st.v["buzzer"] = cmd["on"]
         print("buzzer/set", cmd, flush=True)
 
     c.on_message = on_message
     c.subscribe(f"{base}/buzzer/set", qos=1)
     # kênh 2 (fan) để ổ cắm giả trả lời, tránh hai nguồn cùng báo state
-    c.subscribe([(f"home/device/{d}/set", 1) for d in ("relay1", "nightlight", "relay4")])
+    c.subscribe([(f"home/device/{d}/set", 1) for d in ("relay1", "relay3", "relay4", "lock")])
     publish_status(c, f"{base}/status")
     def pub_door(o):
         publish(c, f"{base}/door", {"ts": now_iso(), "open": o}, retain=True, wait=False)

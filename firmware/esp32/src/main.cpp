@@ -4,7 +4,7 @@
 //   home/sensor/esp1/status      {ts,online}               retained, LWT báo offline
 //   home/sensor/esp1/gas         {ts,raw}                  mỗi 2 giây (MQ-2, ADC thô 0..4095), sau 60 giây sấy nóng
 //   home/sensor/esp1/buzzer/set  {ts,on}                   Hub gửi xuống
-//   home/device/{id}/set         {ts,on,source}            Hub gửi xuống; id theo kênh relay: relay1 (quạt hút), fan, nightlight, relay4
+//   home/device/{id}/set         {ts,on,source}            Hub gửi xuống; id: relay1 (quạt hút), fan, relay3 (quạt), relay4 (quạt theo SR505), lock (khóa cửa)
 //   home/device/{id}/state       {ts,on}                   retained, khi relay đổi và khi nối MQTT
 //   home/sensor/config           {ts,env_sec,temp_offset,hum_offset,lux_scale,gas_alarm,buzzer_hz,buzzer_vol}  Hub gửi, retained (trang Cài đặt)
 //
@@ -23,11 +23,16 @@
 //   Nguồn:         tổ ong 24V -> XL4016 chỉnh 3,3V -> chân 3V3 của bo và mọi VCC 3V3 ở đây (chân 5V của bo bỏ trống;
 //                  bộ ổn áp trên bo sụt áp khi Wi-Fi phát cùng tải). LM2596 #2 chỉnh 5V -> JD-VCC. LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
 //   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Jumper chọn mức kích của mô-đun đặt ở H (RELAY_ON = HIGH): 3.3V là bật, 0V (cả lúc khởi động) là tắt.
-//                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 đèn ngủ, IN4 bật tay.
-//                  Tải (quạt, đèn DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
+//                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 quạt bật tay, IN4 quạt tự bật khi SR505 thấy chuyển động.
+//                  Tải (quạt DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
+//   HC-SR505:      VCC -> 5V (cần 4,5..20V, không dùng 3V3), GND -> GND, OUT -> GPIO7 (OUT mức cao 3,3V, nối thẳng được).
+//   Relay đơn 5V (khóa cửa): VCC -> 5V, GND -> GND, IN -> GPIO8, thêm điện trở 10k từ IN xuống GND để không đóng lúc khởi động.
+//                  Phải là loại kích mức cao hoặc có jumper H/L đặt ở H: loại kích mức thấp cấp 5V thì mức cao 3,3V có thể không tắt được.
+//                  Khóa chốt điện 12V (có điện là mở): +12V -> COM, NO -> khóa -> 0V; diode 1N4007 song song khóa, vạch trắng về +12V.
 #include <Arduino.h>
 #include <Preferences.h>
 #include <PubSubClient.h>
+#include <Ticker.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include <Wire.h>
@@ -36,10 +41,11 @@
 #include "secrets.h"
 
 #define NODE "esp1"
-const int PIN_SDA = 9, PIN_SCL = 10, PIN_SDA2 = 11, PIN_SCL2 = 12, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4;
+const int PIN_SDA = 9, PIN_SCL = 10, PIN_SDA2 = 11, PIN_SCL2 = 12, PIN_DOOR = 6, PIN_BUZZER = 5, PIN_GAS = 4, PIN_MOTION = 7;
 const bool HAS_GAS = false;  // chưa lắp MQ-2: GPIO4 bỏ trống đọc số ngẫu nhiên, gây báo ga giả; lắp MQ-2 thì đặt true
-const int PIN_RELAY[4] = {18, 17, 16, 15};
-const char *RELAY_ID[4] = {"relay1", "fan", "nightlight", "relay4"};  // id thiết bị trên Hub (topic home/device/{id}/...)
+const int RELAYS = 5, MOTION_FAN = 3, LOCK = 4;  // MOTION_FAN, LOCK: vị trí trong hai mảng dưới
+const int PIN_RELAY[RELAYS] = {18, 17, 16, 15, 8};  // 4 kênh của mô-đun, rồi relay đơn của khóa cửa
+const char *RELAY_ID[RELAYS] = {"relay1", "fan", "relay3", "relay4", "lock"};  // id thiết bị trên Hub (topic home/device/{id}/...)
 const int RELAY_ON = HIGH;  // jumper kích mức trên mô-đun đặt ở H: 3.3V là bật, 0V là tắt
 const int DOOR_OPEN = HIGH;  // MC-38 NC: cửa đóng (nam châm sát) thì mạch kín, chân bị kéo xuống LOW; đứt dây cũng báo mở
 const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700, BUZZER_CH = 0;  // BUZZER_HZ: mặc định, sửa được trên trang Cài đặt; BUZZER_CH: kênh LEDC  // MH-FMD kích mức thấp: mức cao là tắt
@@ -48,6 +54,9 @@ const int BUZZER_OFF = HIGH, BUZZER_HZ = 2700, BUZZER_CH = 0;  // BUZZER_HZ: m�
 const bool BUZZER_ACTIVE = true;
 const uint8_t SHT30_ADDR = 0x44, BH1750_ADDR = 0x23;  // SHT30 0x45 hoặc BH1750 0x5C nếu chân ADDR nối VCC
 const uint32_t ENV_MS = 10000, DEBOUNCE_MS = 50, RETRY_MS = 5000, GAS_MS = 2000, GAS_WARMUP_MS = 60000;
+const uint32_t LOCK_MS = 3000;  // khóa chỉ có điện chừng này rồi tự ngắt: giữ lâu cuộn khóa nóng, và cửa không bị bỏ mở
+const uint32_t MOTION_WARMUP_MS = 30000, MOTION_HOLD_MS = 60000,  // SR505 báo giả lúc mới cấp điện; hết chuyển động chừng này thì tắt quạt
+               MOTION_BLOCK_MS = 30 * 60000;  // tắt quạt bằng tay thì SR505 không bật lại trong 30 phút (như Hub)
 // Sửa được trên trang Cài đặt qua home/sensor/config; chưa nhận thì dùng mặc định
 uint32_t envMs = ENV_MS;
 float tempOffset = 0, humOffset = 0, luxScale = 1;
@@ -55,7 +64,9 @@ int buzzerHz = BUZZER_HZ, buzzerVol = 100;  // buzzerVol 1..100 %
 // Còi kích mức thấp: phần chu kỳ ở mức 0 quyết định độ to; 100 % = 50 % chu kỳ (to nhất). Độ phân giải 10 bit.
 uint32_t buzzerDuty() { return 1024 - 1024 * buzzerVol / 200; }
 int gasAlarm = 1800;  // cùng mặc định với Hub (Sensor:GasAlarm)
-bool hubBuzz = false, gasHigh = false, buzzing = false, relayOn[4] = {};
+bool hubBuzz = false, gasHigh = false, buzzing = false, relayOn[RELAYS] = {};
+bool motionOn = false, motionBlocked = false;  // quạt relay4 đang bật do SR505; đang nhường lệnh tắt tay
+uint32_t motionAt = 0, motionBlockAt = 0, lockAt = 0;
 
 const char *T_ENV = "home/sensor/" NODE "/env", *T_DOOR = "home/sensor/" NODE "/door",
            *T_STATUS = "home/sensor/" NODE "/status", *T_BUZZER = "home/sensor/" NODE "/buzzer/set",
@@ -189,11 +200,33 @@ void pubRelay(int i) {
   pub(topic, msg, true);
 }
 
+Ticker lockTimer;  // ngắt khóa cả khi loop() bị chặn (nối lại MQTT có thể mất nhiều giây); loop() chỉ báo trạng thái
+
 void relay(int i, bool on) {
+  if (i == LOCK && on) {
+    if (relayOn[LOCK]) return;  // lệnh mở lặp lại không kéo dài thời gian có điện
+    lockAt = millis();
+    lockTimer.once_ms(LOCK_MS, [] { digitalWrite(PIN_RELAY[LOCK], !RELAY_ON); });
+  }
   relayOn[i] = on;
   digitalWrite(PIN_RELAY[i], on ? RELAY_ON : !RELAY_ON);
   pubRelay(i);
   Serial.printf("%s %s\n", RELAY_ID[i], on ? "on" : "off");
+}
+
+// SR505 bật quạt relay4 ngay trên bo, không chờ Hub. Chỉ tự tắt khi chính SR505 đã bật; bật tay thì chạy tới khi tắt tay.
+void checkMotion(uint32_t now) {
+  if (now < MOTION_WARMUP_MS) return;
+  if (motionBlocked && now - motionBlockAt >= MOTION_BLOCK_MS) motionBlocked = false;
+  bool motion = digitalRead(PIN_MOTION) == HIGH;
+  if (motion) motionAt = now;
+  if (motion && !relayOn[MOTION_FAN] && !motionBlocked) {
+    motionOn = true;
+    relay(MOTION_FAN, true);
+  } else if (motionOn && relayOn[MOTION_FAN] && now - motionAt >= MOTION_HOLD_MS) {
+    motionOn = false;
+    relay(MOTION_FAN, false);
+  }
 }
 
 // Đọc MQ-2; vượt ngưỡng thì tự bật còi và quạt hút (relay1) ngay, không chờ Hub. Hết ga thì chỉ tắt còi: Hub tắt quạt hút.
@@ -272,10 +305,17 @@ void onMessage(char *topic, byte *payload, unsigned int len) {
   while (*p == ' ' || *p == ':') p++;
   int on = strncmp(p, "true", 4) == 0 ? 1 : strncmp(p, "false", 5) == 0 ? 0 : -1;
   if (on < 0) return;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < RELAYS; i++) {
     char t[40];
     snprintf(t, sizeof t, "home/device/%s/set", RELAY_ID[i]);
-    if (strcmp(topic, t) == 0) { relay(i, on); return; }
+    if (strcmp(topic, t) != 0) continue;
+    if (i == MOTION_FAN) {
+      motionOn = false;
+      motionBlocked = !on;
+      motionBlockAt = millis();
+    }
+    relay(i, on);
+    return;
   }
   buzzer(on);
   Serial.printf("buzzer/set %s\n", buf);
@@ -292,7 +332,7 @@ bool connectMqtt() {
   }
   mqtt.subscribe(T_BUZZER, 1);
   mqtt.subscribe(T_CONFIG, 1);  // retained: nhận ngay cấu hình đang lưu ở broker
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < RELAYS; i++) {
     char t[40];
     snprintf(t, sizeof t, "home/device/%s/set", RELAY_ID[i]);
     mqtt.subscribe(t, 1);
@@ -308,7 +348,8 @@ void setup() {
   digitalWrite(PIN_BUZZER, BUZZER_OFF);
   ledcSetup(BUZZER_CH, BUZZER_HZ, 10);
   pinMode(PIN_DOOR, INPUT_PULLUP);
-  for (int i = 0; i < 4; i++) {
+  pinMode(PIN_MOTION, INPUT_PULLDOWN);  // chưa cắm hoặc đứt dây SR505 thì coi như không có chuyển động
+  for (int i = 0; i < RELAYS; i++) {
     digitalWrite(PIN_RELAY[i], !RELAY_ON);  // đặt mức tắt trước khi thành OUTPUT: không đóng relay lúc khởi động
     pinMode(PIN_RELAY[i], OUTPUT);
   }
@@ -356,6 +397,9 @@ void loop() {
     checkGas();
   }
 
+  if (relayOn[LOCK] && millis() - lockAt >= LOCK_MS) relay(LOCK, false);
+  checkMotion(now);
+
   // Lệnh từ cầu USB: "@ping" giữ đường sống; "@topic json" luôn dùng, kể cả khi MQTT trông còn nối: kết nối treo nửa vời
   // (Wi-Fi rớt mà bo chưa biết) thì lệnh chỉ tới được qua USB. Lệnh trùng hai đường vô hại (bật hai lần vẫn là bật).
   static char line[256];
@@ -377,15 +421,15 @@ void loop() {
   static int link = -1;
   int nowLink = mqtt.connected() ? 2 : usbAlive() ? 1 : 0;
   if (nowLink != link) {
-    if (link == 2) {  // vừa mất MQTT: tắt cả 4 relay (đo ga vẫn chạy, vượt ngưỡng sẽ tự bật lại quạt hút)
-      for (int i = 0; i < 4; i++) relay(i, false);
+    if (link == 2) {  // vừa mất MQTT: tắt cả các relay (ga và SR505 vẫn chạy trên bo, sẽ tự bật lại quạt hút, quạt relay4)
+      for (int i = 0; i < RELAYS; i++) relay(i, false);
       Serial.println("Mất kết nối MQTT: tắt tất cả relay");
     }
     Serial.printf("Kết nối: %s\n", nowLink == 2 ? "Wi-Fi (MQTT)" : nowLink == 1 ? "USB (mất MQTT)" : "không có");
     link = nowLink;
     if (link) {
       pubStatus();
-      for (int i = 0; i < 4; i++) pubRelay(i);
+      for (int i = 0; i < RELAYS; i++) pubRelay(i);
       doorSent = -1;
     }
   }

@@ -180,7 +180,7 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 
 ### Bài 8. Mạch ESP32-S3 với cảm biến
 
-**Mục tiêu.** Số nhiệt độ, ánh sáng, cửa, khí ga trên Dashboard là số thật; relay đóng cắt được quạt và đèn ngủ.
+**Mục tiêu.** Số nhiệt độ, ánh sáng, cửa, khí ga trên Dashboard là số thật; relay đóng cắt được quạt và khóa cửa.
 
 **Nối dây (ESP32-S3 DevKitC-1 N16R8; GPIO là số in cạnh chân trên bo).**
 
@@ -191,10 +191,13 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
 | Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO18, 17, 16, 15 |
+| HC-SR505 (chuyển động) | VCC → 5V (LM2596 #2; cần 4,5–20 V, không dùng 3V3), GND → GND, OUT → GPIO7 |
+| Relay đơn 5V (khóa cửa) | VCC → 5V (LM2596 #2), GND → GND, IN → GPIO8, điện trở 10 kΩ từ IN xuống GND |
+| Khóa chốt điện 12V | COM của relay đơn → 12V (LM2596 #1), NO → cực + của khóa, cực − → OUT−; diode 1N4007 song song khóa, vạch trắng về phía 12V |
 | Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của hai LM2596 và XL4016 |
 | XL4016 (chỉnh 3,3V) | OUT+ → chân 3V3 của ESP32-S3 và mọi chân VCC 3V3 ở trên; OUT− → GND. Chân 5V của bo bỏ trống |
-| LM2596 #2 (chỉnh 5V) | OUT+ → JD-VCC của relay; OUT− → GND |
-| LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3; OUT− → cực − của quạt, đèn |
+| LM2596 #2 (chỉnh 5V) | OUT+ → JD-VCC của relay 4 kênh, VCC của relay đơn và SR505; OUT− → GND |
+| LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3, COM4 và COM của relay đơn; OUT− → cực − của quạt, khóa |
 
 Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO5. Còi thụ động nên firmware phát xung PWM 2,7 kHz
 (`BUZZER_HZ`). Phải cấp VCC từ 3V3: cấp 5V thì GPIO không tắt được còi.
@@ -204,7 +207,7 @@ nối thẳng GPIO: AO có thể ra tới 5 V và làm hỏng chân.
 Đặt jumper chọn mức kích của mô-đun relay ở H (firmware đặt `RELAY_ON = HIGH`): 3,3 V là bật, 0 V là tắt. Để
 jumper ở L thì mức cao 3,3 V có thể không tắt được relay (bật nguồn lên cả 4 đèn kênh sáng); khi đó đổi
 `RELAY_ON` thành `LOW` trong `src/main.cpp`. Phải bỏ jumper JD-VCC và cấp VCC của mô-đun bằng 3V3: để jumper với VCC 5V thì
-mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt và đèn DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
+mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
 NO ra cực + của tải, cực − của tải về OUT− của LM2596 #1. Dòng tải không đi qua board.
 
 **Chỉnh LM2596 và XL4016 trước khi nối.** Cấp 24V vào từng mô-đun, vặn biến trở và đo bằng đồng hồ cho tới khi ra
@@ -217,7 +220,14 @@ XL4016 cấp thẳng 3,3V vào chân 3V3, bỏ qua bộ ổn áp trên bo. Cáp 
 lúc vẫn được: bộ ổn áp trên bo chỉ đẩy dòng ra, không hút dòng, nên hai nguồn 3,3V không đánh nhau.
 
 Bốn kênh relay: kênh 1 quạt hút (`relay1`: bấm tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 quạt phòng khách (`fan`),
-kênh 3 đèn ngủ (`nightlight`), kênh 4 `relay4` chỉ bấm tay. Kênh 2 và 3 chạy tự động; bấm tay cần chuyển sang Manual.
+kênh 3 quạt `relay3` chỉ bấm tay, kênh 4 quạt `relay4` tự bật khi SR505 thấy chuyển động, tắt sau 60 giây không còn chuyển động.
+Kênh 2 chạy tự động; bấm tay cần chuyển sang Manual. Quạt `relay4` bật tay thì chạy tới khi tắt tay; tắt tay thì SR505
+không bật lại trong 30 phút. SR505 bị bỏ qua 30 giây đầu sau khi cấp điện.
+
+Relay đơn cho khóa cửa phải là loại kích mức cao (hoặc có jumper H/L, đặt ở H): loại kích mức thấp cấp 5V thì mức cao
+3,3 V có thể không nhả được relay. Bấm "Mở khóa" thì khóa có điện 3 giây (`LOCK_MS`) rồi tự ngắt, vì giữ lâu cuộn khóa
+nóng. Khóa từ (mất điện là mở) thì nối vào NC thay cho NO, firmware giữ nguyên. Dashboard không có đăng nhập: ai vào
+được mạng LAN đều mở được khóa.
 
 **Làm.** Cần PlatformIO (tiện ích mở rộng của VS Code).
 1. Chép `firmware/esp32/include/secrets.example.h` thành `secrets.h`, điền `MQTT_HOST` là IP mặc định của máy
@@ -338,8 +348,8 @@ Dashboard, kịch bản SC01–SC11 và R01–R20, bảo mật MQTT và khóa AP
 - Firmware ESP32-S3: biên dịch được, chưa nạp vào mạch thật (gồm cả phần nhận cấu hình từ tab Cảm biến).
 - Tắt đèn khi phòng đủ sáng (400 lux suốt 10 phút): có test, chưa chỉnh ngưỡng theo phòng thật.
 - Tự tắt khi vắng người: có, mặc định đang tắt, bật ở tab Tự động hóa.
-- MQ-2 và relay 4 kênh (quạt hút, quạt phòng khách, đèn ngủ): firmware có, chưa nối mạch thật; ngưỡng ga 1800 chưa hiệu chuẩn.
-- Luật quạt theo vùng ghế và chế độ đêm (đèn ngủ): có test và kịch bản mô phỏng, chưa chỉnh theo phòng thật.
+- MQ-2, SR505, relay 4 kênh và relay khóa cửa: firmware có, chưa thử trên mạch thật; ngưỡng ga 1800 chưa hiệu chuẩn.
+- Luật quạt theo vùng ghế và chế độ đêm: có test và kịch bản mô phỏng, chưa chỉnh theo phòng thật.
 - Habit Engine (học thói quen): có và có test, chưa nối vào Hub và Dashboard.
 - Script MATLAB: chưa chạy với dữ liệu thật.
 

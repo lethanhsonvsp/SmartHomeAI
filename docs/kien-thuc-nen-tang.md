@@ -40,7 +40,7 @@ Hệ thống làm những việc sau, mà bạn không bấm gì:
 2. **Camera** nhìn thấy một người đi vào. Chương trình **AI** (Python) phát hiện người, biết người đang ở vùng nào (cửa, sofa...), rồi **báo cho Hub** qua mạng.
 3. **Hub** (máy chủ trung tâm) ghép các tin: "có người trong phòng khách" và "cảm biến ánh sáng đọc 18 lux (tối)". Luật: có người và tối thì **bật đèn**. Hub gửi lệnh bật cho ổ cắm đèn.
 4. Bạn ngồi xuống sofa và ngồi liên tục 30 giây. Luật: có người ở vùng sofa đủ lâu thì **bật quạt phòng khách**. Hub gửi lệnh cho relay của quạt (mô-đun relay nối với ESP32-S3). Nếu bạn đứng dậy và sofa trống 2 phút thì quạt tự tắt.
-   (Nếu lúc đó là ban đêm, mặc định 22h–6h, đèn chính không tự bật; bạn đi lại trong phòng tối thì **đèn ngủ** bật, ngồi xuống sofa thì đèn ngủ tắt.)
+   (Nếu lúc đó là ban đêm, mặc định 22h–6h, đèn chính không tự bật.)
 5. Sáng hôm sau bạn đi làm, quên tắt quạt hoặc đèn. Cửa mở, camera thấy bạn ra, rồi không còn ai. Hub chờ 30 giây để chắc là bạn đã ra khỏi nhà, rồi chờ thêm 2 phút. Đèn hoặc quạt vẫn bật nên Hub **phát cảnh báo** (buzzer kêu, thông báo trên Dashboard).
 
 Các khối và đường đi của thông tin:
@@ -51,7 +51,7 @@ Các khối và đường đi của thông tin:
  ESP32-S3 (nhiệt, sáng, cửa, ga) ───┼────────────► HUB (C#) ──► SQLite (lưu log)    
                                 │                │  ▲
  Ổ cắm P100 (đèn) và relay ◄─────┘  MQTT          │  └── Dashboard (Blazor, trình duyệt)
-  trên ESP32-S3 (quạt, đèn ngủ, quạt hút, còi)
+  trên ESP32-S3 (quạt, quạt hút, khóa cửa, còi)
         ▲                                        │
         └────────── lệnh bật/tắt ◄───────────────┘
                                        MATLAB đọc CSV xuất từ SQLite để phân tích
@@ -72,7 +72,7 @@ Khi chưa có phần cứng, mọi thứ chạy với **mô phỏng** (thư mụ
 - **Xử lý** (processing): phần mềm hiểu dữ liệu và quyết định.
 - **Tác động** (actuation): thiết bị làm việc (bật đèn, bật quạt, kêu buzzer).
 
-**Trong dự án.** Cảm nhận là camera và ESP32-S3 với bốn cảm biến (nhiệt ẩm, ánh sáng, cửa, khí gas); xử lý là AI cộng Hub; tác động là ổ cắm P100 (đèn chính), mô-đun relay 4 kênh trên ESP32-S3 (quạt hút, quạt phòng khách, đèn ngủ) và buzzer. Điểm đặc biệt: đa số "nhà thông minh" chỉ **hẹn giờ hoặc điều khiển từ xa**. Đề tài này làm hệ thống **tự hiểu hoàn cảnh** (có người không, đang ở khu vực nào, đã đi vắng chưa, có rò ga không) rồi mới hành động.
+**Trong dự án.** Cảm nhận là camera và ESP32-S3 với bốn cảm biến (nhiệt ẩm, cửa, khí gas, chuyển động); xử lý là AI cộng Hub; tác động là ổ cắm P100 (đèn chính), mô-đun relay 4 kênh trên ESP32-S3 (quạt hút, quạt phòng khách và hai quạt khác), relay khóa cửa và buzzer. Điểm đặc biệt: đa số "nhà thông minh" chỉ **hẹn giờ hoặc điều khiển từ xa**. Đề tài này làm hệ thống **tự hiểu hoàn cảnh** (có người không, đang ở khu vực nào, đã đi vắng chưa, có rò ga không) rồi mới hành động.
 
 **Xem mã.** Kiến trúc tổng thể: `docs/nhiem-vu.md`; cách các khối nói chuyện: `docs/mqtt-topics.md`.
 
@@ -175,25 +175,26 @@ Giải nghĩa: `ts` là thời điểm (ISO 8601, múi giờ UTC); `seq` là s�
 
 ## 5. Phần cứng: ESP32-S3, cảm biến, ổ cắm, rơ-le
 
-**ESP32-S3** là vi điều khiển (một máy tính nhỏ, rẻ, tiêu thụ ít điện) có sẵn Wi-Fi. Nó đọc cảm biến rồi gửi tin MQTT. Dự án dùng hai ESP32-S3 (`esp1`, `esp2`; chưa chốt cảm biến nào gắn vào ESP nào). Mô-đun relay 4 kênh và cảm biến ga được ghép vào `esp1`.
+**ESP32-S3** là vi điều khiển (một máy tính nhỏ, rẻ, tiêu thụ ít điện) có sẵn Wi-Fi. Nó đọc cảm biến rồi gửi tin MQTT. Dự án dùng hai ESP32-S3 (`esp1`, `esp2`; chưa chốt cảm biến nào gắn vào ESP nào). Mô-đun relay 4 kênh, relay khóa cửa, cảm biến ga và cảm biến chuyển động được ghép vào `esp1`.
 
 **Các cảm biến:**
 - **SHT30**: đo **nhiệt độ** (°C) và **độ ẩm** (%).
 - **Ánh sáng**: không dùng cảm biến riêng (BH1750 đã bỏ). Khối AI ước lượng độ sáng từ khung hình camera, quy về thang gần **lux** (50 lux ≈ phòng khá tối; ngưỡng "tối" mặc định của dự án). Camera bật hồng ngoại (hình đen trắng) thì độ sáng = 0.
 - **MC-38**: **công tắc từ** báo cửa. Một nam châm gắn cánh cửa, một cảm biến gắn khung; khi cửa mở, nam châm rời ra và mạch hở, ESP32-S3 gửi `{"open":true}`.
 - **MQ-2**: cảm biến **khí gas và khói** (xem bên dưới). Cấp nguồn 3,3 V, chân AO nối thẳng GPIO4 của `esp1`.
+- **HC-SR505**: cảm biến **chuyển động** hồng ngoại thụ động (PIR). Cấp 5 V (cần 4,5–20 V), chân OUT ra 3,3 V khi có người di chuyển và giữ khoảng 8 giây, nối thẳng GPIO7. ESP32-S3 tự bật quạt kênh 4 khi có chuyển động. Cảm biến không thấy người ngồi yên và không biết đó là ai, nên không dùng để suy ra hiện diện hay mở khóa cửa.
 - **Buzzer**: loa nhỏ kêu bíp, Hub bật khi có cảnh báo rời phòng hoặc rò ga; ESP32-S3 cũng tự bật khi tự đo thấy rò ga.
 
 **Ổ cắm thông minh Tapo P100.** Cắm đèn chính vào ổ; ổ có Wi-Fi và nhận lệnh bật/tắt. Bên trong là một **rơ-le**.
 
 **Rơ-le** là công tắc **cơ khí** điều khiển bằng điện: cuộn dây hút một tiếp điểm để đóng hoặc ngắt mạch. Đóng ngắt tạo tia lửa nhỏ và mài mòn tiếp điểm, nên **bật tắt dồn dập làm hỏng rơ-le nhanh** và có thể nguy hiểm với tải như quạt. Đó là lý do Mục 9 có nhiều lớp bảo vệ.
 
-**Mô-đun relay 4 kênh (trên `esp1`).** Là một bảng mạch gồm bốn rơ-le, mỗi rơ-le có một chân điều khiển `IN1`..`IN4` nối vào GPIO18, 17, 16, 15 của ESP32-S3. Tải (quạt và đèn DC 12 V của mô hình nhà) đi qua tiếp điểm của rơ-le (chân `COM` và `NO`), **không đi qua mạch điều khiển**. Ba điểm cần hiểu:
+**Mô-đun relay 4 kênh (trên `esp1`).** Là một bảng mạch gồm bốn rơ-le, mỗi rơ-le có một chân điều khiển `IN1`..`IN4` nối vào GPIO18, 17, 16, 15 của ESP32-S3. Tải (quạt DC 12 V của mô hình nhà) đi qua tiếp điểm của rơ-le (chân `COM` và `NO`), **không đi qua mạch điều khiển**. Ba điểm cần hiểu:
 - **Mức kích (jumper H/L).** Mô-đun có jumper chọn kích mức cao (H) hay mức thấp (L). Dự án đặt ở **H**: chân IN ở **HIGH** (3,3 V) thì đóng rơ-le, LOW thì nhả, nên trong firmware "bật" là ghi HIGH (`RELAY_ON = HIGH`). Đặt ở L thì mức cao 3,3 V của ESP32-S3 có thể không đủ tắt optocoupler và cả bốn rơ-le cùng bật.
 - **Đặt mức tắt trước khi chuyển chân sang OUTPUT.** Lúc mới cấp điện, chân của chip chưa có mức xác định; nếu cho thành ngõ ra trước rồi mới ghi giá trị thì có thể có một nhịp LOW ngắn làm rơ-le "tách" một tiếng, bật nhầm thiết bị. Firmware ghi mức tắt rồi mới `pinMode(OUTPUT)` để khởi động êm.
 - **Cách ly và nguồn.** Cuộn rơ-le cần dòng khá lớn so với chân ESP32-S3, nên mô-đun thường có transistor và **optocoupler** (linh kiện ghép quang: tín hiệu đi qua ánh sáng nên mạch điều khiển và mạch cuộn rơ-le cách ly điện với nhau). Nên cấp nguồn 5 V riêng cho cuộn (chân `JD-VCC`, bỏ jumper nối với `VCC`) để cuộn không làm sụt áp ESP32-S3. Dự án bỏ jumper, nối `VCC` vào 3V3 (để mức cao 3,3 V của GPIO tắt hẳn optocoupler) và `JD-VCC` vào 5 V.
 
-Bốn kênh dùng id thiết bị trên MQTT: kênh 1 `relay1` (quạt hút, bật tay bất kỳ lúc nào và tự bật khi rò ga), kênh 2 `fan` (quạt phòng khách, tự động), kênh 3 `nightlight` (đèn ngủ, tự động), kênh 4 `relay4` (chỉ bật tay). ESP32-S3 nhận `home/device/{id}/set` và báo lại `home/device/{id}/state`, nên với Hub nó trông giống ổ P100 (tái dùng nguyên chống dồn lệnh, ưu tiên lệnh tay, nhật ký).
+Bốn kênh dùng id thiết bị trên MQTT: kênh 1 `relay1` (quạt hút, bật tay bất kỳ lúc nào và tự bật khi rò ga), kênh 2 `fan` (quạt phòng khách, tự động), kênh 3 `relay3` (quạt, chỉ bật tay), kênh 4 `relay4` (quạt, ESP32-S3 tự bật khi cảm biến SR505 thấy chuyển động). Khóa cửa dùng một relay đơn riêng, id `lock`: mở 3 giây rồi tự ngắt. ESP32-S3 nhận `home/device/{id}/set` và báo lại `home/device/{id}/state`, nên với Hub nó trông giống ổ P100 (tái dùng nguyên chống dồn lệnh, ưu tiên lệnh tay, nhật ký).
 
 **Cảm biến khí MQ-2.** Bên trong là một lớp vật liệu bán dẫn (thiếc oxit) được **sợi đốt** làm nóng. Khi gặp khí cháy (LPG, khói...), điện trở của lớp này thay đổi; mạch trong mô-đun biến thay đổi đó thành một **điện áp** trên chân `AO` (ra tương tự): nhiều khí thì điện áp cao hơn. Chân `DO` là đầu ra số đã so sánh với ngưỡng cố định bằng biến trở; dự án bỏ trống `DO` và so ngưỡng bằng phần mềm để chỉnh được trên web. Hai đặc điểm của MQ-2:
 - Phải **sấy nóng** mới ổn định: vài chục giây đầu sau khi cấp điện số đo cao giả. Firmware bỏ qua 60 giây đầu.
@@ -205,9 +206,9 @@ Bốn kênh dùng id thiết bị trên MQTT: kênh 1 `relay1` (quạt hút, b�
 
 **An toàn khi rò ga.** Khi vượt ngưỡng, Hub bật còi và quạt hút (relay1), ghi nhật ký và hiện chip đỏ "Phát hiện rò ga" trên Dashboard; ESP32-S3 cũng **tự** bật còi và relay1 ngay cả khi mất Wi-Fi hoặc Hub, để báo động không phụ thuộc một điểm duy nhất. Lưu ý quan trọng: quạt thường có thể phát **tia lửa** (chổi than, tiếp điểm rơ-le), và nếu ga đã tới nồng độ cháy nổ thì có thể gây nổ. Bản lắp thật phải dùng quạt chống nổ hoặc van ga tự đóng; đề tài chỉ là mô hình thử nghiệm. **[chưa chạy thật]**
 
-**Adapter P100.** Hub không nói trực tiếp giao thức hãng. Một chương trình trung gian (adapter) nhận `home/device/{id}/set`, điều khiển ổ qua LAN, rồi trả `state`. Rủi ro: hãng có thể đổi giao thức; dự phòng là dùng relay nối vào ESP32-S3 (mô-đun relay 4 kênh bên trên đã làm đúng cách này cho quạt và đèn ngủ). **[chưa chạy thật]**
+**Adapter P100.** Hub không nói trực tiếp giao thức hãng. Một chương trình trung gian (adapter) nhận `home/device/{id}/set`, điều khiển ổ qua LAN, rồi trả `state`. Rủi ro: hãng có thể đổi giao thức; dự phòng là dùng relay nối vào ESP32-S3 (mô-đun relay 4 kênh bên trên đã làm đúng cách này cho quạt). **[chưa chạy thật]**
 
-**Thiết bị.** `light` là đèn chính (ổ P100); `fan` là quạt phòng khách (relay kênh 2); `nightlight` là đèn ngủ (relay kênh 3); `relay1` là quạt hút (kênh 1); `relay4` là kênh 4 chỉ bật tay.
+**Thiết bị.** `light` là đèn chính (ổ P100); `fan` là quạt phòng khách (relay kênh 2); `relay1` là quạt hút (kênh 1); `relay3` là quạt bật tay (kênh 3); `relay4` là quạt theo chuyển động (kênh 4); `lock` là khóa cửa (relay đơn).
 
 **Xem mã.** Mô phỏng phần cứng: `sim/esp32.py`, `sim/p100.py`. Firmware: `firmware/esp32/src/main.cpp` (sơ đồ nối chân nằm ở đầu tệp).
 
@@ -350,13 +351,12 @@ Kết luận "đi vắng" cần ghép **nhiều nguồn** (camera, cửa, thời
 ## 9. Điều khiển tự động an toàn: chống dồn lệnh, bảo vệ rơ-le
 
 ### 9.1 Luật tự động
-`AutomationEngine` điều khiển ba thiết bị: đèn chính (`light`, ổ P100), quạt phòng khách (`fan`, relay kênh 2) và đèn ngủ (`nightlight`, relay kênh 3). Có cả luật bật lẫn luật tắt, nhưng luật tắt đều hẹp và thận trọng:
+`AutomationEngine` điều khiển hai thiết bị: đèn chính (`light`, ổ P100) và quạt phòng khách (`fan`, relay kênh 2). Có cả luật bật lẫn luật tắt, nhưng luật tắt đều hẹp và thận trọng:
 - **Đèn chính ban ngày:** `Occupied` và lux nhỏ hơn 50 thì bật.
 - **Tắt đèn khi đủ sáng:** đèn do chính hệ thống bật mà lux giữ từ 400 trở lên liên tục 10 phút (có nắng) thì tắt. Đèn bấm tay không bị tắt. Khoảng 50–400 lux là **vùng đệm** (hysteresis): cảm biến đo cả ánh sáng của bóng đèn, nếu hai ngưỡng gần nhau đèn sẽ bật tắt qua lại.
 - **Chế độ đêm** (mặc định 22h–6h, tính theo **giờ địa phương của máy chạy Hub**; khung qua nửa đêm vẫn đúng, đặt giờ bắt đầu bằng giờ kết thúc thì tắt chế độ này): đèn chính **không bao giờ tự bật**; đang bật mà có người ở vùng sofa thì tắt.
 - **Quạt phòng khách:** có người ở vùng **sofa** liên tục 30 giây thì bật; vùng sofa trống 2 phút thì tắt (chờ lâu hơn để người đứng dậy một lát không làm quạt bật tắt liên tục); mất camera thì giữ nguyên. **Không xét tư thế, không xét nhiệt độ.**
-- **Đèn ngủ:** chỉ trong chế độ đêm; có người trong phòng nhưng không ở sofa và phòng tối thì bật; người ngồi sofa, đi vắng hoặc hết giờ đêm thì tắt.
-- **Quạt hút (`relay1`) và `relay4`:** không do luật trên điều khiển. `relay1` bật tay bất kỳ lúc nào và tự bật khi rò ga (Mục 5); `relay4` chỉ bật tay.
+- **Quạt hút (`relay1`), `relay3`, `relay4` và khóa cửa (`lock`):** không do luật trên điều khiển. `relay1` bật tay bất kỳ lúc nào và tự bật khi rò ga (Mục 5); `relay3` chỉ bật tay; `relay4` do ESP32-S3 bật theo SR505; `lock` chỉ mở bằng tay.
 - Các lệnh **tắt tự động** dùng chung lớp an toàn với lệnh bật: chờ khởi động (`StartupGrace`), nhường lệnh tay 30 phút, giới hạn số lần đổi mỗi giờ, gửi lại sau `MinInterval` nếu thiết bị chưa tắt.
 - **Lệnh tay luôn thắng lệnh tự động:** sau khi người dùng bật hoặc tắt tay, thiết bị đó không bị tự động động tới trong 30 phút.
 
@@ -636,7 +636,7 @@ Mọi bước từ 2 đến 10 đã được kiểm bằng mô phỏng; mô ph�
 | Ray casting | Thuật toán xét điểm nằm trong đa giác |
 | Retained | Tin được broker giữ lại làm trạng thái cuối |
 | Rơ-le | Công tắc cơ khí điều khiển bằng điện |
-| Relay module | Bảng mạch chứa nhiều rơ-le (dự án dùng 4 kênh trên esp1) |
+| Relay module | Bảng mạch chứa nhiều rơ-le (dự án dùng mô-đun 4 kênh cho quạt và một relay đơn cho khóa cửa, trên esp1) |
 | RTSP | Giao thức phát luồng video từ camera IP |
 | Schema | Bản mô tả hình dạng hợp lệ của JSON |
 | SHA-256 | Hàm băm một chiều |

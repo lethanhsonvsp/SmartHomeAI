@@ -149,6 +149,13 @@
             @if (_pend is { } pd && pd.Id == id && DateTime.UtcNow - pd.At > TimeSpan.FromSeconds(3) && on != pd.On) { <small class="err">Chưa thấy relay phản hồi</small> }
             @if (AutoDev(id) && Reason(id) is { } rs) { <small class="why">@rs</small> }
         }
+        @{ var unlocked = _s is not null && _s.Devices.TryGetValue("lock", out var lk) && lk.On; }
+        <div class="dev">
+            <span class="dot @(esp ? "up" : "down")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
+            <span class="dev-name"><b>Khóa cửa</b><small>Mở 3 giây rồi tự khóa</small></span>
+            <b>@(unlocked ? "Đang mở" : "Khóa")</b>
+            <button class="btn @(unlocked ? "on" : "")" disabled="@(!esp || unlocked)" @onclick='() => Act(Hub.SetDevice("lock", true))'>Mở khóa</button>
+        </div>
         <div class="dev">
             <span class="dot @(esp ? "up" : "down")" role="img" aria-label="@(esp ? "Bộ cảm biến đang kết nối" : "Bộ cảm biến mất kết nối")"></span>
             <span class="dev-name"><b>Còi</b><small>Bật thử, không đè cảnh báo</small></span>
@@ -310,8 +317,8 @@
 
 @code {
     static readonly (string, string)[] Devs = [("light", "Ổ cắm")];
-    static readonly (string, string)[] Relays = [("relay1", "Quạt hút (relay 1)"), ("fan", "Quạt phòng khách (relay 2)"), ("nightlight", "Đèn ngủ (relay 3)"), ("relay4", "Relay 4")];
-    static bool AutoDev(string id) => id is "fan" or "nightlight"; // tự động như đèn: bật tay cần chế độ Manual
+    static readonly (string, string)[] Relays = [("relay1", "Quạt hút (relay 1)"), ("fan", "Quạt phòng khách (relay 2)"), ("relay3", "Quạt (relay 3)"), ("relay4", "Quạt chuyển động (relay 4)")];
+    static bool AutoDev(string id) => id == "fan"; // tự động như đèn: bật tay cần chế độ Manual
     static readonly (string, string)[] Ovl = [("boxes", "Khung người"), ("labels", "Nhãn"), ("zones", "Vùng")];
     Dictionary<string, bool>? _cfg;
     static readonly (string, string)[] Filters = [("all", "Tất cả"), ("act", "Chỉ hành động"), ("wait", "Chỉ lý do chờ")];

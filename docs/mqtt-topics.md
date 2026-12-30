@@ -28,13 +28,13 @@ Python AI chỉ **quan sát**, gửi sự kiện qua MQTT. Hub (C#) giữ trạn
 | `home/alert/{id}` | Hub → mọi nơi | khi cảnh báo, không retained | chưa có schema |
 | `home/alert/{id}/cancel` | Hub → mọi nơi | khi hủy | chưa có schema |
 
-`{node}`: `esp1`, `esp2`. `{id}`: `light` (đèn, ổ P100), `fan`, `nightlight`, `relay1`, `relay4` (relay trên esp1, xem dưới).
-Relay 4 kênh trên esp1 dùng chung `home/device/{id}/set|state` (ESP32-S3 nhận lệnh và báo state, không qua adapter P100): kênh 1 `relay1` quạt hút (bật tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 `fan` quạt phòng khách, kênh 3 `nightlight` đèn ngủ (hai kênh này chạy tự động như đèn, bật tay cần chế độ Manual), kênh 4 `relay4` bật tay.
+`{node}`: `esp1`, `esp2`. `{id}`: `light` (đèn, ổ P100), `fan`, `relay1`, `relay3`, `relay4`, `lock` (relay trên esp1, xem dưới).
+Relay 4 kênh trên esp1 dùng chung `home/device/{id}/set|state` (ESP32-S3 nhận lệnh và báo state, không qua adapter P100): kênh 1 `relay1` quạt hút (bật tay bất kỳ lúc nào, tự bật khi rò ga), kênh 2 `fan` quạt phòng khách, (chạy tự động như đèn, bật tay cần chế độ Manual), kênh 3 `relay3` quạt bật tay, kênh 4 `relay4` quạt: ESP32-S3 tự bật khi SR505 thấy chuyển động và tắt sau 60 s không còn chuyển động; bật tay thì chạy tới khi tắt tay, tắt tay thì SR505 không bật lại trong 30 phút.
+Relay đơn `lock` (khóa cửa): `on:true` là mở khóa, ESP32-S3 tự ngắt sau 3 s và báo `on:false`. Chỉ mở bằng tay, SR505 không mở khóa.
 
 Luật tự động (sửa ở tab Tự động hóa):
 - Đèn (`light`, P100): có người và tối thì bật; đủ sáng lâu thì tắt. Chế độ đêm (mặc định 22h–6h, giờ của máy chạy Hub): không tự bật; có người ở vùng ghế (`sofa`) thì tắt.
 - Quạt phòng khách (`fan`): có người ở vùng ghế liên tục 30 s thì bật; vùng ghế trống 2 phút thì tắt; mất camera thì giữ nguyên. Không xét tư thế, nhiệt độ.
-- Đèn ngủ (`nightlight`): chỉ trong chế độ đêm; có người trong phòng nhưng không ở ghế và phòng tối thì bật; ngồi ghế, rời phòng hoặc hết giờ đêm thì tắt.
 `env`: SHT30 (nhiệt độ, độ ẩm). Không có cảm biến ánh sáng nên tin `env` không có `lux`; Hub điền `lux` ước lượng từ camera trong tin `state` gần nhất, nếu tin đó mới trong 30 giây. `door`: MC-38. `gas`: MQ-2, `raw` là số ADC thô 0..4095 (chưa quy ra ppm). Chưa gán ESP nào mang cảm biến nào; chốt khi có phần cứng.
 
 ## Cảnh báo (Hub phát)

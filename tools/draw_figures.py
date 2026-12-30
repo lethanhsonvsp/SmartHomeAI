@@ -62,25 +62,25 @@ def pin(ax, x, y, name, side):
 # ---------------------------------------------------------------- sơ đồ kết nối phần cứng
 
 def fig_wiring():
-    fig, ax = canvas(13, 9.5, (-14, 20.4), (-12.5, 12.6))
+    fig, ax = canvas(13, 11.4, (-14, 20.4), (-17.0, 12.6))
     # ESP32-S3
     box(ax, -2, -10, 2, 8, "ESP32-S3\nN16R8", fc="#e8f0fe")
     esp = {}
-    for name, y in [("GPIO4", 4.6), ("GPIO5", 1.2), ("GPIO6", -3.2)]:
+    for name, y in [("GPIO4", 4.6), ("GPIO5", 1.2), ("GPIO6", -3.2), ("GPIO7", -8.2)]:
         pin(ax, -2, y, name, "L"); esp[name] = (-2, y)
-    for name, y in [("GPIO9 (SDA)", 5.8), ("GPIO10 (SCL)", 5.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]:
+    for name, y in [("GPIO9 (SDA)", 5.8), ("GPIO10 (SCL)", 5.2), ("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8), ("GPIO8", -6.4)]:
         pin(ax, 2, y, name, "R"); esp[name] = (2, y)
     for name, x in [("3V3", -1), ("5V", 1)]:
         ax.text(x, 7.85, name, ha="center", va="top", fontsize=7.5); dot(ax, x, 8, "#555")
     ax.text(0, -9.85, "GND", ha="center", va="bottom", fontsize=7.5); dot(ax, 0, -10, "#555")
-    ax.text(-1.2, -12.1, "ESP32-S3 lấy 3,3 V từ XL4016 qua chân 3V3; chân 5V để trống", ha="center", fontsize=7.5)
+    ax.text(-6.5, -12.1, "ESP32-S3 lấy 3,3 V từ XL4016 qua chân 3V3; chân 5V để trống", ha="center", fontsize=7.5)
 
     # đường nguồn: 3V3 (đỏ), 5V (cam), GND (đen)
     L3, L5, LG, R3, R5, RG = -4.4, -5.2, -6.0, 4.4, 5.2, 6.0
     YT3, YT5, YG = 9.5, 10.3, -10.8
     line(ax, [(L3, 1.8), (L3, YT3), (R3, YT3), (R3, -1.0)], C3V3, 2)
     line(ax, [(-1, 8), (-1, YT3)], C3V3, 2); dot(ax, -1, YT3, C3V3)
-    line(ax, [(R5, YT5), (R5, -1.6)], C5V, 2)
+    line(ax, [(L5, -7.4), (L5, YT5), (R5, YT5), (R5, -12.8)], C5V, 2)
     line(ax, [(1, 8), (1, 8.4)], "#999"); ax.text(1, 8.45, "×", ha="center", va="bottom", color="#999", fontsize=8)
     line(ax, [(LG, 5.8), (LG, YG), (RG, YG), (RG, 6.4)], CGND, 2)
     line(ax, [(0, -10), (0, YG)], CGND, 2); dot(ax, 0, YG, CGND)
@@ -91,7 +91,7 @@ def fig_wiring():
     line(ax, [(-0.6, 10.9), (-0.6, YT3)], C3V3, 2); dot(ax, -0.6, YT3, C3V3)
     line(ax, [(-2.6, 10.9), (-2.6, 10.0), (LG, 10.0), (LG, 5.8)], CGND, 2)
     ax.text(-0.5, 10.82, "OUT+", fontsize=6.5, va="top"); ax.text(-2.5, 10.82, "OUT−", fontsize=6.5, va="top")
-    ax.text(3, YG - 0.15, "GND", color=CGND, ha="center", va="top", fontsize=8, weight="bold")
+    ax.text(-3, YG - 0.15, "GND", color=CGND, ha="center", va="top", fontsize=8, weight="bold")
 
     def tap(y, x_from, x_rail, color):
         line(ax, [(x_from, y), (x_rail, y)], color, 1.6); dot(ax, x_rail, y, color)
@@ -117,6 +117,12 @@ def fig_wiring():
         pin(ax, -7, y, n, "R")
     line(ax, [(-7, -3.2), esp["GPIO6"]], CSIG[2], 1.6)
     tap(-4.2, -7, LG, CGND)
+    box(ax, -13.5, -9.6, -7, -6.6, "HC-SR505", sub="chuyển động", tx=-11.4)
+    for n, y in [("VCC", -7.4), ("OUT", -8.2), ("GND", -9.0)]:
+        pin(ax, -7, y, n, "R")
+    tap(-7.4, -7, L5, C5V)
+    line(ax, [(-7, -8.2), esp["GPIO7"]], "#8c6d31", 1.6)
+    tap(-9.0, -7, LG, CGND)
     # chân 3V3 bên trái chỉ cần tới hàng VCC thấp nhất (mô-đun còi)
     # bên phải: SHT30, mô-đun rơ-le
     box(ax, 7, 4.6, 11.5, 7.9, "SHT30", sub="nhiệt độ,\nđộ ẩm", tx=10.1)
@@ -140,21 +146,42 @@ def fig_wiring():
     for k, (g, y) in enumerate([("GPIO18", -3.0), ("GPIO17", -3.6), ("GPIO16", -4.2), ("GPIO15", -4.8)]):
         line(ax, [esp[g], (7, y)], ["#e377c2", "#bcbd22", "#7f7f7f", "#ff9896"][k], 1.6)
     # tiếp điểm và tải DC 12 V của mô hình nhà
-    loads = ["Quạt hút 12 V", "Quạt phòng khách 12 V", "Đèn ngủ LED 12 V", "Dự phòng"]
+    loads = ["Quạt hút 12 V", "Quạt phòng khách 12 V", "Quạt bật tay 12 V", "Quạt chuyển động 12 V"]
     XL, XN = 12.4, 19.6
     ys = [-5.6, -6.8, -8.0, -9.2]
     for k, (name, y) in enumerate(zip(loads, ys)):
         pin(ax, 11.5, y + 0.25, f"COM{k + 1}", "R"); pin(ax, 11.5, y - 0.25, f"NO{k + 1}", "R")
         line(ax, [(11.5, y + 0.25), (XL, y + 0.25)], "#b22222", 1.4); dot(ax, XL, y + 0.25, "#b22222")
         line(ax, [(11.5, y - 0.25), (13.2, y - 0.25)], "#b22222", 1.4)
-        if k < 3:
-            ax.add_patch(Rectangle((13.2, y - 0.6), 4.8, 0.7, fc="#fff7e6", ec="black", lw=1, zorder=3))
-            ax.text(15.6, y - 0.25, name, ha="center", va="center", fontsize=7.5, zorder=5)
-            line(ax, [(18, y - 0.25), (XN, y - 0.25)], "#1a1a80", 1.4); dot(ax, XN, y - 0.25, "#1a1a80")
-        else:
-            ax.text(13.3, y - 0.25, "để trống (bật tay)", va="center", fontsize=7.5, color="#666")
-    line(ax, [(XL, -4.6), (XL, ys[-1] + 0.25)], "#b22222", 1.8)
-    line(ax, [(XN, -4.6), (XN, ys[2] - 0.25)], "#1a1a80", 1.8)
+        ax.add_patch(Rectangle((13.2, y - 0.6), 4.8, 0.7, fc="#fff7e6", ec="black", lw=1, zorder=3))
+        ax.text(15.6, y - 0.25, name, ha="center", va="center", fontsize=7.5, zorder=5)
+        line(ax, [(18, y - 0.25), (XN, y - 0.25)], "#1a1a80", 1.4); dot(ax, XN, y - 0.25, "#1a1a80")
+    # rơ-le đơn 5 V và khóa cửa (diode 1N4007 song song khóa, cực âm về +12 V)
+    box(ax, 7, -15.4, 11.5, -12.0, "Rơ-le đơn 5 V", sub="kích\nmức cao", tx=9.3, fs=8)
+    for n, y in [("VCC", -12.8), ("GND", -13.6), ("IN", -14.4)]:
+        pin(ax, 7, y, n, "L")
+    tap(-12.8, 7, R5, C5V)
+    line(ax, [(RG, YG), (RG, -15.9), (3.9, -15.9), (3.9, -15.6)], CGND, 1.8); dot(ax, RG, YG, CGND)
+    tap(-13.6, 7, RG, CGND)
+    line(ax, [esp["GPIO8"], (2.9, -6.4), (2.9, -14.4), (7, -14.4)], "#393b79", 1.6)
+    line(ax, [(3.9, -14.4), (3.9, -14.7)], "#393b79", 1.6); dot(ax, 3.9, -14.4, "#393b79")
+    ax.add_patch(Rectangle((3.7, -15.6), 0.4, 0.9, fc="white", ec="black", lw=1, zorder=3))
+    ax.text(3.5, -15.15, "10 kΩ", ha="right", va="center", fontsize=7)
+    yc, yn = -13.2, -14.0
+    pin(ax, 11.5, yc, "COM", "R"); pin(ax, 11.5, yn, "NO", "R")
+    line(ax, [(11.5, yc), (XL, yc)], "#b22222", 1.4); dot(ax, XL, yc, "#b22222")
+    line(ax, [(11.5, yn), (13.7, yn)], "#b22222", 1.4)
+    ax.add_patch(Rectangle((13.7, yn - 0.35), 4.3, 0.7, fc="#fff7e6", ec="black", lw=1, zorder=3))
+    ax.text(15.85, yn, "Khóa chốt điện 12 V", ha="center", va="center", fontsize=7.5, zorder=5)
+    line(ax, [(18, yn), (XN, yn)], "#1a1a80", 1.4); dot(ax, XN, yn, "#1a1a80")
+    yd = yn - 1.2
+    line(ax, [(13.2, yn), (13.2, yd), (15.5, yd)], "#b22222", 1.4); dot(ax, 13.2, yn, "#b22222")
+    line(ax, [(16.1, yd), (18.6, yd), (18.6, yn)], "#1a1a80", 1.4); dot(ax, 18.6, yn, "#1a1a80")
+    ax.add_patch(Polygon([(16.1, yd + 0.3), (16.1, yd - 0.3), (15.5, yd)], fc="black", ec="black", zorder=3))
+    line(ax, [(15.5, yd + 0.3), (15.5, yd - 0.3)], "black", 2, 4)
+    ax.text(15.8, yd - 0.45, "1N4007", ha="center", va="top", fontsize=7)
+    line(ax, [(XL, -4.6), (XL, yc)], "#b22222", 1.8)
+    line(ax, [(XN, -4.6), (XN, yn)], "#1a1a80", 1.8)
     ax.text(XL - 0.15, -4.5, "+12 V", ha="right", va="bottom", fontsize=8, weight="bold", color="#b22222")
     ax.text(XN + 0.15, -4.5, "0 V", ha="left", va="bottom", fontsize=8, weight="bold", color="#1a1a80")
     # nguồn: tổ ong 24 V -> LM2596 #1 (12 V cho tải), LM2596 #2 (5 V cho JD-VCC), XL4016 (3,3 V cho ESP32-S3)
@@ -170,7 +197,7 @@ def fig_wiring():
     line(ax, [(11.6, 9.3), (11.6, 12.1), (16.3, 12.1), (16.3, 9.3), (16.6, 9.3)], "#1a1a80", 1.6); dot(ax, 11.6, 9.3, "#1a1a80")
     line(ax, [(11.0, 11.7), (0.8, 11.7)], "#b22222", 1.6); dot(ax, 11.0, 11.7, "#b22222")  # 24 V vào XL4016
     line(ax, [(11.6, 12.1), (0.8, 12.1)], "#1a1a80", 1.6); dot(ax, 11.6, 12.1, "#1a1a80")
-    # LM2596 #2: 5 V vào đường 5 V (chỉ JD-VCC), 0 V vào GND chung
+    # LM2596 #2: 5 V vào đường 5 V (JD-VCC, rơ-le đơn, SR505), 0 V vào GND chung
     line(ax, [(13.0, 8.7), (13.0, 8.4), (R5, 8.4)], C5V, 2); dot(ax, R5, 8.4, C5V)
     line(ax, [(14.4, 8.7), (14.4, 8.1), (RG, 8.1), (RG, 6.4)], CGND, 2)
     ax.text(13.1, 8.62, "OUT+", fontsize=6.5, va="top"); ax.text(14.5, 8.62, "OUT−", fontsize=6.5, va="top")
@@ -279,7 +306,7 @@ def fig_hub_flow():
     f.proc("drop", 10.6, -6.9, "Bỏ tin, ghi nhật ký lỗi", w=4.2)
     f.proc("apply", 3, -8.6, "Cập nhật dữ liệu: người và vùng, cửa, nhiệt độ,\nánh sáng, ga, trạng thái thiết bị; lưu SQLite", w=7.4)
     f.proc("occ", 3, -10.2, "Máy trạng thái hiện diện → S(t) (Hình 2.5)", w=6.2, h=0.9)
-    f.proc("auto", 3, -11.5, "Luật tự động đèn, quạt, đèn ngủ (Hình 2.7, 2.8)\nqua lớp bảo vệ (Bảng 2.6)", w=6.8)
+    f.proc("auto", 3, -11.5, "Luật tự động đèn, quạt (Hình 2.7, 2.8a)\nqua lớp bảo vệ (Bảng 2.6)", w=6.8)
     f.proc("alert", 3, -12.9, "Cảnh báo đi vắng, cảnh báo rò ga (Hình 2.9)", w=6.2, h=0.9)
     f.io("out", 3, -14.3, "Gửi lệnh thiết bị, lệnh còi lên MQTT", w=6.0, h=0.9)
     f.edge("s.B", "init.T"); f.edge("init.B", "wait.T"); f.edge("wait.B", "msg.T")
@@ -338,27 +365,28 @@ def fig_fan_flow():
     f.edge("empty.R", "e.L", "Không", via=[(0.2, -9.2), (0.2, -11.8)], lpos=(0.0, -9.0))
     f.edge("sofa.R", "e.R", "Không", via=[(6.4, -5.1), (6.4, -11.8)], lpos=(6.0, -4.9))
     f.edge("guard.R", "e.R", "Không", via=[(6.4, -7.3)], lpos=(5.9, -7.1))
-    # (b) đèn ngủ
-    ox = 15
-    f.ax.text(ox, 0.7, "(b) Đèn ngủ (chỉ trong khung giờ đêm)", ha="center", fontsize=10, weight="bold")
-    f.dec("n", ox, -1.0, "Đang trong\nkhung giờ đêm?", w=4.4, h=1.5)
-    f.dec("nocc", ox, -3.1, "S(t) = Occupied\nvà không ai ở sofa?", w=5.2, h=1.6)
-    f.dec("ndark", ox, -5.3, "E < 50 lux và\nđèn ngủ đang tắt?", w=5.0, h=1.6)
-    f.dec("nguard", ox, -7.5, "Qua lớp bảo vệ?", w=4.4, h=1.4)
-    f.io("non", ox, -9.4, "Gửi lệnh BẬT đèn ngủ", w=4.6)
-    f.dec("noff", ox + 5.6, -5.3, "Đèn ngủ\nđang bật?", w=3.4, h=1.5)
-    f.io("nofft", ox + 5.6, -9.4, "Gửi lệnh TẮT\nđèn ngủ", w=3.6)
-    f.term("ne", ox, -11.8, "Kết thúc", w=2.6)
-    f.edge("n.B", "nocc.T", "Có"); f.edge("nocc.B", "ndark.T", "Có"); f.edge("ndark.B", "nguard.T", "Có")
-    f.edge("nguard.B", "non.T", "Có"); f.edge("non.B", "ne.T")
-    f.edge("n.R", "noff.T", "Không", via=[(ox + 5.6, -1.0)], lpos=(ox + 3.1, -0.8))
-    f.edge("nocc.R", "noff.T", "Không", via=[(ox + 5.6, -3.1)], lpos=(ox + 3.4, -2.9))
-    f.edge("noff.B", "nofft.T", "Có"); f.edge("nofft.B", "ne.R", via=[(ox + 5.6, -11.8)])
-    f.edge("noff.R", "ne.R", "Không", via=[(ox + 8.0, -5.3), (ox + 8.0, -11.8)], lpos=(ox + 7.9, -5.1))
-    f.edge("ndark.L", "ne.L", "Không", via=[(ox - 3.6, -5.3), (ox - 3.6, -11.8)], lpos=(ox - 2.9, -5.1))
-    f.edge("nguard.L", "ne.L", "Không", via=[(ox - 3.6, -7.5)], lpos=(ox - 2.9, -7.3))
-    f.note(-6.3, -12.9, "Đèn ngủ chỉ tắt khi: hết giờ đêm, có người ở sofa, hoặc phòng không còn người (OtherArea, AwayConfirmed). Lệnh tắt cũng qua lớp bảo vệ.")
-    f.save("hinh-luu-do-quat-den-ngu.png")
+    # (b) quạt theo chuyển động, chạy trên ESP32-S3 (checkMotion trong main.cpp)
+    ox = 14
+    f.ax.text(ox + 1.5, 0.7, "(b) Quạt theo chuyển động (kênh 4, chạy trên ESP32-S3)", ha="center", fontsize=10, weight="bold")
+    f.io("pir", ox, -1.0, "Đọc HC-SR505 (GPIO7)", w=4.6)
+    f.dec("mv", ox, -3.1, "Có chuyển động?", w=4.6, h=1.4)
+    f.dec("moff", ox, -5.4, "Quạt đang tắt?", w=4.4, h=1.4)
+    f.dec("mblk", ox, -7.5, "Vừa tắt tay\ntrong 30 phút?", w=4.6, h=1.6)
+    f.io("mon", ox, -9.6, "BẬT quạt kênh 4", w=4.4)
+    f.dec("mown", ox + 6.6, -5.4, "Quạt do cảm\nbiến bật?", w=4.2, h=1.6)
+    f.dec("mt", ox + 6.6, -7.5, "≥ 60 giây không\ncó chuyển động?", w=4.8, h=1.6)
+    f.io("mof", ox + 6.6, -9.6, "TẮT quạt kênh 4", w=4.2)
+    f.term("me", ox, -11.8, "Kết thúc", w=2.6)
+    f.edge("pir.B", "mv.T"); f.edge("mv.B", "moff.T", "Có"); f.edge("moff.B", "mblk.T", "Có")
+    f.edge("mblk.B", "mon.T", "Không"); f.edge("mon.B", "me.T")
+    f.edge("mv.R", "mown.T", "Không", via=[(ox + 6.6, -3.1)], lpos=(ox + 3.4, -2.9))
+    f.edge("mown.B", "mt.T", "Có"); f.edge("mt.B", "mof.T", "Có"); f.edge("mof.B", "me.R", via=[(ox + 6.6, -11.8)])
+    f.edge("mown.R", "me.R", "Không", via=[(ox + 9.4, -5.4), (ox + 9.4, -11.8)], lpos=(ox + 9.0, -5.1))
+    f.edge("mt.R", "me.R", "Không", via=[(ox + 9.4, -7.5), (ox + 9.4, -11.8)], lpos=(ox + 9.2, -7.2))
+    f.edge("moff.L", "me.L", "Không", via=[(ox - 3.6, -5.4), (ox - 3.6, -11.8)], lpos=(ox - 2.9, -5.2))
+    f.edge("mblk.L", "me.L", "Có", via=[(ox - 3.6, -7.5), (ox - 3.6, -11.8)], lpos=(ox - 2.9, -7.3))
+    f.note(-6.3, -12.9, "(b) bỏ qua cảm biến 30 giây đầu sau khi cấp điện. Quạt bật bằng tay thì chạy tới khi tắt bằng tay.")
+    f.save("hinh-luu-do-quat.png")
 
 
 def fig_alert_flow():
@@ -399,36 +427,37 @@ def fig_alert_flow():
 
 
 def fig_esp_flow():
-    f = Flow((-7, 15), (-17.2, 1))
+    f = Flow((-7, 15), (-19.0, 1))
     f.term("s", 3, 0, "Cấp nguồn")
-    f.proc("init", 3, -1.5, "Đặt mức tắt cho 4 chân rơ-le, còi; khởi tạo\nI2C, SHT30; nối Wi-Fi; lấy giờ NTP", w=6.4, h=1.1)
+    f.proc("init", 3, -1.5, "Đặt mức tắt cho 5 chân rơ-le, còi; khởi tạo\nI2C, SHT30; nối Wi-Fi; lấy giờ NTP", w=6.4, h=1.1)
     f.dec("gas", 3, -3.6, "Đã qua 60 giây sấy\nvà đủ 2 giây?", w=5.0, h=1.6)
     f.proc("rg", 10.6, -3.6, "Đọc MQ-2 (GPIO4), gửi tin gas\nnếu đã nối MQTT; so ngưỡng\ncó trễ 80%", w=5.4, h=1.3)
     f.dec("hi", 10.6, -5.9, "Vượt ngưỡng?", w=3.6, h=1.4)
     f.proc("act", 10.6, -8.0, "Tự bật còi + quạt hút\n(không chờ Hub)", w=4.2)
-    f.dec("mq", 3, -6.6, "Đã nối MQTT?", w=4.0, h=1.4)
-    f.proc("rc", -3.4, -6.6, "Tắt còi do Hub (giữ còi\nrò ga), nối lại mỗi 5 giây", w=4.8)
-    f.proc("msg", 3, -8.6, "Xử lý tin đến: lệnh còi,\nlệnh rơ-le, cấu hình", w=5.0)
-    f.dec("door", 3, -10.6, "Cửa đổi trạng thái\n(ổn định 50 ms)?", w=5.0, h=1.6)
-    f.io("pd", 9.6, -10.6, "Gửi tin door", w=3.4)
-    f.dec("env", 3, -12.9, "Đủ chu kỳ 10 giây?", w=4.6, h=1.4)
-    f.proc("re", 9.6, -12.9, "Đọc SHT30", w=3.8)
-    f.io("pe", 9.6, -14.6, "Gửi tin env", w=3.4)
+    f.proc("mot", 3, -6.1, "Khóa mở đủ 3 giây thì ngắt;\nSR505 bật/tắt quạt kênh 4 (Hình 2.8b)", w=6.0)
+    f.dec("mq", 3, -8.4, "Đã nối MQTT?", w=4.0, h=1.4)
+    f.proc("rc", -3.4, -8.4, "Tắt còi do Hub (giữ còi\nrò ga), nối lại mỗi 5 giây", w=4.8)
+    f.proc("msg", 3, -10.4, "Xử lý tin đến: lệnh còi,\nlệnh rơ-le, cấu hình", w=5.0)
+    f.dec("door", 3, -12.4, "Cửa đổi trạng thái\n(ổn định 50 ms)?", w=5.0, h=1.6)
+    f.io("pd", 9.6, -12.4, "Gửi tin door", w=3.4)
+    f.dec("env", 3, -14.7, "Đủ chu kỳ 10 giây?", w=4.6, h=1.4)
+    f.proc("re", 9.6, -14.7, "Đọc SHT30", w=3.8)
+    f.io("pe", 9.6, -16.4, "Gửi tin env", w=3.4)
     f.edge("s.B", "init.T"); f.edge("init.B", "gas.T")
     f.edge("gas.R", "rg.L", "Có"); f.edge("rg.B", "hi.T"); f.edge("hi.B", "act.T", "Có")
-    f.edge("hi.L", "mq.T", "Không", via=[(6.4, -5.9), (6.4, -5.5), (3, -5.5)], lpos=(7.3, -5.7))
-    f.edge("act.L", "mq.R", via=[(6.4, -8.0), (6.4, -6.6)])
-    f.edge("gas.B", "mq.T", "Không")
+    f.edge("hi.L", "mot.T", "Không", via=[(7.0, -5.9), (7.0, -5.0), (3, -5.0)], lpos=(7.9, -5.7))
+    f.edge("act.L", "mot.R", via=[(7.0, -8.0), (7.0, -6.1)])
+    f.edge("gas.B", "mot.T", "Không"); f.edge("mot.B", "mq.T")
     f.edge("mq.L", "rc.R", "Không")
     f.edge("rc.T", "gas.L", via=[(-3.4, -3.6)])
     f.edge("mq.B", "msg.T", "Có"); f.edge("msg.B", "door.T")
-    f.edge("door.R", "pd.L", "Có"); f.edge("pd.B", "env.T", via=[(9.6, -11.9), (3, -11.9)])
+    f.edge("door.R", "pd.L", "Có"); f.edge("pd.B", "env.T", via=[(9.6, -13.7), (3, -13.7)])
     f.edge("door.B", "env.T", "Không")
     f.edge("env.R", "re.L", "Có"); f.edge("re.B", "pe.T")
-    f.edge("pe.B", "gas.L", via=[(9.6, -15.6), (-5.6, -15.6), (-5.6, -3.6)])
-    f.ax.plot([3, 3], [-13.6, -15.6], color="black", lw=1.1, zorder=2); dot(f.ax, 3, -15.6)
-    f.note(3.15, -14.3, "Không", color="#a00000", fontsize=8)
-    f.note(-6.8, -16.6, "Tin env, gas, door chỉ gửi khi đã nối MQTT và đã có giờ NTP. Mất mạng vẫn đo ga và tự báo động.")
+    f.edge("pe.B", "gas.L", via=[(9.6, -17.4), (-6.4, -17.4), (-6.4, -3.6)])
+    f.ax.plot([3, 3], [-15.4, -17.4], color="black", lw=1.1, zorder=2); dot(f.ax, 3, -17.4)
+    f.note(3.15, -16.1, "Không", color="#a00000", fontsize=8)
+    f.note(-6.8, -18.4, "Tin env, gas, door chỉ gửi khi đã nối MQTT và đã có giờ NTP. Mất mạng vẫn đo ga, tự báo động và bật quạt theo SR505.")
     f.save("hinh-luu-do-esp32.png")
 
 
@@ -449,9 +478,9 @@ def fig_block():
     fig, ax = canvas(12.4, 6.2, (-1.6, 25), (-0.6, 12.6))
     # thiết bị trong phòng
     box(ax, 0, 10, 5, 12, "Camera Tapo C222", sub="RTSP, 4MP")
-    box(ax, 0, 6.2, 5, 9.2, "Nút cảm biến ESP32-S3", sub="SHT30, MC-38, MQ-2,\ncòi, rơ-le 4 kênh")
+    box(ax, 0, 6.2, 5, 9.2, "Nút cảm biến ESP32-S3", sub="SHT30, MC-38, MQ-2,\nSR505, còi, rơ-le")
     box(ax, 0, 3.4, 5, 5.4, "Ổ cắm Tapo P100", sub="đèn chính")
-    box(ax, 0, 0, 5, 2.6, "Quạt, đèn ngủ, quạt hút", sub="12 V DC qua rơ-le", fc="#fff7e6")
+    box(ax, 0, 0, 5, 2.6, "4 quạt, khóa cửa", sub="12 V DC qua rơ-le", fc="#fff7e6")
     ax.plot([0, -0.6, -0.6], [7.0, 7.0, 1.3], color="black", lw=1.2)
     ax.annotate("", xy=(0, 1.3), xytext=(-0.6, 1.3), arrowprops=dict(arrowstyle="-|>", lw=1.2, shrinkA=0, shrinkB=0))
     ax.text(-0.75, 4.2, "đóng cắt qua rơ-le", fontsize=7.5, rotation=90, va="center", ha="right")
@@ -522,7 +551,7 @@ def fig_model():
     cols = [
         ("1. THU THẬP", "Hệ thống thấy gì?", "#fff3cd", [
             "Camera + AI:", "  có mấy người, ở vùng nào", "Cảm biến cửa:", "  cửa đang mở hay đóng",
-            "Camera: phòng sáng hay tối", "SHT30: nhiệt độ, độ ẩm", "MQ-2: có khí ga không",
+            "Camera: phòng sáng hay tối", "SHT30: nhiệt độ, độ ẩm", "MQ-2: có khí ga không", "SR505: có chuyển động không",
             "Đồng hồ: mấy giờ, ngày/đêm", "Thiết bị nào đang bật"]),
         ("2. HIỂU TÌNH HUỐNG", "Trong nhà đang thế nào?", "#e8f0fe", [
             "Chọn 1 trong 5 trạng thái:", "", "• Có người trong phòng", "• Người ở khu khác",
@@ -532,7 +561,7 @@ def fig_model():
             "Ngồi sofa đủ 30 giây", "  → bật quạt", "Đi vắng mà quên tắt đèn", "  → bật còi cảnh báo",
             "Ga vượt ngưỡng → còi, quạt hút"]),
         ("4. THỰC HIỆN", "Điều khiển thiết bị", "#fde2e1", [
-            "Đèn chính (ổ cắm P100)", "Quạt phòng khách", "Đèn ngủ", "Quạt hút", "Còi + thông báo", "  trên web", "",
+            "Đèn chính (ổ cắm P100)", "Quạt phòng khách, quạt hút,", "  quạt theo chuyển động", "Khóa cửa (mở bằng tay)", "Còi + thông báo", "  trên web", "",
             "Kiểm tra an toàn trước", "khi gửi lệnh: không bật", "tắt dồn dập (Bảng 2.6)"]),
     ]
     w, gap = 6.6, 1.2

@@ -256,6 +256,24 @@ public class GasTests
     }
 
     [Fact]
+    public void Lock_opens_from_dashboard_and_log_says_unlocked()
+    {
+        Assert.False(r.PublishManual("nightlight", true)); // relay 3 giờ là quạt
+        Assert.True(r.PublishManual("relay3", true));
+        Assert.True(r.PublishManual("lock", true));
+        var (topic, payload) = bus.Sent.Last();
+        Assert.Equal("home/device/lock/set", topic);
+        r.Handle(topic, payload);
+        r.Handle("home/device/lock/state", "{" + Ts + ",\"on\":true}");
+        r.Handle("home/device/lock/state", "{" + Ts + ",\"on\":false}"); // ESP32-S3 tự ngắt: không phải lệnh tay
+        var log = state.Decisions.Latest(50).Select(e => e.Message).ToList();
+        Assert.Contains("Bạn mở khóa cửa", log);
+        Assert.Contains("Cửa đã mở khóa", log);
+        Assert.Contains("Cửa đã khóa lại", log);
+        Assert.DoesNotContain(log, m => m.Contains("tạm dừng"));
+    }
+
+    [Fact]
     public void Relay_manual_works_in_auto_mode_and_does_not_pause_automation()
     {
         Assert.True(r.PublishManual("relay4", true));

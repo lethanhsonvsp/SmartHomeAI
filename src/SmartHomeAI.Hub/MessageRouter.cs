@@ -61,7 +61,7 @@ public class MessageRouter(HubState state, IEventLog log, TimeProvider time, ILo
     public bool TryPublishManual(string id, bool on, out bool coalesced)
     {
         coalesced = false;
-        if (id is not ("light" or "fan" or "nightlight") && !DecisionText.IsRelay(id)) return false;
+        if (id is not ("light" or "fan") && !DecisionText.IsRelay(id)) return false;
         lock (_flow) coalesced = Dispatch(id, on, "manual") != GateOutcome.Send;
         return true;
     }

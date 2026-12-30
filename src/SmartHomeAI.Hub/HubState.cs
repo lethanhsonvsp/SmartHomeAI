@@ -52,18 +52,18 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
                     } if (s.Source == "ai") engine.OnAiStatus(s.Status);
                     break;
                 case DeviceStateMsg d:
-                    // Relay chỉ bật tay hoặc khi rò ga: không qua luật "đổi ngoài hệ thống thì tạm dừng tự động"
+                    // Relay bật tay, khi rò ga hoặc do SR505: không qua luật "đổi ngoài hệ thống thì tạm dừng tự động"
                     if (!DecisionText.IsRelay(d.Device) && automation.OnDeviceState(d.Device, d.On))
                     {
                         Decisions.Add("manual", $"{DecisionText.Cap(DecisionText.DeviceName(d.Device))} bị {(d.On ? "bật" : "tắt")} ngoài hệ thống (nút/ứng dụng): tự động tạm dừng", d.Device, d.On);
                         SaveManual();
                     }
                     if (!_devices.TryGetValue(d.Device, out var old) || old.On != d.On)
-                        Decisions.Add("device", $"{DecisionText.Cap(DecisionText.DeviceName(d.Device))} đã {(d.On ? "bật" : "tắt")}", d.Device, d.On);
+                        Decisions.Add("device", DecisionText.Reported(d.Device, d.On), d.Device, d.On);
                     _devices[d.Device] = new(d.Ts, d.On); break;
                 case DeviceSetMsg { Source: not "manual" } c: automation.OnHubCommand(c.Device, c.On); break;
                 case DeviceSetMsg c when DecisionText.IsRelay(c.Device):
-                    Decisions.Add("manual", $"Bạn {(c.On ? "bật" : "tắt")} {DecisionText.DeviceName(c.Device)} bằng tay", c.Device, c.On);
+                    Decisions.Add("manual", DecisionText.ManualRelay(c.Device, c.On), c.Device, c.On);
                     break;
                 case DeviceSetMsg c:
                     automation.OnHubCommand(c.Device, c.On);
@@ -129,7 +129,7 @@ public class HubState(OccupancyEngine engine, AutomationEngine automation, Alert
             bool On(string id) => _devices.TryGetValue(id, out var d) && d.On;
             var now = _clock.GetUtcNow();
             AutomationInput input = new(engine.State, _persons, latest?.Lux, latest?.TempC, On("light"), On("fan"),
-                _sofaSince is { } ss ? now - ss : TimeSpan.Zero, _sofaEmptySince is { } se ? now - se : null, On("nightlight"));
+                _sofaSince is { } ss ? now - ss : TimeSpan.Zero, _sofaEmptySince is { } se ? now - se : null);
             Decisions.Decide(automation.Diagnose(input));
             return automation.Evaluate(input);
         }
