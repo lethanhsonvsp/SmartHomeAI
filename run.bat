@@ -17,25 +17,22 @@ if not errorlevel 1 (
 )
 
 echo == 1/5 .NET SDK 10 va Python
-dotnet --list-sdks 2>nul | findstr /b "10." >nul
-if errorlevel 1 (
-  winget install --id Microsoft.DotNet.SDK.10 -e --accept-source-agreements --accept-package-agreements
-  set RESTART=1
+call :dotnet || winget install --id Microsoft.DotNet.SDK.10 -e --accept-source-agreements --accept-package-agreements
+call :dotnet || set NODOTNET=1
+call :python || winget install --id Python.Python.3.13 -e --accept-source-agreements --accept-package-agreements
+call :python || set NOPYTHON=1
+if defined NODOTNET (
+  echo.
+  echo THIEU .NET SDK 10. Tai cot "SDK", dong Windows, ban x64 tai:
+  echo   https://dotnet.microsoft.com/download/dotnet/10.0
 )
-set "PY="
-for %%P in ("py -3" "python") do if not defined PY (
-  %%~P -c "import sys,venv,ensurepip; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 && set "PY=%%~P"
+if defined NOPYTHON (
+  echo.
+  echo THIEU Python 3.11 tro len. Tai "Windows installer 64-bit" cua Python 3.13, khi cai nho tich "Add python.exe to PATH":
+  echo   https://www.python.org/downloads/windows/
 )
-if not defined PY (
-  winget install --id Python.Python.3.13 -e --accept-source-agreements --accept-package-agreements
-  set RESTART=1
-)
-if defined RESTART (
-  echo Vua cai them cong cu. Dong cua so nay roi chay lai run.bat.
-  echo Neu winget bao loi: cai tay .NET SDK 10 va Python 3.13.
-  pause
-  exit /b 1
-)
+if defined NODOTNET goto :missing
+if defined NOPYTHON goto :missing
 
 echo == 2/5 Thu vien Python (lan dau mat vai phut)
 call :venv sim sim\requirements.txt || goto :fail
@@ -78,6 +75,37 @@ echo.
 echo LOI: xem thong bao phia tren.
 pause
 exit /b 1
+
+:missing
+echo.
+echo Cai xong thi dong cua so nay roi chay lai run.bat.
+pause
+exit /b 1
+
+rem Tim SDK 10. Xem ca thu muc cai mac dinh vi PATH cua cua so nay chua co ban vua cai (khong dung pipe: thieu lenh la cmd thoat luon)
+:dotnet
+if exist "%ProgramFiles%\dotnet\sdk\10.*" (
+  set "PATH=%ProgramFiles%\dotnet;%PATH%"
+  exit /b 0
+)
+where dotnet >nul 2>&1 || exit /b 1
+dotnet --list-sdks >"%TEMP%\smarthome-sdks.txt" 2>nul
+findstr /b "10." "%TEMP%\smarthome-sdks.txt" >nul
+exit /b %errorlevel%
+
+rem Dat PY = lenh Python 3.11 tro len dau tien chay duoc
+:python
+set "PY="
+call :trypy py -3 && exit /b 0
+call :trypy python && exit /b 0
+call :trypy "%LocalAppData%\Programs\Python\Python313\python.exe" && exit /b 0
+call :trypy "%ProgramFiles%\Python313\python.exe" && exit /b 0
+exit /b 1
+
+:trypy
+%* -c "import sys,venv,ensurepip; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 || exit /b 1
+set PY=%*
+exit /b 0
 
 rem errorlevel 0 neu cong %1 tren may dang mo
 :port
