@@ -192,8 +192,8 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
 | Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO18, 17, 16, 15 |
 | HC-SR505 (chuyển động) | VCC → 5V (LM2596 #2; cần 4,5–20 V, không dùng 3V3), GND → GND, OUT → GPIO7 |
-| Relay đơn 5V (khóa cửa) | VCC → 5V (LM2596 #2), GND → GND, IN → GPIO8, điện trở 10 kΩ từ IN xuống GND |
-| Khóa chốt điện 12V | COM của relay đơn → 12V (LM2596 #1), NO → cực + của khóa, cực − → OUT−; diode 1N4007 song song khóa, vạch trắng về phía 12V |
+| Relay đơn 5V (khóa cửa) | VCC → 5V (LM2596 #2), GND → GND, IN → GPIO8 |
+| Khóa chốt điện 12V | COM của relay đơn → 12V (LM2596 #1), NO → cực + của khóa, cực − → OUT− |
 | Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của hai LM2596 và XL4016 |
 | XL4016 (chỉnh 3,3V) | OUT+ → chân 3V3 của ESP32-S3 và mọi chân VCC 3V3 ở trên; OUT− → GND. Chân 5V của bo bỏ trống |
 | LM2596 #2 (chỉnh 5V) | OUT+ → JD-VCC của relay 4 kênh, VCC của relay đơn và SR505; OUT− → GND |

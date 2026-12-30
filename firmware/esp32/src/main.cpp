@@ -26,9 +26,9 @@
 //                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 quạt bật tay, IN4 quạt tự bật khi SR505 thấy chuyển động.
 //                  Tải (quạt DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 //   HC-SR505:      VCC -> 5V (cần 4,5..20V, không dùng 3V3), GND -> GND, OUT -> GPIO7 (OUT mức cao 3,3V, nối thẳng được).
-//   Relay đơn 5V (khóa cửa): VCC -> 5V, GND -> GND, IN -> GPIO8, thêm điện trở 10k từ IN xuống GND để không đóng lúc khởi động.
+//   Relay đơn 5V (khóa cửa): VCC -> 5V, GND -> GND, IN -> GPIO8.
 //                  Phải là loại kích mức cao hoặc có jumper H/L đặt ở H: loại kích mức thấp cấp 5V thì mức cao 3,3V có thể không tắt được.
-//                  Khóa chốt điện 12V (có điện là mở): +12V -> COM, NO -> khóa -> 0V; diode 1N4007 song song khóa, vạch trắng về +12V.
+//                  Khóa chốt điện 12V (có điện là mở): +12V -> COM, NO -> khóa -> 0V.
 #include <Arduino.h>
 #include <Preferences.h>
 #include <PubSubClient.h>

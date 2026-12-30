@@ -208,7 +208,7 @@ Mô-đun có jumper chọn mức kích. Đặt ở L thì phải dùng mức cao
 SR505 là cảm biến PIR gắn thẳng vào ESP32-S3 (OUT vào GPIO7), chỉ dùng cho quạt kênh 4: có chuyển động thì bật, 60 giây không còn chuyển động thì tắt. ESP32-S3 tự xử lý nên quạt vẫn chạy khi mất Hub, camera hoặc Wi-Fi. SR505 không tham gia xác định hiện diện, vì người ngồi yên thì PIR không thấy. Người dùng tắt quạt bằng tay thì SR505 không bật lại trong 30 phút. **[CHƯA CHẠY THẬT]**
 
 **Q26. Khóa cửa điều khiển thế nào, vì sao chỉ có điện 3 giây, vì sao không cho SR505 mở khóa?**
-Khóa chốt điện 12 V đi qua một relay đơn 5 V (IN vào GPIO8), không nối thẳng GPIO vì khóa cần dòng cỡ ampe. Lệnh `home/device/lock/set` `on:true` là mở; ESP32-S3 tự ngắt sau 3 giây bằng bộ định thời riêng, kể cả khi vòng lặp chính đang bị chặn, để cuộn khóa không nóng và cửa không bị bỏ mở. Diode 1N4007 song song khóa dập xung điện áp ngược khi ngắt. SR505 không nhận ra người nên cho nó mở khóa thì ai đi qua cũng mở được. Hạn chế phải nói thẳng: Dashboard chưa có đăng nhập, ai vào được mạng LAN đều bấm mở được. **[CHƯA CHẠY THẬT]**
+Khóa chốt điện 12 V đi qua một relay đơn 5 V (IN vào GPIO8), không nối thẳng GPIO vì khóa cần dòng cỡ ampe. Lệnh `home/device/lock/set` `on:true` là mở; ESP32-S3 tự ngắt sau 3 giây bằng bộ định thời riêng, kể cả khi vòng lặp chính đang bị chặn, để cuộn khóa không nóng và cửa không bị bỏ mở. SR505 không nhận ra người nên cho nó mở khóa thì ai đi qua cũng mở được. Hạn chế phải nói thẳng: Dashboard chưa có đăng nhập, ai vào được mạng LAN đều bấm mở được. **[CHƯA CHẠY THẬT]**
 
 ### 2.4 Mã liên quan
 `infra/mosquitto/`, `src/SmartHomeAI.Hub/MqttService.cs`, `MqttBus.cs`, `Messages.cs` (parser), `docs/schemas/`, `sim/esp32.py`, `sim/p100.py`, `firmware/esp32/src/main.cpp`.

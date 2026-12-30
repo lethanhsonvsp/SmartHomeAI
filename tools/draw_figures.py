@@ -156,17 +156,14 @@ def fig_wiring():
         ax.add_patch(Rectangle((13.2, y - 0.6), 4.8, 0.7, fc="#fff7e6", ec="black", lw=1, zorder=3))
         ax.text(15.6, y - 0.25, name, ha="center", va="center", fontsize=7.5, zorder=5)
         line(ax, [(18, y - 0.25), (XN, y - 0.25)], "#1a1a80", 1.4); dot(ax, XN, y - 0.25, "#1a1a80")
-    # rơ-le đơn 5 V và khóa cửa (diode 1N4007 song song khóa, cực âm về +12 V)
+    # rơ-le đơn 5 V và khóa cửa
     box(ax, 7, -15.4, 11.5, -12.0, "Rơ-le đơn 5 V", sub="kích\nmức cao", tx=9.3, fs=8)
     for n, y in [("VCC", -12.8), ("GND", -13.6), ("IN", -14.4)]:
         pin(ax, 7, y, n, "L")
     tap(-12.8, 7, R5, C5V)
-    line(ax, [(RG, YG), (RG, -15.9), (3.9, -15.9), (3.9, -15.6)], CGND, 1.8); dot(ax, RG, YG, CGND)
+    line(ax, [(RG, YG), (RG, -13.6)], CGND, 2); dot(ax, RG, YG, CGND)
     tap(-13.6, 7, RG, CGND)
     line(ax, [esp["GPIO8"], (2.9, -6.4), (2.9, -14.4), (7, -14.4)], "#393b79", 1.6)
-    line(ax, [(3.9, -14.4), (3.9, -14.7)], "#393b79", 1.6); dot(ax, 3.9, -14.4, "#393b79")
-    ax.add_patch(Rectangle((3.7, -15.6), 0.4, 0.9, fc="white", ec="black", lw=1, zorder=3))
-    ax.text(3.5, -15.15, "10 kΩ", ha="right", va="center", fontsize=7)
     yc, yn = -13.2, -14.0
     pin(ax, 11.5, yc, "COM", "R"); pin(ax, 11.5, yn, "NO", "R")
     line(ax, [(11.5, yc), (XL, yc)], "#b22222", 1.4); dot(ax, XL, yc, "#b22222")
@@ -174,12 +171,6 @@ def fig_wiring():
     ax.add_patch(Rectangle((13.7, yn - 0.35), 4.3, 0.7, fc="#fff7e6", ec="black", lw=1, zorder=3))
     ax.text(15.85, yn, "Khóa chốt điện 12 V", ha="center", va="center", fontsize=7.5, zorder=5)
     line(ax, [(18, yn), (XN, yn)], "#1a1a80", 1.4); dot(ax, XN, yn, "#1a1a80")
-    yd = yn - 1.2
-    line(ax, [(13.2, yn), (13.2, yd), (15.5, yd)], "#b22222", 1.4); dot(ax, 13.2, yn, "#b22222")
-    line(ax, [(16.1, yd), (18.6, yd), (18.6, yn)], "#1a1a80", 1.4); dot(ax, 18.6, yn, "#1a1a80")
-    ax.add_patch(Polygon([(16.1, yd + 0.3), (16.1, yd - 0.3), (15.5, yd)], fc="black", ec="black", zorder=3))
-    line(ax, [(15.5, yd + 0.3), (15.5, yd - 0.3)], "black", 2, 4)
-    ax.text(15.8, yd - 0.45, "1N4007", ha="center", va="top", fontsize=7)
     line(ax, [(XL, -4.6), (XL, yc)], "#b22222", 1.8)
     line(ax, [(XN, -4.6), (XN, yn)], "#1a1a80", 1.8)
     ax.text(XL - 0.15, -4.5, "+12 V", ha="right", va="bottom", fontsize=8, weight="bold", color="#b22222")
