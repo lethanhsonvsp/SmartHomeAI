@@ -21,8 +21,8 @@
 //   MQ-2:          VCC -> 3V3 (sợi đốt ~150 mA), GND -> GND, AO -> GPIO4 (cấp 3.3V nên AO không vượt 3.3V,
 //                  không cần chia áp; nếu cấp 5V thì phải chia áp). Chân DO bỏ trống. GPIO4 là ADC1_CH3, dùng được khi bật WiFi (ADC2 = GPIO11..20 thì không).
 //   Nguồn:         tổ ong 24V -> XL4016 chỉnh 3,3V -> chân 3V3 của bo và mọi VCC 3V3 ở đây (chân 5V của bo bỏ trống;
-//                  bộ ổn áp trên bo sụt áp khi Wi-Fi phát cùng tải). LM2596 #2 chỉnh 5V -> JD-VCC. LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
-//   Relay 4 kênh:  bỏ jumper JD-VCC; VCC -> 3V3 (để mức cao 3.3V tắt hẳn optocoupler), JD-VCC -> 5V, GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Jumper chọn mức kích của mô-đun đặt ở H (RELAY_ON = HIGH): 3.3V là bật, 0V (cả lúc khởi động) là tắt.
+//                  bộ ổn áp trên bo sụt áp khi Wi-Fi phát cùng tải). LM2596 #2 chỉnh 5V -> VCC các relay, SR505. LM2596 #1 chỉnh 12V -> COM các relay (tải 12V).
+//   Relay 4 kênh:  VCC -> 5V, để nguyên jumper JD-VCC, không nối 3V3 vào VCC (5V sẽ chạy ngược vào bo); GND -> GND, IN1..IN4 -> GPIO18, 17, 16, 15. Jumper chọn mức kích của mô-đun đặt ở H (RELAY_ON = HIGH): 3.3V là bật, 0V (cả lúc khởi động) là tắt.
 //                  IN1 quạt hút (Hub và ESP32-S3 tự bật khi rò ga), IN2 quạt phòng khách, IN3 quạt bật tay, IN4 quạt tự bật khi SR505 thấy chuyển động.
 //                  Tải (quạt DC 12V của mô hình) đi qua tiếp điểm: +12V -> COM, NO -> tải -> 0V nguồn 12V.
 //   HC-SR505:      VCC -> 5V (cần 4,5..20V, không dùng 3V3), GND -> GND, OUT -> GPIO7 (OUT mức cao 3,3V, nối thẳng được).

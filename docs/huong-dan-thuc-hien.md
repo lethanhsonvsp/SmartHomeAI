@@ -190,13 +190,13 @@ Bảng lỗi đầy đủ và lệnh kiểm tra từ terminal: [tapo-p100.md](ta
 | MC-38 (cửa) | một dây → GPIO6, dây kia → GND |
 | Mô-đun buzzer MH-FMD | VCC → 3V3, GND → GND, I/O → GPIO5 |
 | MQ-2 (khí ga) | VCC → 3V3, GND → GND, AO → GPIO4; chân DO bỏ trống |
-| Relay 4 kênh | Bỏ jumper JD-VCC; VCC → 3V3, JD-VCC → 5V (LM2596 #2), GND → GND, IN1, IN2, IN3, IN4 → GPIO18, 17, 16, 15 |
+| Relay 4 kênh | VCC → 5V (LM2596 #2), để nguyên jumper JD-VCC–VCC, không nối 3V3; GND → GND, IN1, IN2, IN3, IN4 → GPIO18, 17, 16, 15 |
 | HC-SR505 (chuyển động) | VCC → 5V (LM2596 #2; cần 4,5–20 V, không dùng 3V3), GND → GND, OUT → GPIO7 |
 | Relay đơn 5V (khóa cửa) | VCC → 5V (LM2596 #2), GND → GND, IN → GPIO8 |
 | Khóa chốt điện 12V | COM của relay đơn → 12V (LM2596 #1), NO → cực + của khóa, cực − → OUT− |
 | Nguồn tổ ong 24V | +24V, 0V → IN+, IN− của hai LM2596 và XL4016 |
 | XL4016 (chỉnh 3,3V) | OUT+ → chân 3V3 của ESP32-S3 và mọi chân VCC 3V3 ở trên; OUT− → GND. Chân 5V của bo bỏ trống |
-| LM2596 #2 (chỉnh 5V) | OUT+ → JD-VCC của relay 4 kênh, VCC của relay đơn và SR505; OUT− → GND |
+| LM2596 #2 (chỉnh 5V) | OUT+ → VCC của relay 4 kênh, relay đơn và SR505; OUT− → GND |
 | LM2596 #1 (chỉnh 12V) | OUT+ → COM1, COM2, COM3, COM4 và COM của relay đơn; OUT− → cực − của quạt, khóa |
 
 Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO5. Còi thụ động nên firmware phát xung PWM 2,7 kHz
@@ -205,17 +205,17 @@ Mô-đun buzzer MH-FMD có sẵn transistor nên I/O nối thẳng GPIO5. Còi t
 MQ-2 cấp 3,3 V nên chân AO không vượt 3,3 V, nối thẳng GPIO4 không cần chia áp. Không cấp MQ-2 từ chân 5V khi AO
 nối thẳng GPIO: AO có thể ra tới 5 V và làm hỏng chân.
 Đặt jumper chọn mức kích của mô-đun relay ở H (firmware đặt `RELAY_ON = HIGH`): 3,3 V là bật, 0 V là tắt. Để
-jumper ở L thì mức cao 3,3 V có thể không tắt được relay (bật nguồn lên cả 4 đèn kênh sáng); khi đó đổi
-`RELAY_ON` thành `LOW` trong `src/main.cpp`. Phải bỏ jumper JD-VCC và cấp VCC của mô-đun bằng 3V3: để jumper với VCC 5V thì
-mức cao 3,3 V của GPIO có thể không nhả relay. Tải là quạt DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
+jumper ở L thì mức cao 3,3 V có thể không tắt được relay (bật nguồn lên cả 4 đèn kênh sáng); khi đó chuyển
+jumper sang H. Mô-đun chỉ cần nguồn 5V: để nguyên jumper JD-VCC–VCC và **không nối dây 3V3 vào VCC của relay**. Nếu mạch cũ
+đang có dây 3V3 này thì tháo dây trước rồi mới cắm jumper, ngược lại 5V sẽ chạy vào đường 3V3 và làm cháy ESP32-S3. Tải là quạt DC 12 V của mô hình nhà: COM nối 12V của LM2596 #1,
 NO ra cực + của tải, cực − của tải về OUT− của LM2596 #1. Dòng tải không đi qua board.
 
 **Chỉnh LM2596 và XL4016 trước khi nối.** Cấp 24V vào từng mô-đun, vặn biến trở và đo bằng đồng hồ cho tới khi ra
 đúng 3,3V (XL4016), 5,0V (LM2596 #2) và 12V (LM2596 #1), rồi mới nối ra tải. Mô-đun mới mua có thể đang ra gần 24V:
 nối thẳng vào chân 3V3 sẽ cháy ESP32-S3 và mọi cảm biến. XL4016 không được vượt 3,6V.
 
-Vì sao có XL4016: trước đây ESP32-S3 nhận 5V rồi tự hạ xuống 3,3V bằng bộ ổn áp trên bo, nuôi luôn cảm biến, còi,
-phần điều khiển relay. Lúc Wi-Fi phát cộng với các tải này, điện áp 3,3V bị sụt, bo khởi động lại hoặc mất cảm biến.
+Vì sao có XL4016: trước đây ESP32-S3 nhận 5V rồi tự hạ xuống 3,3V bằng bộ ổn áp trên bo, nuôi luôn cảm biến, còi
+và phần điều khiển relay. Lúc Wi-Fi phát cộng với các tải này, điện áp 3,3V bị sụt, bo khởi động lại hoặc mất cảm biến.
 XL4016 cấp thẳng 3,3V vào chân 3V3, bỏ qua bộ ổn áp trên bo. Cáp USB (nạp firmware, cầu USB khi mất MQTT) cắm cùng
 lúc vẫn được: bộ ổn áp trên bo chỉ đẩy dòng ra, không hút dòng, nên hai nguồn 3,3V không đánh nhau.
 

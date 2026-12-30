@@ -473,9 +473,9 @@ Mô-đun rơ-le 4 kênh cho phép ESP32-S3 đóng cắt 4 tải điện qua các
 kích (H hoặc L); đồ án đặt jumper ở H: chân IN ở mức cao (3,3 V) thì rơ-le đóng, ở 0 V thì nhả. Mức 3,3 V của
 ESP32-S3 đủ để kích, và lúc vi điều khiển mới khởi động các chân ở mức thấp nên rơ-le không đóng nhầm. Cuộn rơ-le
 dùng 5 V. Mô-đun có jumper nối chân VCC (nguồn
-cho đầu vào optocoupler) với chân JD-VCC (nguồn cho cuộn rơ-le). Đồ án bỏ jumper này, cấp VCC bằng 3,3 V để mức cao
-3,3 V của GPIO tắt hẳn được optocoupler, và cấp JD-VCC bằng 5 V cho cuộn rơ-le. Nếu để jumper và cấp VCC 5 V thì
-mức cao 3,3 V vẫn còn chênh khoảng 1,7 V so với VCC, optocoupler có thể vẫn dẫn và rơ-le không nhả.
+cho đầu vào optocoupler) với chân JD-VCC (nguồn cho cuộn rơ-le). Đồ án để nguyên jumper này và cấp 5 V vào chân
+VCC, không cần nối 3,3 V vào mô-đun. Vì kích ở mức cao nên trạng thái tắt là 0 V, rơ-le nhả hẳn dù VCC là 5 V. Nếu đặt kích
+mức thấp thì khác: mức cao 3,3 V còn chênh khoảng 1,7 V so với VCC 5 V, optocoupler có thể vẫn dẫn và rơ-le không nhả.
 
 ### 1.3.8. Cảm biến chuyển động HC-SR505
 
@@ -786,7 +786,7 @@ phỏng gửi tin thay cho khối AI để kiểm tra hoạt động của Hub.
 | 11d | Khóa chốt điện 12 V | 1 | Khóa cửa, mở từ trang web |
 | 12 | Nguồn tổ ong 24 V DC, 300 W | 1 | Nguồn chung cho mô hình nhà |
 | 13 | Mô-đun hạ áp LM2596 3 A (vào 4-35 V, ra 1-30 V) | 2 | Một mạch chỉnh ra 12 V cho quạt và khóa cửa, một mạch chỉnh ra 5 V cho cuộn rơ-le và HC-SR505 |
-| 13b | Mô-đun hạ áp XL4016 8 A (vào 8-40 V, ra 1,25-36 V) | 1 | Chỉnh ra 3,3 V cấp thẳng cho ESP32-S3, cảm biến, còi và phần điều khiển rơ-le |
+| 13b | Mô-đun hạ áp XL4016 8 A (vào 8-40 V, ra 1,25-36 V) | 1 | Chỉnh ra 3,3 V cấp thẳng cho ESP32-S3, cảm biến và còi |
 | 14 | Máy tính Intel Core i7-10610U, RAM 16 GB, không card đồ họa rời | 1 | Chạy Hub, AI, cơ sở dữ liệu |
 
 ### 2.3.2. Sơ đồ kết nối
@@ -806,8 +806,8 @@ hình dùng khi lắp mạch thật.
    Điện 24 V đi vào hai mạch hạ áp LM2596 và một mạch XL4016:
    - LM2596 #2 hạ xuống 5 V (dây cam), nuôi cuộn hút của rơ-le, rơ-le đơn và HC-SR505.
    - LM2596 #1 hạ xuống 12 V (dây đỏ sẫm), nuôi quạt và khóa cửa.
-   - XL4016 hạ xuống 3,3 V (dây đỏ), cấp vào chân 3V3 của ESP32-S3 và nuôi các cảm biến, còi, phần điều khiển của
-     rơ-le. Chân 5V của bo để trống (dấu ×).
+   - XL4016 hạ xuống 3,3 V (dây đỏ), cấp vào chân 3V3 của ESP32-S3 và nuôi các cảm biến,
+     còi. Chân 5V của bo để trống (dấu ×).
 2. **Đường tín hiệu, từ các mô-đun vào ESP32-S3.**
    - MQ-2 (khí ga) gửi một điện áp vào GPIO4.
    - MC-38 (cửa) báo cửa mở hay đóng qua GPIO6.
@@ -847,7 +847,7 @@ hình dùng khi lắp mạch thật.
 |---|---|---|
 | 24 V, 300 W | Điện áp và công suất của nguồn tổ ong. Nguồn cho dòng tối đa 300 W / 24 V = 12,5 A | Dư nhiều so với nhu cầu của mô hình |
 | 4 đến 35 V, 1 đến 30 V, 3 A | LM2596 nhận điện vào 4 đến 35 V, cho ra 1 đến 30 V (chỉnh bằng biến trở), dòng ra tối đa 3 A | Nhận được 24 V và chỉnh ra được cả 5 V lẫn 12 V |
-| 5 V | Nuôi cuộn hút rơ-le (chân JD-VCC), rơ-le đơn và HC-SR505 | 5 cuộn rơ-le khoảng 5 × 70 = 350 mA, nhỏ hơn nhiều 3 A |
+| 5 V | Nuôi mô-đun rơ-le 4 kênh (chân VCC), rơ-le đơn và HC-SR505 | 5 cuộn rơ-le khoảng 5 × 70 = 350 mA, nhỏ hơn nhiều 3 A |
 | 12 V | Nuôi quạt và khóa cửa qua tiếp điểm rơ-le | Điện áp phổ biến của quạt DC và khóa chốt điện |
 | 3,3 V | Điện áp làm việc của ESP32-S3, do XL4016 cấp thẳng vào chân 3V3 | ESP32-S3 khi phát Wi-Fi dùng tới khoảng 350 mA (đỉnh tới 500 mA) cộng 150 mA của MQ-2; bộ ổn áp trên bo bị sụt áp ở mức này, XL4016 (8 A) dư nhiều. Chân ESP32-S3 chịu tối đa 3,3 V |
 | 150 mA | Dòng của sợi đốt bên trong MQ-2 | Là tải lớn nhất trên đường 3,3 V |
@@ -859,8 +859,8 @@ hình dùng khi lắp mạch thật.
 - Mỗi kênh rơ-le có chân điều khiển IN và hai tiếp điểm COM (chân chung) và NO (thường hở). Khi IN ở mức cao
   (3,3 V) thì rơ-le hút, COM nối với NO. Ở đây COM1 đến COM4 cùng nối +12 V; NO1 đến NO4 nối cực + của quạt hút, quạt
   phòng khách, quạt bật tay, quạt theo chuyển động; cực − của tải về 0 V của nguồn 12 V. Rơ-le đơn của khóa cửa nối tương tự.
-- Phải tháo jumper JD-VCC trên mô-đun rơ-le. Khi đó phần điều khiển (chân VCC) được nuôi 3,3 V, còn cuộn hút (chân
-  JD-VCC) được nuôi 5 V. Nếu để jumper, phần điều khiển chạy 5 V và mức 3,3 V của ESP32-S3 không tắt hẳn được rơ-le.
+- Để nguyên jumper JD-VCC trên mô-đun rơ-le và chỉ cấp 5 V vào chân VCC. Không nối thêm dây 3,3 V vào chân này: jumper đang
+  nối VCC với 5 V nên dây 3,3 V sẽ đưa 5 V vào ESP32-S3 và làm hỏng bo.
 
 **Bảng 2.3. Sơ đồ nối chân ESP32-S3**
 
@@ -883,12 +883,11 @@ hình dùng khi lắp mạch thật.
 | Rơ-le đơn (khóa cửa) | VCC, GND | 5 V từ LM2596 #2, GND |
 | Rơ-le đơn (khóa cửa) | IN | GPIO8 |
 | Tiếp điểm rơ-le đơn | COM, NO | OUT+ của LM2596 #1 (12 V); cực + của khóa (cực − về OUT−) |
-| Mô-đun rơ-le 4 kênh | VCC, GND | 3V3, GND |
-| Mô-đun rơ-le 4 kênh | JD-VCC (đã bỏ jumper) | 5 V từ LM2596 #2 |
+| Mô-đun rơ-le 4 kênh | VCC, GND (để nguyên jumper JD-VCC) | 5 V từ LM2596 #2, GND |
 | Mô-đun rơ-le 4 kênh | IN1, IN2, IN3, IN4 | GPIO18, GPIO17, GPIO16, GPIO15 |
 | Tiếp điểm rơ-le kênh 1, 2, 3, 4 | COM | OUT+ của LM2596 #1 (12 V) |
 | Tiếp điểm rơ-le kênh 1, 2, 3, 4 | NO | Cực + của quạt hút, quạt phòng khách, quạt bật tay, quạt theo chuyển động (cực − của tải về OUT− của LM2596 #1) |
-| LM2596 #2 (5 V) | OUT+, OUT− | JD-VCC của rơ-le 4 kênh, VCC của rơ-le đơn và HC-SR505; GND |
+| LM2596 #2 (5 V) | OUT+, OUT− | VCC của rơ-le 4 kênh, rơ-le đơn và HC-SR505; GND |
 | XL4016 (3,3 V) | OUT+, OUT− | Chân 3V3 của ESP32-S3 (chân 5V của bo để trống); GND |
 | LM2596 #1, #2, XL4016 | IN+, IN− | +24 V, 0 V của nguồn tổ ong |
 
@@ -921,8 +920,8 @@ Camera được gắn ở góc trần của căn phòng để quan sát được
 Toàn bộ mô hình dùng một nguồn tổ ong 24 V DC (300 W), hai mô-đun hạ áp LM2596 và một mô-đun hạ áp XL4016:
 
 - LM2596 #1 chỉnh ra 12 V, cấp cho bốn quạt và khóa cửa qua tiếp điểm rơ-le.
-- LM2596 #2 chỉnh ra 5 V, cấp cho chân JD-VCC của mô-đun rơ-le, rơ-le đơn và HC-SR505.
-- XL4016 chỉnh ra 3,3 V, cấp thẳng vào chân 3V3 của ESP32-S3 và nuôi cảm biến, còi, phần điều khiển rơ-le.
+- LM2596 #2 chỉnh ra 5 V, cấp cho mô-đun rơ-le 4 kênh, rơ-le đơn và HC-SR505.
+- XL4016 chỉnh ra 3,3 V, cấp thẳng vào chân 3V3 của ESP32-S3 và nuôi cảm biến, còi.
 
 Lý do thêm XL4016: bản đầu cấp 5 V vào chân 5V của bo, bo tự hạ xuống 3,3 V. Khi lắp thật, lúc ESP32-S3 phát Wi-Fi
 cùng với sợi đốt MQ-2 và các mô-đun khác, đường 3,3 V bị sụt áp. Cấp thẳng 3,3 V từ XL4016 bỏ qua bộ ổn áp trên bo.

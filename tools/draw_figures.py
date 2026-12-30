@@ -78,7 +78,7 @@ def fig_wiring():
     # đường nguồn: 3V3 (đỏ), 5V (cam), GND (đen)
     L3, L5, LG, R3, R5, RG = -4.4, -5.2, -6.0, 4.4, 5.2, 6.0
     YT3, YT5, YG = 9.5, 10.3, -10.8
-    line(ax, [(L3, 1.8), (L3, YT3), (R3, YT3), (R3, -1.0)], C3V3, 2)
+    line(ax, [(L3, 1.8), (L3, YT3), (R3, YT3), (R3, 7.0)], C3V3, 2)
     line(ax, [(-1, 8), (-1, YT3)], C3V3, 2); dot(ax, -1, YT3, C3V3)
     line(ax, [(L5, -7.4), (L5, YT5), (R5, YT5), (R5, -12.8)], C5V, 2)
     line(ax, [(1, 8), (1, 8.4)], "#999"); ax.text(1, 8.45, "×", ha="center", va="bottom", color="#999", fontsize=8)
@@ -136,10 +136,9 @@ def fig_wiring():
 
     box(ax, 7, -10.2, 11.5, -0.4, "Rơ-le\n4 kênh\n5 V", sub=None, tx=10.3)
     ax.texts[-1].set_position((10.3, -0.9)); ax.texts[-1].set_va("top")
-    ax.text(10.3, -2.6, "bỏ jumper\nJD-VCC,\njumper mức\nkích ở H", ha="center", va="top", fontsize=7, zorder=5)
-    for n, y in [("VCC", -1.0), ("JD-VCC", -1.6), ("GND", -2.2), ("IN1", -3.0), ("IN2", -3.6), ("IN3", -4.2), ("IN4", -4.8)]:
+    ax.text(10.3, -2.6, "giữ jumper\nJD-VCC,\njumper mức\nkích ở H", ha="center", va="top", fontsize=7, zorder=5)
+    for n, y in [("VCC", -1.6), ("GND", -2.2), ("IN1", -3.0), ("IN2", -3.6), ("IN3", -4.2), ("IN4", -4.8)]:
         pin(ax, 7, y, n, "L")
-    tap(-1.0, 7, R3, C3V3)
     tap(-1.6, 7, R5, C5V)
     line(ax, [(RG, -2.2), (RG, YG)], CGND, 2)
     tap(-2.2, 7, RG, CGND)
@@ -175,7 +174,7 @@ def fig_wiring():
     line(ax, [(XN, -4.6), (XN, yn)], "#1a1a80", 1.8)
     ax.text(XL - 0.15, -4.5, "+12 V", ha="right", va="bottom", fontsize=8, weight="bold", color="#b22222")
     ax.text(XN + 0.15, -4.5, "0 V", ha="left", va="bottom", fontsize=8, weight="bold", color="#1a1a80")
-    # nguồn: tổ ong 24 V -> LM2596 #1 (12 V cho tải), LM2596 #2 (5 V cho JD-VCC), XL4016 (3,3 V cho ESP32-S3)
+    # nguồn: tổ ong 24 V -> LM2596 #1 (12 V cho tải), LM2596 #2 (5 V cho rơ-le, SR505), XL4016 (3,3 V cho ESP32-S3)
     box(ax, 7.4, 8.7, 10.4, 11.1, "Nguồn tổ ong", sub="24 V DC, 300 W", fs=8)
     box(ax, 12.2, 8.7, 15.2, 11.1, "LM2596 #2", sub="chỉnh ra 5 V", fs=8)
     box(ax, 16.6, 8.7, 19.6, 11.1, "LM2596 #1", sub="chỉnh ra 12 V", fs=8)
@@ -188,7 +187,7 @@ def fig_wiring():
     line(ax, [(11.6, 9.3), (11.6, 12.1), (16.3, 12.1), (16.3, 9.3), (16.6, 9.3)], "#1a1a80", 1.6); dot(ax, 11.6, 9.3, "#1a1a80")
     line(ax, [(11.0, 11.7), (0.8, 11.7)], "#b22222", 1.6); dot(ax, 11.0, 11.7, "#b22222")  # 24 V vào XL4016
     line(ax, [(11.6, 12.1), (0.8, 12.1)], "#1a1a80", 1.6); dot(ax, 11.6, 12.1, "#1a1a80")
-    # LM2596 #2: 5 V vào đường 5 V (JD-VCC, rơ-le đơn, SR505), 0 V vào GND chung
+    # LM2596 #2: 5 V vào đường 5 V (rơ-le 4 kênh, rơ-le đơn, SR505), 0 V vào GND chung
     line(ax, [(13.0, 8.7), (13.0, 8.4), (R5, 8.4)], C5V, 2); dot(ax, R5, 8.4, C5V)
     line(ax, [(14.4, 8.7), (14.4, 8.1), (RG, 8.1), (RG, 6.4)], CGND, 2)
     ax.text(13.1, 8.62, "OUT+", fontsize=6.5, va="top"); ax.text(14.5, 8.62, "OUT−", fontsize=6.5, va="top")
