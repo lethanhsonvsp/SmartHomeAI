@@ -2,12 +2,15 @@
 hoặc "@n topic json"; cầu này đưa lên Mosquitto trên máy nên Hub vẫn nhận như thường. Chiều xuống: lệnh relay, còi,
 cấu hình trên broker được ghi xuống USB dạng "@topic json"; firmware chỉ dùng khi đang mất MQTT.
 Dòng không bắt đầu bằng "@" là log của firmware, in ra như cũ."""
-import glob, json, threading, time
+import glob, json, sys, threading, time
 
 import serial
+from serial.tools import list_ports
 
 from .common import connect, validate
 
+# Windows: chỉ nhận cổng COM của Espressif, CP210x, CH34x, FTDI (bỏ qua COM1 của mainboard)
+ESP_VIDS = (0x303A, 0x10C4, 0x1A86, 0x0403)
 DOWN = ("home/device/+/set", "home/sensor/+/buzzer/set", "home/sensor/config")
 
 
@@ -19,6 +22,14 @@ def parse(line: str):
     payload = json.loads(body)
     validate(topic, payload)
     return topic, payload, line[1] == "r"
+
+
+def find_port():
+    """Cổng ESP32-S3 đầu tiên tìm thấy, None nếu chưa cắm."""
+    if sys.platform == "win32":
+        found = [p for p in list_ports.comports() if p.vid in ESP_VIDS]
+        return min(found, key=lambda p: (ESP_VIDS.index(p.vid), p.device)).device if found else None
+    return next(iter(sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))), None)
 
 
 def run(host="localhost", port=1883, dev=None):
@@ -50,7 +61,7 @@ def run(host="localhost", port=1883, dev=None):
     for t in DOWN:
         c.subscribe(t, qos=1)
     while True:
-        path = dev or next(iter(sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))), None)
+        path = dev or find_port()
         if path is None:
             time.sleep(2)
             continue

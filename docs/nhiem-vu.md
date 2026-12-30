@@ -58,4 +58,4 @@ Luồng lõi trước: camera → hành động → quyết định → P100 →
 Việc chạy song song, không chờ bước nào:
 - Ghi video thật (điện thoại đặt đúng góc camera dự kiến) để đánh giá nhận người ở vùng ghế.
 - Thử nhanh điều khiển P100 qua LAN khi có thiết bị (nguy cơ firmware đổi giao thức); dự phòng: relay qua ESP32-S3 (đã có relay 4 kênh cho các quạt).
-- Đóng MQTT ẩn danh (`allow_anonymous`) và nâng gói Blazor dính cảnh báo NU1903 trước khi triển khai.
+- Đóng MQTT ẩn danh (`allow_anonymous`) trước khi triển khai.

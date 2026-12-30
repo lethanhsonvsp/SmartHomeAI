@@ -20,7 +20,10 @@ Trước khi bắt đầu, đọc [README.md](README.md) để biết năm cái 
 
 **Mục tiêu.** Mở được trang Dashboard trên máy mình.
 
-**Làm.** Máy chỉ cần cài Docker và Git (Ubuntu/Debian).
+**Làm trên Windows.** Tải mã về rồi nháy đúp `run.bat` ở thư mục gốc, không cần Docker. Lần đầu mất vài phút;
+trang Dashboard tự mở khi xong. Đóng cửa sổ `run.bat` là tắt. Các lệnh `docker` trong tài liệu này chỉ dành cho cách dưới đây.
+
+**Làm trên Linux (Ubuntu/Debian).** Máy chỉ cần cài Docker và Git.
 
 ```bash
 curl -fsSL https://get.docker.com | sh
@@ -263,7 +266,7 @@ thành `LOW` trong `src/main.cpp`. `raw` khí ga luôn gần 0 hoặc 4095: xem 
 
 ## Bậc 4. Đọc và sửa mã
 
-Từ bài này cần cài thêm công cụ lập trình. Chạy `./run.sh` ở thư mục gốc: nó cài .NET 10, Python và các
+Từ bài này cần cài thêm công cụ lập trình. Chạy `./run.sh` (Windows: `run.bat`) ở thư mục gốc: nó cài .NET 10, Python và các
 môi trường ảo. Nên đọc Mục 10 đến 18 của tài liệu kiến thức nền tảng song song.
 
 ### Bài 9. Đọc mã theo một luồng: "tối thì bật đèn"

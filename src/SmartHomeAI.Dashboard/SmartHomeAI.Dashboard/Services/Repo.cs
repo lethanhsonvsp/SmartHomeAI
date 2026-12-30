@@ -17,8 +17,15 @@ static class Repo
     // shortcut: tách tham số theo dấu cách (không hỗ trợ đường dẫn có khoảng trắng), nâng cấp khi cần.
     public static ProcessStartInfo Psi(string file, string args, string dir, bool redirect)
     {
+        // Cấu hình ghi đường dẫn venv kiểu Linux; Windows đặt python ở Scripts\ và cần ép UTF-8 cho tiếng Việt.
+        if (OperatingSystem.IsWindows()) file = file.Replace(".venv/bin/python", ".venv/Scripts/python.exe");
         var psi = new ProcessStartInfo(file) { WorkingDirectory = dir, UseShellExecute = false, RedirectStandardOutput = redirect, RedirectStandardError = redirect };
         foreach (var a in args.Split(' ', StringSplitOptions.RemoveEmptyEntries)) psi.ArgumentList.Add(a);
+        if (OperatingSystem.IsWindows())
+        {
+            psi.Environment["PYTHONUTF8"] = "1";
+            if (redirect) psi.StandardOutputEncoding = psi.StandardErrorEncoding = new System.Text.UTF8Encoding(false);
+        }
         return psi;
     }
 
@@ -28,12 +35,13 @@ static class Repo
         catch (Exception) { return false; }
     }
 
-    /// <summary>SIGTERM trước để nhả webcam/cổng, sau vài giây mới kill cả cây tiến trình.</summary>
+    /// <summary>SIGTERM trước để nhả webcam/cổng, sau vài giây mới kill cả cây tiến trình. Windows không có SIGTERM nên kill luôn (MQTT LWT báo offline).</summary>
     public static void Stop(Process p, int graceMs)
     {
         try
         {
             if (p.HasExited) return;
+            if (OperatingSystem.IsWindows()) { p.Kill(true); p.WaitForExit(2000); return; }
             using (var k = Process.Start("kill", ["-TERM", p.Id.ToString()])) k?.WaitForExit(1000);
             if (!p.WaitForExit(graceMs)) p.Kill(true);
             p.WaitForExit(2000);

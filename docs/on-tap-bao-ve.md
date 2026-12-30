@@ -743,7 +743,7 @@ Cho giám sát (systemd, người vận hành) biết Hub sống và có bao nhi
 systemd với `Restart=always`, `RestartSec=5`. **[CHƯA CHẠY THẬT]**: systemd chưa chạy thử thật; mục tiêu thử 48 giờ liên tục.
 
 **Q14. Cảnh báo lỗ hổng NU1903 trong build là gì?**
-Cảnh báo NuGet về gói có lỗ hổng đã công bố (Dashboard WebAssembly Server 10.0.10, Microsoft.OpenApi 2.0.0 ở Hub và test). Chưa nâng cấp; phải xử lý trước khi triển khai (nằm trong NV10).
+Cảnh báo NuGet về gói có lỗ hổng đã công bố (trước đây là các gói ASP.NET Core 10.0.10 ở Dashboard và Hub). Đã nâng lên bản vá 10.0.16, build không còn cảnh báo. Khi có cảnh báo mới thì nâng tiếp bản vá.
 
 **Q15. Hệ thống xử lý tin MQTT sai định dạng thế nào?**
 `MqttParser` ném lỗi định dạng; Hub ghi cảnh báo và bỏ tin đó, không sập; trạng thái giữ nguyên.
@@ -761,7 +761,6 @@ Chưa. Chỉ có một khóa API chung; không có tài khoản người dùng, 
 - Chạy systemd 48 giờ; thử khởi động lại server, mất DB, mất MQTT.
 - Chạy MQTT bảo mật với Hub và ESP32-S3 thật.
 - Thêm đăng nhập Dashboard và khóa cho API đọc nếu mở ra ngoài nhà.
-- Nâng gói dính NU1903.
 
 ---
 

@@ -15,7 +15,7 @@ public class TapoAdapterTests
     {
         var bridge = Path.Combine(dir, "bridge.sh");
         File.WriteAllText(bridge, "#!/bin/sh\necho '{\"ok\":true,\"on\":false}'\ncat >/dev/null\n");
-        File.SetUnixFileMode(bridge, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(bridge, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var cfg = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["TapoP100:Python"] = bridge, ["TapoP100:Root"] = dir, ["TapoP100:SavePath"] = Path.Combine(dir, "tapo.json"),

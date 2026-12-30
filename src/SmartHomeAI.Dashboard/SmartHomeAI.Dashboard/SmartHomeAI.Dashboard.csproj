@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmartHomeAI.Dashboard.Client\SmartHomeAI.Dashboard.Client.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.10" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

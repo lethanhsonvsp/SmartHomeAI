@@ -46,8 +46,9 @@ public sealed class TapoP100Adapter(IConfiguration cfg, IMqttPublisher bus, Mess
         {
             if (Path.GetDirectoryName(Path.GetFullPath(SavePath)) is { } dir) Directory.CreateDirectory(dir);
             // Tạo tệp với quyền 0600 trước khi ghi mật khẩu vào
-            using (var f = new FileStream(SavePath, new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write,
-                UnixCreateMode = OperatingSystem.IsWindows() ? null : UnixFileMode.UserRead | UnixFileMode.UserWrite }))
+            var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var f = new FileStream(SavePath, options))
                 JsonSerializer.Serialize(f, login);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogWarning("Cannot save Tapo login ({Type}); it stays in memory only", ex.GetType().Name); }
@@ -111,7 +112,7 @@ public sealed class TapoP100Adapter(IConfiguration cfg, IMqttPublisher bus, Mess
     async Task Run(TapoLogin login, CancellationToken ct)
     {
         var root = cfg["TapoP100:Root"] ?? FindRoot();
-        var psi = new ProcessStartInfo(cfg["TapoP100:Python"] ?? Path.Combine(root, ".venv/bin/python"))
+        var psi = new ProcessStartInfo(cfg["TapoP100:Python"] ?? Path.Combine(root, OperatingSystem.IsWindows() ? ".venv/Scripts/python.exe" : ".venv/bin/python"))
         {
             WorkingDirectory = root, RedirectStandardInput = true, RedirectStandardOutput = true,
             RedirectStandardError = true, UseShellExecute = false

@@ -138,7 +138,12 @@ public class AiRunner(IConfiguration cfg, ILogger<AiRunner> log) : IHostedServic
             var args = $"--source {Source} --detector {C("Detector", "pose")} {(C("Zones", "") is { Length: > 0 } z ? $"--zones {z} " : "")}--host {C("Host", "localhost")} --stream-port {C("StreamPort", "8090")}" + (cfg.GetValue<bool>("Ai:SofaLying") ? " --sofa-lying" : "")
                 + $" --model ai/models/{Model}.onnx";
             State = AiState.Starting; _stopping = false;
-            var p = Process.Start(Repo.Psi(Path.Combine(root, "ai/run.sh"), args, root, true))!;
+            // Windows không chạy được run.sh: gọi thẳng python của ai/.venv với cùng PYTHONPATH.
+            var psi = OperatingSystem.IsWindows()
+                ? Repo.Psi(Path.Combine(root, "ai/.venv/bin/python"), "-m smarthome_ai " + args, root, true)
+                : Repo.Psi(Path.Combine(root, "ai/run.sh"), args, root, true);
+            if (OperatingSystem.IsWindows()) psi.Environment["PYTHONPATH"] = Path.Combine(root, "ai");
+            var p = Process.Start(psi)!;
             p.OutputDataReceived += (_, e) => Add(e.Data);
             p.ErrorDataReceived += (_, e) => Add(e.Data);
             p.EnableRaisingEvents = true;

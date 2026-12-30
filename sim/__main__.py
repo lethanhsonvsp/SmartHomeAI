@@ -28,7 +28,7 @@ fz.add_argument("--seed", type=int, required=True); fz.add_argument("--speed", t
 fz.add_argument("--duration", type=float); fz.add_argument("--api", default="http://127.0.0.1:5098")
 fz.add_argument("--dry", action="store_true", help="chỉ in chuỗi")
 ub = s.add_parser("usb", help="cầu USB <-> MQTT cho ESP32-S3 thật khi mất Wi-Fi")
-ub.add_argument("--dev", help="cổng, mặc định /dev/ttyACM* đầu tiên")
+ub.add_argument("--dev", help="cổng, mặc định tự tìm (/dev/ttyACM*, Windows: cổng COM của ESP32)")
 ls = s.add_parser("list", help="liệt kê kịch bản"); ls.add_argument("--json", action="store_true", help="danh mục R01..R20 dạng JSON")
 a = p.parse_args()
 if a.user:  # common.connect đọc env
